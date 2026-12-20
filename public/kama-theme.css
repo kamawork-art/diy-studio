@@ -1,0 +1,729 @@
+/*!
+ * kama-theme.css v1.9.0 — 系統開發專案共用介面主題（分工規範第十節第 14 點）
+ * 正本：GitHub kamawork-art/kama-shared /theme/<版本>/kama-theme.css（12-14 起從 kama-workhub 搬來），由「#A1 工作臺」維護。
+ * 搭配：Bootstrap 5.3.8（bootstrap.min.css），本檔一定要放在 Bootstrap 之後載入。
+ * 用法：各系統用 kama-shared 的 tools/kama-shared.mjs 複製「固定版本」到自己 repo（執行時不連共用程式庫）；
+ *       只改下方【1. 各系統主色】那一段，其他共用部分不要改（檢查腳本會比對）；要改共用部分請寫需求給 #A1，升版後各系統開 PR 換新版。
+ * 斷點照 Bootstrap 預設：576／768／992／1200／1400。
+ * 版本：v1.0.0 初版（12-13）；v1.0.1 頂列左右留白改成跟內容切齊、.container 與主內容同寬（12-13）；
+ *       v1.1.0 共用介面模式：頂列標誌與分頁、帳號區（鈴鐺＋頭像＋下拉選單）、手機底部分頁列、底部連結區（12-14，第 8 節）；
+ *       v1.2.0 頁面外框模組 layout 1.0.0 用的元件：系統管理手機漢堡、帳號選單小標、管理清單（左兩層列表右編輯）、📘 教學、LINE 加好友、頁首提醒（12-14，第 9 節）。第 1～8 節沒改。
+ *       v1.3.0 身分標記（只標 🔒 管理員）：頂列下面的路徑列、帳號選單的管理員區（12-15，第 10 節，layout 1.2.0 用）。第 1～9 節沒改。
+ *       v1.4.0 可自訂排版（arrange 1.0.0）：首頁卡片牆、管理頁區塊、排版模式、帳號選單「我的功能」區、手機分頁列最多 5 格（12-15，第 11 節，layout 1.3.0 用）。第 1～10 節沒改。
+ *       v1.5.0 可自訂排版 arrange 1.1.0（12-16，只改第 11 節）：排版工具列不再蓋住頂列和帳號選單；卡片和區塊混排、區塊有大小；
+ *              整張卡片可拖（grab 游標）；頂列和選單面板可收合；頁內確認。第 1～10 節沒改。
+ *       v1.6.0 切換改放帳號選單（12-16 #A-39，第 12 節，layout 1.4.0 用）：「🏠 ○○頁面」「🔒 管理員」兩區小標、「目前在這裡」「切換 ›」。第 1～11 節沒改。
+ *       v1.7.0 可自訂排版精簡（12-16 #C1-41，第 11 節，arrange 1.2.0 用）：每項只有右上角小圖示、底部大小、「放在這裡」虛線框、頂列和選單放右邊一欄、「＋ 加入功能」格。第 1～10、12 節沒改。
+ *       v1.8.0 版面利用（12-17 #A-47，共用介面模式第十一節，第 13、14 節）：寬版兩欄視窗 .kama-dlg（標題列、動作列固定，編輯器撐高，手機全螢幕）、並排選項 .kama-chips、手機小按鈕也 44px。第 1～12 節沒改。
+ *       v1.9.0 工作區型版面（12-17 #A-50，共用介面模式第十二節，第 15、16 節，layout 1.5.0 用）：左側欄分組、頂列路徑、頁內分頁前 5 個＋「更多 ▾」、一套線條圖示 .kama-i。第 1～14 節沒改。
+ *       各系統的外觀（顏色、字型、圓角、背景）寫在自己的樣式檔，放在本檔之後載入；不能改對齊、1200px 內容寬、手機底部分頁列、登出位置、44px 可點範圍（共用介面模式第八節）。
+ */
+
+/* ============ 1. 各系統主色（只有這段可以改） ============ */
+:root {
+  --kama-primary: #b45309;          /* 主色：按鈕、連結、選取狀態 */
+  --kama-primary-rgb: 180, 83, 9;  /* 同上的 RGB，給半透明用 */
+  --kama-primary-hover: #92400e;    /* 主色按下／滑過 */
+  --kama-primary-subtle: #fdf3e7;   /* 淡底：選取中的選單、提示框 */
+  --kama-primary-border: #f4d2a8;   /* 淡框 */
+  --kama-primary-text: #8a3c06;     /* 淡底上的文字（對比 ≥ 4.5:1） */
+  --kama-on-primary: #ffffff;       /* 主色上的文字 */
+}
+
+/* ============ 2. 共用設計值（各系統不要改） ============ */
+:root {
+  --kama-font: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --kama-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans Mono CJK TC", monospace;
+  --kama-bg: #f5f6fa;               /* 頁面底色 */
+  --kama-surface: #ffffff;          /* 卡片、頂列、側欄 */
+  --kama-surface-2: #f7f8fc;        /* 卡片內的次要區塊 */
+  --kama-ink: #1f2533;              /* 主要文字 */
+  --kama-muted: #6b7385;            /* 次要文字（白底對比 ≥ 4.5:1） */
+  --kama-line: #e4e7ef;             /* 分隔線、框線 */
+  --kama-radius-sm: .375rem;
+  --kama-radius: .625rem;
+  --kama-radius-lg: .875rem;
+  --kama-shadow: 0 1px 2px rgba(20, 24, 40, .04), 0 4px 16px rgba(20, 24, 40, .05);
+  --kama-content-max: 1200px;       /* 內容最大寬度 */
+  --kama-gutter: clamp(1rem, 3vw, 2rem);   /* 頁面左右留白：手機 16px、大螢幕 32px */
+  --kama-gap: 1rem;                 /* 區塊之間的間距 */
+  --kama-sidebar-w: 248px;
+  --kama-topbar-h: 64px;
+  /* 頂列／內容的左右留白：寬螢幕時把多出來的寬度平均放兩邊，讓頂列內容左右緣和 .kama-content、.container 切齊（v1.0.1）
+     100% 是頂列所在欄的寬度（有側欄時不含側欄），所以有沒有側欄都對得齊 */
+  --kama-edge: max(var(--kama-gutter), calc((100% - var(--kama-content-max)) / 2));
+  --kama-touch: 44px;               /* 可點元素最小高度 */
+}
+
+/* Bootstrap 變數對到主題 */
+:root, [data-bs-theme=light] {
+  --bs-primary: var(--kama-primary);
+  --bs-primary-rgb: var(--kama-primary-rgb);
+  --bs-primary-bg-subtle: var(--kama-primary-subtle);
+  --bs-primary-border-subtle: var(--kama-primary-border);
+  --bs-primary-text-emphasis: var(--kama-primary-text);
+  --bs-link-color: var(--kama-primary);
+  --bs-link-color-rgb: var(--kama-primary-rgb);
+  --bs-link-hover-color: var(--kama-primary-hover);
+  --bs-link-hover-color-rgb: var(--kama-primary-rgb);
+  --bs-focus-ring-color: rgba(var(--kama-primary-rgb), .3);
+  --bs-font-sans-serif: var(--kama-font);
+  --bs-font-monospace: var(--kama-font-mono);
+  --bs-body-font-size: 1rem;
+  --bs-body-line-height: 1.6;
+  --bs-body-color: var(--kama-ink);
+  --bs-body-bg: var(--kama-bg);
+  --bs-secondary-color: var(--kama-muted);
+  --bs-border-color: var(--kama-line);
+  --bs-border-radius: var(--kama-radius);
+  --bs-border-radius-sm: var(--kama-radius-sm);
+  --bs-border-radius-lg: var(--kama-radius-lg);
+  --bs-border-radius-xl: 1rem;
+}
+
+/* ============ 3. 基本 ============ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: clip; }
+img, svg, video, canvas { max-width: 100%; height: auto; }
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+h1, .h1 { font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem); font-weight: 750; letter-spacing: -.01em; line-height: 1.2; }
+h2, .h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+h3, .h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
+h4, .h4 { font-size: 1rem; font-weight: 700; }
+small, .small { font-size: .8125rem; }           /* 13px，最小字級 */
+.text-muted, .text-secondary { color: var(--kama-muted) !important; }
+:focus-visible { outline: 2px solid var(--kama-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ============ 4. 按鈕 ============ */
+.btn { --bs-btn-font-weight: 600; --bs-btn-padding-x: 1rem; --bs-btn-padding-y: .5rem; --bs-btn-font-size: .9375rem;
+  min-height: var(--kama-touch); display: inline-flex; align-items: center; justify-content: center; gap: .375rem; }
+.btn-sm { --bs-btn-padding-x: .75rem; --bs-btn-padding-y: .25rem; --bs-btn-font-size: .875rem; min-height: 36px; }
+.btn-lg { --bs-btn-font-size: 1rem; min-height: 48px; }
+.btn-primary {
+  --bs-btn-color: var(--kama-on-primary); --bs-btn-bg: var(--kama-primary); --bs-btn-border-color: var(--kama-primary);
+  --bs-btn-hover-color: var(--kama-on-primary); --bs-btn-hover-bg: var(--kama-primary-hover); --bs-btn-hover-border-color: var(--kama-primary-hover);
+  --bs-btn-active-color: var(--kama-on-primary); --bs-btn-active-bg: var(--kama-primary-hover); --bs-btn-active-border-color: var(--kama-primary-hover);
+  --bs-btn-disabled-color: var(--kama-on-primary); --bs-btn-disabled-bg: var(--kama-primary); --bs-btn-disabled-border-color: var(--kama-primary);
+  --bs-btn-focus-shadow-rgb: var(--kama-primary-rgb);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--kama-primary); --bs-btn-border-color: var(--kama-primary);
+  --bs-btn-hover-color: var(--kama-on-primary); --bs-btn-hover-bg: var(--kama-primary); --bs-btn-hover-border-color: var(--kama-primary);
+  --bs-btn-active-color: var(--kama-on-primary); --bs-btn-active-bg: var(--kama-primary-hover); --bs-btn-active-border-color: var(--kama-primary-hover);
+  --bs-btn-focus-shadow-rgb: var(--kama-primary-rgb);
+}
+.btn-light, .btn-outline-secondary {
+  --bs-btn-color: var(--kama-ink); --bs-btn-bg: var(--kama-surface); --bs-btn-border-color: var(--kama-line);
+  --bs-btn-hover-color: var(--kama-ink); --bs-btn-hover-bg: var(--kama-surface-2); --bs-btn-hover-border-color: #cfd4e0;
+  --bs-btn-active-color: var(--kama-ink); --bs-btn-active-bg: #eceef5; --bs-btn-active-border-color: #cfd4e0;
+}
+.btn-link { --bs-btn-color: var(--kama-primary); --bs-btn-hover-color: var(--kama-primary-hover); text-decoration: none; }
+
+/* ============ 5. 表單（16px 字，iOS 不會放大） ============ */
+.form-control, .form-select { font-size: 1rem; min-height: var(--kama-touch); background-color: #fbfbfe; border-color: #d9dde8; }
+.form-control:focus, .form-select:focus { border-color: rgba(var(--kama-primary-rgb), .6); box-shadow: 0 0 0 .2rem rgba(var(--kama-primary-rgb), .2); }
+textarea.form-control { min-height: 6rem; }
+.form-label { font-size: .875rem; font-weight: 600; margin-bottom: .375rem; }
+.form-text { font-size: .8125rem; color: var(--kama-muted); }
+.form-check-input { width: 1.125rem; height: 1.125rem; }
+.form-check-input:checked { background-color: var(--kama-primary); border-color: var(--kama-primary); }
+.form-check-input:focus { box-shadow: 0 0 0 .2rem rgba(var(--kama-primary-rgb), .2); border-color: rgba(var(--kama-primary-rgb), .6); }
+
+/* ============ 6. 卡片、表格、標籤、提示 ============ */
+.card { --bs-card-bg: var(--kama-surface); --bs-card-border-color: var(--kama-line); --bs-card-border-radius: var(--kama-radius-lg);
+  --bs-card-inner-border-radius: calc(var(--kama-radius-lg) - 1px); --bs-card-spacer-x: 1.25rem; --bs-card-spacer-y: 1.25rem; min-width: 0; }
+.card-title { font-size: 1.0625rem; font-weight: 700; }
+.table { --bs-table-bg: transparent; --bs-table-border-color: var(--kama-line); font-size: .9375rem; margin-bottom: 0; }
+.table > thead th { font-size: .8125rem; font-weight: 700; color: var(--kama-muted); white-space: nowrap; }
+.table > :not(caption) > * > * { padding: .625rem .75rem; vertical-align: middle; }
+.table-responsive { border: 1px solid var(--kama-line); border-radius: var(--kama-radius); background: var(--kama-surface); }
+.badge { font-weight: 600; font-size: .75rem; padding: .35em .65em; }
+.text-bg-primary { background-color: var(--kama-primary) !important; color: var(--kama-on-primary) !important; }
+.bg-primary-subtle { background-color: var(--kama-primary-subtle) !important; }
+.text-primary { color: var(--kama-primary) !important; }
+.alert { --bs-alert-border-radius: var(--kama-radius); font-size: .9375rem; }
+.alert-primary { --bs-alert-color: var(--kama-primary-text); --bs-alert-bg: var(--kama-primary-subtle); --bs-alert-border-color: var(--kama-primary-border); }
+.nav-pills { --bs-nav-pills-link-active-bg: var(--kama-primary-subtle); --bs-nav-pills-link-active-color: var(--kama-primary-text); --bs-nav-link-color: var(--kama-ink); --bs-nav-link-hover-color: var(--kama-primary); gap: .375rem; }
+.nav-pills .nav-link { min-height: 40px; display: flex; align-items: center; gap: .5rem; font-weight: 600; font-size: .9375rem; }
+.nav-pills .nav-link.active { font-weight: 700; }
+.modal { --bs-modal-border-radius: var(--kama-radius-lg); }
+
+/* ============ 7. 共用版面骨架（各系統一樣的結構） ============
+   <body class="kama-app">
+     <div class="kama-shell">
+       <aside class="kama-sidebar">…</aside>            （沒有側欄的系統可省略）
+       <div class="kama-main">
+         <header class="kama-topbar">…</header>
+         <main class="kama-content">…</main>
+   登入頁：<body class="kama-auth"><main class="card kama-auth-card">…</main>              */
+.kama-shell { display: flex; min-height: 100vh; min-height: 100dvh; }
+.kama-sidebar { width: var(--kama-sidebar-w); flex-shrink: 0; height: 100vh; height: 100dvh; position: sticky; top: 0;
+  background: var(--kama-surface); border-right: 1px solid var(--kama-line); padding: 1.5rem 1rem 1rem; display: flex; flex-direction: column; overflow-y: auto; }
+.kama-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kama-topbar { position: sticky; top: 0; z-index: 1020; min-height: var(--kama-topbar-h); background: var(--kama-surface); border-bottom: 1px solid var(--kama-line);
+  display: flex; align-items: center; gap: .75rem; padding: .5rem var(--kama-edge); }
+.kama-content { width: 100%; max-width: calc(var(--kama-content-max) + 2 * var(--kama-gutter)); margin: 0 auto; padding: 1.75rem var(--kama-gutter) 4rem; }
+/* 用 Bootstrap .container 排版的系統：寬度與留白跟 .kama-content 一樣，才會和頂列切齊（v1.0.1） */
+.kama-app .container { max-width: calc(var(--kama-content-max) + 2 * var(--kama-gutter)); padding-left: var(--kama-gutter); padding-right: var(--kama-gutter); }
+.kama-page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .75rem 1rem; margin-bottom: 1.5rem; }
+.kama-page-head h1 { margin: .25rem 0 .25rem; }
+.kama-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; margin: 1.75rem 0 .75rem; }
+.kama-section-head h2 { margin: 0; font-size: 1.125rem; }
+.kama-sidebar-toggle { display: none; }
+.kama-backdrop { display: none; }
+@media (max-width: 991.98px) {
+  .kama-sidebar { position: fixed; left: 0; top: 0; z-index: 1045; transform: translateX(-100%); transition: transform .2s ease; box-shadow: none; }
+  .kama-sidebar.open { transform: none; box-shadow: 0 0 0 100vmax rgba(20, 24, 40, .35); }
+  .kama-sidebar-toggle { display: inline-flex; }
+}
+/* 登入頁 */
+.kama-auth { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: var(--kama-gutter); background: var(--kama-bg); }
+.kama-auth-card { width: 100%; max-width: 400px; padding: 2.25rem 1.75rem; text-align: center; box-shadow: var(--kama-shadow); }
+.kama-auth-card .btn { width: 100%; }
+.kama-auth-card .btn + .btn { margin-top: .75rem; }
+.kama-logo { display: inline-flex; align-items: center; justify-content: center; letter-spacing: -.06em; width: 56px; height: 56px; border-radius: var(--kama-radius-lg); background: #262b45; color: #fff; font-size: 1.75rem; font-weight: 800; }
+.kama-logo span { color: #b8a1ff; }
+.btn-line { --bs-btn-color: #fff; --bs-btn-bg: #06c755; --bs-btn-border-color: #06c755; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #05b34d; --bs-btn-hover-border-color: #05b34d; --bs-btn-active-bg: #04a046; --bs-btn-active-border-color: #04a046; --bs-btn-active-color: #fff; }
+.btn-google { --bs-btn-color: var(--kama-ink); --bs-btn-bg: #fff; --bs-btn-border-color: #d5dbe5; --bs-btn-hover-bg: #f4f6f9; --bs-btn-hover-border-color: #c6cdd9; --bs-btn-hover-color: var(--kama-ink); --bs-btn-active-bg: #eceff4; --bs-btn-active-color: var(--kama-ink); }
+
+/* ============ 8. 共用介面模式（v1.1.0；正本說明在專案文件「共用介面模式」） ============
+   頂列：
+   <header class="kama-topbar">
+     <a class="kama-brand" href="/"><span class="kama-brand-logo">圖示</span><span class="kama-brand-name"><small>單位或品牌</small>系統名</span></a>
+     <nav class="kama-tabs" aria-label="主要分頁">                      （使用者端；手機 ≤575px 會變成畫面底部分頁列）
+       <a class="kama-tab active" href="…"><span class="kama-tab-icon">圖示</span><span>文字</span><span class="kama-tab-dot">3</span></a>
+     </nav>
+     <div class="kama-acct">
+       <a class="kama-acct-bell on" href="…" aria-label="2 件待處理">🔔<span class="kama-acct-dot">2</span></a>   （沒有「待處理」的系統不放）
+       <details class="kama-acct-dd">
+         <summary aria-label="帳號選單"><span class="kama-acct-av">王</span><span class="kama-acct-who"><b>名字</b><small>身分</small></span><span class="kama-acct-chev">▾</span></summary>
+         <div class="kama-acct-menu" role="menu">
+           <div class="kama-acct-head"><b>名字</b><small>身分</small></div>
+           <a href="…" role="menuitem">我的設定</a> …
+           <form method="post" action="/logout"><button class="kama-acct-out" role="menuitem">登出</button></form>   （登出放最下面、紅字；頂列不放單獨的登出按鈕）
+         </div>
+       </details>
+     </div>
+   </header>
+   沒登入時 .kama-acct 裡只放一顆「登入」按鈕（.btn.btn-primary）。後台用 .kama-sidebar 抽屜（漢堡），不用 .kama-tabs。
+   底部連結區（每頁最下面；全螢幕頁不放）：
+   <footer class="kama-foot"><div class="kama-foot-in">
+     <nav class="kama-foot-cols" aria-label="所有頁面"><div><b>分區標題</b><ul><li><a href="…">頁面</a></li></ul></div> …（4 欄，手機 2 欄）</nav>
+     <div class="kama-foot-bar"><span>單位＋系統名</span><span class="kama-foot-links"><a href="/privacy">隱私權政策</a></span></div>
+   </div></footer>                                                                                              */
+.kama-brand { display: flex; align-items: center; gap: .625rem; min-width: 0; color: var(--kama-ink); font-weight: 800; text-decoration: none; }
+.kama-brand:hover { color: var(--kama-ink); }
+.kama-brand-logo { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--kama-radius); background: var(--kama-primary); color: var(--kama-on-primary); font-size: 1.125rem; }
+.kama-brand-name { display: grid; line-height: 1.2; font-size: 1rem; white-space: nowrap; }
+.kama-brand-name small { font-size: .6875rem; font-weight: 500; color: var(--kama-muted); }
+.kama-tabs { display: flex; align-items: center; gap: .25rem; margin: 0 auto; min-width: 0; }
+.kama-tab { position: relative; display: inline-flex; align-items: center; gap: .375rem; min-height: 40px; padding: .375rem .75rem; border-radius: var(--kama-radius); color: var(--kama-ink); font-weight: 600; font-size: .9375rem; text-decoration: none; white-space: nowrap; }
+.kama-tab:hover { color: var(--kama-primary); background: var(--kama-surface-2); }
+.kama-tab.active, .kama-tab.active:hover { color: var(--kama-primary-text); background: var(--kama-primary-subtle); }
+.kama-tab-icon { display: inline-grid; place-items: center; font-size: 1rem; line-height: 1; }
+.kama-tab-dot { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #e5484d; color: #fff; font-size: .625rem; font-weight: 700; line-height: 17px; text-align: center; }
+.kama-acct { display: flex; align-items: center; gap: .375rem; margin-left: auto; flex-shrink: 0; }
+.kama-tabs + .kama-acct { margin-left: 0; }
+.kama-acct-bell { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--kama-muted); text-decoration: none; }
+.kama-acct-bell:hover { background: var(--kama-surface-2); color: var(--kama-primary); }
+.kama-acct-bell.on { color: var(--kama-ink); }
+.kama-acct-dot { position: absolute; top: 4px; right: 3px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #e5484d; color: #fff; font-size: .625rem; font-weight: 700; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px var(--kama-surface); }
+.kama-acct-dd { position: relative; }
+.kama-acct-dd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .5rem; min-height: var(--kama-touch); padding: .25rem .5rem .25rem .25rem; border-radius: 999px; }
+.kama-acct-dd > summary::-webkit-details-marker { display: none; }
+.kama-acct-dd > summary:hover, .kama-acct-dd[open] > summary { background: var(--kama-surface-2); }
+.kama-acct-dd > summary:focus-visible { outline: 0; box-shadow: 0 0 0 .2rem rgba(var(--kama-primary-rgb), .3); }
+.kama-acct-av { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; overflow: hidden; background: var(--kama-primary-subtle); color: var(--kama-primary-text); font-weight: 700; font-size: .9375rem; }
+.kama-acct-av img { width: 100%; height: 100%; object-fit: cover; }
+.kama-acct-who { display: grid; line-height: 1.2; text-align: left; max-width: 140px; }
+.kama-acct-who b { font-size: .875rem; color: var(--kama-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kama-acct-who small { font-size: .6875rem; color: var(--kama-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kama-acct-chev { font-size: .625rem; color: var(--kama-muted); transition: transform .15s; }
+.kama-acct-dd[open] .kama-acct-chev { transform: rotate(180deg); }
+.kama-acct-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 1040; display: grid; gap: 2px; min-width: 220px; max-width: calc(100vw - 2 * var(--kama-gutter)); padding: .375rem; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); box-shadow: 0 12px 32px rgba(20, 24, 40, .14); }
+.kama-acct-head { display: grid; padding: .5rem .75rem .625rem; margin-bottom: .25rem; border-bottom: 1px solid var(--kama-line); }
+.kama-acct-head b { font-size: .9375rem; }
+.kama-acct-head small { font-size: .75rem; color: var(--kama-muted); }
+.kama-acct-menu a, .kama-acct-menu button { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 40px; padding: .5rem .75rem; border: 0; border-radius: var(--kama-radius); background: none; box-shadow: none; color: var(--kama-ink); font-size: .875rem; font-weight: 500; text-align: left; text-decoration: none; }
+.kama-acct-menu a:hover, .kama-acct-menu button:hover { background: var(--kama-surface-2); color: var(--kama-primary); }
+.kama-acct-menu form { margin: .25rem 0 0; padding-top: .25rem; border-top: 1px solid var(--kama-line); }
+.kama-acct-menu .kama-acct-out, .kama-acct-menu .kama-acct-out:hover { color: #b42318; }
+.kama-acct-menu .kama-acct-out:hover { background: #fef3f2; }
+@media (max-width: 1199.98px) { .kama-brand-name small { display: none; } .kama-tab { padding: .375rem .5rem; } }
+@media (max-width: 767.98px) { .kama-acct-who, .kama-acct-chev { display: none; } .kama-acct-dd > summary { padding: 2px; } }
+/* 手機：使用者端分頁移到畫面底部（像 App：圖示在上、字在下，平分寬度，有通知的分頁右上紅點） */
+@media (max-width: 575.98px) {
+  .kama-brand-name { font-size: .9375rem; }
+  .kama-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; margin: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .97); border-top: 1px solid var(--kama-line); }
+  .kama-tab { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 6px 2px; font-size: .6875rem; border-radius: var(--kama-radius); }
+  .kama-tab-icon { font-size: 1.125rem; }
+  .kama-tab-dot { position: absolute; top: 3px; right: 18%; }
+  body:has(.kama-tabs) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .kama-acct, .kama-tabs + .kama-acct { margin-left: auto; }
+}
+/* 底部連結區（取代獨立的網站地圖頁） */
+.kama-foot { margin-top: 2.5rem; background: var(--kama-surface); border-top: 1px solid var(--kama-line); color: var(--kama-muted); font-size: .8125rem; }
+.kama-foot-in { max-width: calc(var(--kama-content-max) + 2 * var(--kama-gutter)); margin: 0 auto; padding: 1.75rem var(--kama-gutter) 1.25rem; }
+.kama-foot-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--kama-line); }
+.kama-foot-cols b { display: block; margin-bottom: .5rem; color: var(--kama-primary); font-size: .875rem; }
+.kama-foot-cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .375rem; }
+.kama-foot-cols a, .kama-foot-bar a { color: #475569; text-decoration: none; overflow-wrap: anywhere; }
+.kama-foot-cols a:hover, .kama-foot-bar a:hover { color: var(--kama-primary); text-decoration: underline; }
+.kama-foot-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; padding-top: 1rem; }
+.kama-foot-cols:empty, .kama-foot-cols:empty + .kama-foot-bar { border: 0; padding-top: 0; }
+.kama-foot-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+@media (max-width: 767.98px) { .kama-foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print { .kama-foot, .kama-tabs { display: none; } }
+
+/* ============ 9. 頁面外框模組 layout 1.0.0 的元件（v1.2.0；結構由 layout 模組產生，各系統不要自己寫一份） ============ */
+/* 帳號選單裡的小標（例如「我的帳號」「管理員」切換入口那一組） */
+.kama-acct-sub { margin: .375rem 0 .125rem; padding: .5rem .75rem .125rem; border-top: 1px solid var(--kama-line); font-size: .75rem; color: var(--kama-muted); }
+.kama-badge { flex: none; background: #fef3c7; color: #92400e; font-weight: 600; }
+/* 系統管理：手機用漢堡，分頁收進頂列下面的抽屜（不變成底部分頁列） */
+.kama-burger { display: none; flex: none; width: var(--kama-touch); height: var(--kama-touch); border: 0; border-radius: var(--kama-radius); background: transparent; color: var(--kama-ink); font-size: 1.25rem; }
+.kama-burger:hover { background: var(--kama-surface-2); }
+@media (max-width: 575.98px) {
+  .kama-burger { display: inline-grid; place-items: center; }
+  .kama-topbar .kama-tabs-admin { display: none; position: absolute; left: 0; right: 0; top: 100%; bottom: auto; z-index: 1035; grid-auto-flow: row; grid-auto-columns: auto; gap: 2px;
+    padding: .5rem var(--kama-gutter) .75rem; background: var(--kama-surface); border-top: 1px solid var(--kama-line); border-bottom: 1px solid var(--kama-line); box-shadow: 0 12px 24px rgba(20, 24, 40, .1); }
+  .kama-topbar.nav-open .kama-tabs-admin { display: grid; }
+  .kama-tabs-admin .kama-tab { display: flex; justify-items: start; gap: .625rem; min-height: var(--kama-touch); padding: .5rem .75rem; font-size: .9375rem; }
+  .kama-tabs-admin .kama-tab-dot { position: static; }
+  body:has(.kama-tabs-admin):not(:has(.kama-tabs:not(.kama-tabs-admin))) { padding-bottom: 0; }
+}
+/* 頁面上方訊息、頁首一行淡色提醒（共用介面模式第三節第 7 點） */
+.kama-flash { margin-bottom: 1rem; }
+.kama-notice { margin: 0 0 1rem; padding: .5rem .875rem; border-radius: var(--kama-radius); font-size: .875rem; overflow-wrap: anywhere; }
+.kama-notice-info { background: #eaf2ff; color: #1e3a8a; }
+.kama-notice-warn { background: #fff4e5; color: #8a4b08; }
+.kama-notice a { font-weight: 700; color: inherit; }
+/* 📘 操作教學（第三節第 11 點） */
+.kama-howto { margin: .75rem 0; border: 1px solid var(--kama-primary-border); background: var(--kama-primary-subtle); border-radius: var(--kama-radius); padding: .5rem .875rem; font-size: .875rem; }
+.kama-howto > summary { cursor: pointer; font-weight: 700; color: var(--kama-primary-text); min-height: 32px; display: flex; align-items: center; }
+.kama-howto ol { margin: .5rem 0 .25rem; padding-left: 1.25rem; }
+.kama-howto li { margin: .25rem 0; overflow-wrap: anywhere; }
+.kama-howto code { background: var(--kama-surface); color: var(--kama-ink); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
+/* LINE 加好友（一次性資料時另開視窗＋QR code，規範第十節第 13 點） */
+.kama-line-box { display: grid; justify-items: start; gap: .5rem; padding: .75rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius); background: var(--kama-surface); }
+.kama-line-box small { color: var(--kama-muted); }
+.kama-line-qr svg, .kama-line-qr img { display: block; width: 168px; height: 168px; }
+.kama-line-add { min-height: var(--kama-touch); }
+/* 管理清單：左邊兩層列表、右邊編輯（第三節第 10 點） */
+.kama-split { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: var(--kama-gap); align-items: start; }
+.kama-tree { padding: .75rem; position: sticky; top: calc(var(--kama-topbar-h) + .75rem); margin: 0; }
+.kama-tree-title { font-size: 1rem; margin: 0 0 .5rem; }
+.kama-tree-search { display: flex; gap: .375rem; margin-bottom: .5rem; }
+.kama-tree-search .btn { flex: none; }
+.kama-tree-scroll { max-height: calc(100vh - var(--kama-topbar-h) - 11rem); overflow-y: auto; margin: 0 -.25rem; padding: 0 .25rem; }
+.kama-tree-group { border-top: 1px solid var(--kama-line); }
+.kama-tree-group:first-child { border-top: 0; }
+.kama-tree-group > summary { display: flex; align-items: center; gap: .5rem; min-height: var(--kama-touch); padding: .25rem .375rem; cursor: pointer; list-style: none; font-weight: 700; border-radius: var(--kama-radius); }
+.kama-tree-group > summary::-webkit-details-marker { display: none; }
+.kama-tree-group > summary::before { content: '▸'; color: var(--kama-muted); font-size: .75rem; transition: transform .15s; }
+.kama-tree-group[open] > summary::before { transform: rotate(90deg); }
+.kama-tree-group > summary:hover { background: var(--kama-surface-2); }
+.kama-tree-gname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kama-tree-count { display: inline-flex; gap: .375rem; align-items: center; font-size: .75rem; font-weight: 500; color: var(--kama-muted); }
+.kama-tree-pending { padding: 0 .375rem; border-radius: 999px; background: #fff4e5; color: #8a4b08; font-weight: 700; }
+.kama-tree-list { display: grid; gap: 1px; padding: 0 0 .5rem .875rem; }
+.kama-tree-item { display: flex; justify-content: space-between; align-items: center; gap: .375rem; min-height: 40px; padding: .375rem .625rem; border-radius: var(--kama-radius); color: var(--kama-ink); text-decoration: none; font-size: .9375rem; overflow-wrap: anywhere; }
+.kama-tree-item:hover { background: var(--kama-surface-2); color: var(--kama-ink); }
+.kama-tree-item.on { background: var(--kama-primary-subtle); color: var(--kama-primary-text); font-weight: 700; }
+.kama-tree-item.off > span:first-child { color: var(--kama-muted); text-decoration: line-through; }
+.kama-tree-tag { flex: none; background: var(--kama-surface-2); color: var(--kama-muted); font-weight: 600; }
+.kama-tree-add { display: flex; align-items: center; min-height: 40px; padding: .375rem .625rem; font-size: .875rem; text-decoration: none; }
+.kama-split-detail { min-width: 0; }
+.kama-split-back { display: none; margin-bottom: .75rem; }
+.kama-save-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+@media (max-width: 991.98px) {
+  .kama-split { grid-template-columns: minmax(0, 1fr); }
+  .kama-tree { position: static; }
+  .kama-tree-scroll { max-height: none; }
+  .kama-split.sel .kama-tree { display: none; }
+  .kama-split:not(.sel) .kama-split-detail { display: none; }
+  .kama-split-back { display: inline-flex; }
+}
+/* 全螢幕頁（看板、遊戲）：不放頂列和底部連結區 */
+.kama-full { min-height: 100vh; min-height: 100dvh; }
+.kama-auth-foot { margin: 1.25rem 0 0; padding-top: .75rem; border-top: 1px solid var(--kama-line); font-size: .8125rem; color: var(--kama-muted); display: flex; flex-wrap: wrap; gap: .25rem .75rem; justify-content: center; }
+.kama-auth-foot a { color: var(--kama-muted); }
+
+/* ============ 10. 身分標記：只標 🔒 管理員（v1.3.0；共用介面模式第九節，layout 1.2.0 產生結構） ============
+   路徑列：頂列下面一排，跟內容左右切齊；手機只顯示頭尾兩段。一般畫面第一段「🏠 首頁」（不寫身分），系統管理第一段「🔒 管理員」（.kama-crumbs-admin，粗體主色字）。
+     <nav class="kama-crumbs" aria-label="目前位置"><ol>
+       <li class="kama-crumb-who"><a href="/">🏠 首頁</a></li><li class="kama-crumb-mid"><a href="/groups">我的群組</a></li><li aria-current="page">寵物</li>
+     </ol></nav>
+   帳號選單：個人頁不加小標；管理員區小標 .kama-acct-sub.kama-acct-admin（🔒 管理員：粗體、主色字、整行淡主色底色）。 */
+.kama-crumbs { padding: .625rem var(--kama-edge) 0; font-size: .875rem; color: var(--kama-muted); }
+.kama-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .375rem; margin: 0; padding: 0; list-style: none; }
+.kama-crumbs li { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.kama-crumbs li + li::before { content: '›'; margin-right: .375rem; color: var(--kama-muted); }
+.kama-crumbs a { display: inline-flex; align-items: center; min-height: 32px; color: var(--kama-muted); text-decoration: none; }
+.kama-crumbs a:hover { color: var(--kama-primary); text-decoration: underline; }
+.kama-crumbs [aria-current="page"] { color: var(--kama-ink); font-weight: 600; }
+.kama-crumb-who > span { color: var(--kama-ink); font-weight: 600; }
+.kama-crumbs-admin .kama-crumb-who a, .kama-crumbs-admin .kama-crumb-who > span { font-weight: 700; color: var(--kama-primary-text); }
+.kama-crumbs + .kama-content { padding-top: 1rem; }
+@media (max-width: 575.98px) {
+  .kama-crumb-mid { display: none !important; }
+}
+.kama-acct-sub.kama-acct-admin { margin-left: -.375rem; margin-right: -.375rem; padding: .5rem 1.125rem .375rem; background: var(--kama-primary-subtle); color: var(--kama-primary-text); font-weight: 700; font-size: .8125rem; }
+.kama-acct-head + .kama-acct-sub { margin-top: 0; border-top: 0; }
+
+/* ============ 11. 可自訂排版（v1.4.0，v1.5.0、v1.7.0 改；結構由 arrange 1.0.0 與 layout 1.3.0 產生，各系統不要自己寫一份） ============
+   卡片牆：.kama-wall > .kama-wall-card.kama-wall-s|m|l > a.kama-wall-link（.kama-wall-icon、.kama-wall-name、.kama-wall-value、.kama-wall-note）
+     小＝1 格、中＝2 格、大＝整列；電腦 4 欄、平板（< 992px）2 欄、手機（< 576px）2 欄且中、大都佔整列。
+   管理頁區塊：.kama-blocks > details.kama-block > summary.kama-block-head ＋ .kama-block-body
+   排版模式：body.kama-arranging；工具列 .kama-arr-bar；每項右上角小圖示 .kama-arr-tools（.kama-arr-ic：↑ ↓ 👁、區塊多 ▾；手機 44px 的 ↑ ↓ ⋯，⋯ 打開 .kama-arr-more）；
+     卡片底部大小 .kama-arr-size-card、區塊標題列大小 .kama-arr-size-wide；上緣把手 .kama-arr-grip；拖曳時「放在這裡」.kama-arr-slot、跟著走的 .kama-arr-ghost；
+     最後一格「＋ 加入功能」.kama-arr-addtile；頂列和選單 .kama-arr-nav（寬畫面放在 .kama-arr-split 右邊一欄）；「＋ 加入功能」清單 .kama-arr-add；「管理員更新了預設」.kama-arr-notice。
+   帳號選單：「我的功能」小標 .kama-acct-sub.kama-acct-feat；手機才出現的項目 .kama-acct-phone；手機收起來的分頁 .kama-tab-more。 */
+.kama-acct-phone { display: none !important; }
+@media (max-width: 575.98px) {
+  .kama-tab-more { display: none !important; }
+  .kama-acct-menu .kama-acct-phone { display: flex !important; }
+  .kama-acct-sub.kama-acct-phone { display: block !important; }
+}
+
+.kama-wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 0 0 var(--kama-gap); }
+.kama-wall-card { position: relative; grid-column: span 1; min-width: 0; }
+.kama-wall-card[hidden] { display: none; }
+.kama-wall-m { grid-column: span 2; }
+.kama-wall-l { grid-column: 1 / -1; }
+.kama-wall-link { display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; height: 100%; min-height: 7rem; padding: 1rem; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); box-shadow: var(--kama-shadow); color: var(--kama-ink); text-decoration: none; overflow-wrap: anywhere; }
+.kama-wall-link:hover { border-color: var(--kama-primary-border); color: var(--kama-ink); }
+.kama-wall-link:focus-visible { outline: 3px solid rgba(var(--kama-primary-rgb), .35); outline-offset: 2px; }
+.kama-wall-icon { font-size: 1.5rem; line-height: 1; margin-bottom: .25rem; }
+.kama-wall-name { font-size: 1rem; }
+.kama-wall-value { font-size: 1.75rem; font-weight: 700; line-height: 1.2; color: var(--kama-primary-text); }
+.kama-wall-note { font-size: .8125rem; color: var(--kama-muted); }
+.kama-wall-empty { padding: 1rem; border: 1.5px dashed var(--kama-line); border-radius: var(--kama-radius-lg); color: var(--kama-muted); text-align: center; }
+@media (max-width: 991.98px) {
+  .kama-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kama-wall-l { grid-column: 1 / -1; }
+}
+@media (max-width: 575.98px) {
+  .kama-wall { gap: .5rem; }
+  .kama-wall-m, .kama-wall-l { grid-column: 1 / -1; }
+  .kama-wall-link { min-height: 5.5rem; padding: .75rem; }
+}
+
+.kama-blocks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--kama-gap); align-items: start; }
+.kama-blocks > * { grid-column: 1 / -1; min-width: 0; }
+.kama-blocks > .kama-wall-s { grid-column: span 1; }
+.kama-blocks > .kama-wall-m { grid-column: span 2; }
+.kama-blocks > .kama-wall-card { align-self: stretch; }
+@media (max-width: 991.98px) { .kama-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kama-blocks > .kama-wall-m { grid-column: 1 / -1; } }
+@media (max-width: 575.98px) { .kama-blocks { gap: .5rem; } .kama-blocks > .kama-block { grid-column: 1 / -1; } }
+.kama-block { min-width: 0; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); }
+.kama-block[hidden] { display: none; }
+.kama-block-head { display: flex; align-items: center; min-height: var(--kama-touch); padding: .5rem 1rem; font-weight: 700; cursor: pointer; list-style: none; }
+.kama-block-head::-webkit-details-marker { display: none; }
+.kama-block-head::after { content: '▾'; margin-left: auto; color: var(--kama-muted); transition: transform .15s; }
+.kama-block:not([open]) > .kama-block-head::after { transform: rotate(-90deg); }
+.kama-block-body { min-width: 0; padding: 0 1rem 1rem; overflow-x: auto; }
+
+.kama-arr-edit { white-space: nowrap; }
+.kama-arranging .kama-arr-edit { display: none; }
+.kama-arr-notice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 var(--kama-gap); padding: .625rem .875rem; background: #fff7e6; border: 1px solid #f5d48a; border-radius: var(--kama-radius); color: #6b4700; font-size: .875rem; }
+.kama-arr-notice > span { flex: 1 1 14rem; }
+.kama-arr-bar { position: sticky; top: calc(var(--kama-topbar-h) + 8px); z-index: 1010; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 var(--kama-gap); padding: .625rem .875rem; background: var(--kama-primary-subtle); border: 1px solid var(--kama-primary-border); border-radius: var(--kama-radius); }
+.kama-arr-title { margin-right: .25rem; }
+.kama-arr-scope { display: inline-flex; gap: .25rem; flex-wrap: wrap; }
+.kama-arr-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
+.kama-arr-msg { flex: 1 1 100%; margin: 0; font-size: .8125rem; color: var(--kama-primary-text); }
+.kama-arr-msg:empty { display: none; }
+.kama-arr-msg.bad { color: #b42318; font-weight: 600; }
+.kama-arr-add { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); }
+.kama-arr-add > b { flex: 1 1 100%; font-size: .8125rem; color: var(--kama-muted); }
+.kama-arr-add p { margin: 0; flex: 1 1 auto; }
+.kama-arr-add.kama-arr-add-here { grid-column: 1 / -1; box-shadow: var(--kama-shadow); }
+.kama-arr-ask { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .625rem .75rem; background: var(--kama-surface); border: 1px solid #f5b5ad; border-radius: var(--kama-radius); }
+.kama-arr-ask > span { flex: 1 1 14rem; font-weight: 600; }
+.kama-arr-err { flex: 1 1 100%; color: #b42318; font-size: .8125rem; }
+.kama-arr-scope [aria-pressed="true"] { background: var(--kama-primary); border-color: var(--kama-primary); color: var(--kama-on-primary); }
+
+/* 1.7.0（arrange 1.2.0）：每項只有右上角小圖示 ↑ ↓ 👁（區塊多 ▾）、底部「小 中 大」、上緣小把手；手機 44px 的 ↑ ↓ ⋯ */
+.kama-arranging .kama-arr-on > [data-arr-id] { position: relative; outline: 1.5px dashed var(--kama-primary-border); outline-offset: 2px; border-radius: var(--kama-radius-lg); cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.kama-arranging .kama-arr-on > .kama-block > .kama-block-body { cursor: auto; -webkit-user-select: text; user-select: text; }
+.kama-arranging .kama-wall-link { pointer-events: none; padding-bottom: 2.5rem; }
+.kama-arranging .kama-arr-on > .kama-block > .kama-block-head { flex-wrap: wrap; gap: .375rem; cursor: grab; }
+.kama-arranging .kama-arr-on > .kama-block > .kama-block-head::after { display: none; }
+.kama-arr-tools { position: absolute; top: .375rem; right: .375rem; z-index: 2; display: flex; align-items: center; gap: .25rem; }
+.kama-block-head > .kama-arr-tools { position: static; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.kama-block.kama-wall-s .kama-arr-size-wide { display: none; }
+.kama-block.kama-wall-s .kama-arr-morebtn.btn { display: inline-grid; }
+.kama-block.kama-wall-s .kama-arr-size-more { display: inline-flex; }
+.kama-arr-ic.btn, .kama-arr-sz.btn { display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; min-height: 1.75rem; padding: 0 .375rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); color: var(--kama-muted); font-size: .8125rem; line-height: 1; font-weight: 400; }
+.kama-arr-ic.btn:hover, .kama-arr-sz.btn:hover { border-color: var(--kama-primary-border); color: var(--kama-primary-text); background: var(--kama-surface); }
+.kama-arr-size { display: inline-flex; }
+.kama-arr-size .kama-arr-sz.btn { border-radius: 0; margin-left: -1px; font-size: .75rem; }
+.kama-arr-size .kama-arr-sz.btn:first-child { border-radius: var(--kama-radius-sm) 0 0 var(--kama-radius-sm); margin-left: 0; }
+.kama-arr-size .kama-arr-sz.btn:last-child { border-radius: 0 var(--kama-radius-sm) var(--kama-radius-sm) 0; }
+.kama-arr-size [aria-pressed="true"].btn { background: var(--kama-primary-subtle); border-color: var(--kama-primary-border); color: var(--kama-primary-text); font-weight: 700; position: relative; }
+.kama-arr-size-card { position: absolute; left: .75rem; bottom: .5rem; z-index: 2; }
+.kama-arr-grip { position: absolute; top: .125rem; left: 50%; transform: translateX(-50%); z-index: 2; padding: 0 .5rem; color: #98a2b3; font-size: .75rem; letter-spacing: 1px; line-height: 1.25; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.kama-block-head > .kama-arr-grip { position: static; transform: none; padding: 0; margin-right: .125rem; }
+.kama-arr-morebtn.btn, .kama-arr-size-more { display: none; }
+.kama-arr-more { position: absolute; top: calc(100% + .25rem); right: 0; z-index: 3; display: flex; flex-direction: column; align-items: stretch; gap: .5rem; min-width: 11rem; padding: .625rem; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); box-shadow: var(--kama-shadow-lg, 0 10px 24px rgba(16, 24, 40, .14)); cursor: auto; }
+.kama-arr-more[hidden] { display: none; }
+.kama-arr-more-h { font-size: .8125rem; color: var(--kama-muted); }
+.kama-block-head > .kama-arr-tools { position: relative; }
+.kama-arr-addtile.btn { display: grid; place-items: center; min-height: 7rem; border: 1.5px dashed var(--kama-line); border-radius: var(--kama-radius-lg); background: transparent; color: var(--kama-muted); font-weight: 400; }
+.kama-arr-addtile.btn:hover { border-color: var(--kama-primary-border); color: var(--kama-primary-text); background: var(--kama-primary-subtle); }
+.kama-blocks > .kama-arr-addtile { grid-column: span 1; min-height: var(--kama-touch); }
+.kama-arr-slot { display: grid; place-items: center; min-height: 3rem; border: 2px dashed var(--kama-primary); border-radius: var(--kama-radius-lg); background: rgba(var(--kama-primary-rgb), .05); color: var(--kama-primary-text); font-size: .8125rem; pointer-events: none; }
+.kama-blocks > .kama-arr-slot { grid-column: 1 / -1; }
+.kama-blocks > .kama-arr-slot.kama-wall-s { grid-column: span 1; }
+.kama-blocks > .kama-arr-slot.kama-wall-m { grid-column: span 2; }
+.kama-arr-slot-row { min-height: 2.25rem; border-radius: var(--kama-radius-sm); }
+.kama-arranging .kama-arr-drag { opacity: .35; }
+.kama-arr-ghost { position: fixed !important; left: 0; top: 0; z-index: 1100; max-height: 12rem; overflow: hidden; margin: 0 !important; pointer-events: none; opacity: .95; background: var(--kama-surface); border-radius: var(--kama-radius-lg); box-shadow: 0 14px 28px rgba(var(--kama-primary-rgb), .22); outline: 2px solid var(--kama-primary); list-style: none; }
+.kama-arr-ghost .kama-arr-tools, .kama-arr-ghost .kama-arr-size-card { visibility: hidden; }
+.kama-arr-dragging, .kama-arr-dragging * { cursor: grabbing !important; }
+
+/* 頂列和選單：寬畫面放右邊一欄（.kama-arr-split），窄畫面放在最上面、收合 */
+.kama-arr-split { display: grid; grid-template-columns: minmax(0, 1fr) 18.75rem; gap: var(--kama-gap); align-items: start; }
+.kama-arr-split-main { min-width: 0; }
+.kama-arr-nav { margin: 0 0 var(--kama-gap); padding: .75rem; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); }
+.kama-arr-split > .kama-arr-nav { position: sticky; top: calc(var(--kama-topbar-h) + 1rem + var(--kama-arr-bar-h, 4rem)); max-height: calc(100vh - var(--kama-topbar-h) - 2rem - var(--kama-arr-bar-h, 4rem)); overflow: auto; margin: 0; }
+.kama-arr-h { font-size: .9375rem; font-weight: 700; margin: 0; }
+details.kama-arr-nav > summary { display: flex; align-items: center; min-height: var(--kama-touch); cursor: pointer; list-style: none; }
+details.kama-arr-nav > summary::-webkit-details-marker { display: none; }
+details.kama-arr-nav > summary::after { content: '▾'; margin-left: auto; color: var(--kama-muted); transition: transform .15s; }
+details.kama-arr-nav:not([open]) > summary::after { transform: rotate(-90deg); }
+details.kama-arr-nav[open] > summary { margin-bottom: .5rem; }
+.kama-arr-col { min-width: 0; margin-bottom: .625rem; padding: .5rem; background: var(--kama-surface-2); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); }
+.kama-arr-col-head { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .375rem; font-size: .75rem; color: var(--kama-muted); }
+.kama-arr-count.over { color: #b42318; font-weight: 700; }
+.kama-arr-list { display: grid; gap: .375rem; min-height: 2.25rem; }
+.kama-arr-row { position: relative; display: flex; align-items: center; gap: .375rem; min-width: 0; min-height: 2.25rem; padding: .25rem .5rem; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); font-size: .875rem; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.kama-arr-col > .kama-arr-row { margin-top: .375rem; }
+.kama-arr-row > .kama-arr-grip { position: static; transform: none; padding: 0; }
+.kama-arr-row-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.kama-arr-tag { flex: 0 0 auto; font-size: .75rem; color: var(--kama-muted); }
+.kama-arr-fixedrow { background: var(--kama-surface-2); color: var(--kama-muted); cursor: default; }
+.kama-arr-fixed-admin .kama-arr-row-name { color: var(--kama-primary-text); font-weight: 600; }
+.kama-arr-fixed-out .kama-arr-row-name { color: #b42318; }
+.kama-arr-show.btn { height: 1.75rem; min-height: 1.75rem; padding: 0 .5rem; font-size: .75rem; }
+.kama-arr-list:not([data-place="hidden"]) .kama-arr-show, .kama-arr-list[data-place="hidden"] .kama-arr-ic { display: none; }
+.kama-arr-fixed { margin: .25rem 0 0; font-size: .75rem; color: var(--kama-muted); }
+@media (max-width: 1199.98px) {
+  .kama-arr-split { grid-template-columns: minmax(0, 1fr); }
+  .kama-arr-split > .kama-arr-nav { order: -1; position: static; max-height: none; overflow: visible; }
+}
+
+/* 觸控、手機：按鈕 44px */
+@media (pointer: coarse) {
+  .kama-arr-ic.btn, .kama-arr-sz.btn, .kama-arr-show.btn { min-width: var(--kama-touch); height: var(--kama-touch); min-height: var(--kama-touch); font-size: 1rem; }
+  .kama-arranging .kama-wall-link { padding-top: 3.25rem; padding-bottom: 3.5rem; }
+  .kama-arr-row { min-height: calc(var(--kama-touch) + .5rem); }
+}
+@media (max-width: 575.98px) {
+  .kama-arr-ic.btn, .kama-arr-sz.btn, .kama-arr-show.btn { min-width: var(--kama-touch); height: var(--kama-touch); min-height: var(--kama-touch); font-size: 1rem; }
+  .kama-arr-actions { margin-left: 0; }
+  .kama-arr-bar { position: static; }
+  .kama-arranging .kama-wall-link { padding-top: 3.25rem; padding-bottom: .75rem; }
+  .kama-arr-hide.btn, .kama-arr-size-card, .kama-arr-size-wide, .kama-arr-on > .kama-wall-card > .kama-arr-grip { display: none; }
+  .kama-arr-morebtn.btn { display: inline-grid; }
+  .kama-arr-size-more { display: inline-flex; }
+  .kama-arr-more .kama-arr-sz.btn { flex: 1 1 0; }
+  .kama-arr-row { min-height: calc(var(--kama-touch) + .5rem); }
+}
+@media print { .kama-arr-bar, .kama-arr-tools, .kama-arr-nav, .kama-arr-notice, .kama-arr-edit, .kama-arr-addtile, .kama-arr-grip, .kama-arr-size-card { display: none !important; } }
+
+/* ============ 12. 帳號選單切換（v1.6.0；結構由 layout 1.4.0 產生，#A-39） ============
+   頂列不放切換分頁。同時能用兩種身分的人，帳號選單分兩區：
+   .kama-acct-sub.kama-acct-home（🏠 ○○頁面）、.kama-acct-sub.kama-acct-admin（🔒 管理員）。
+   所在那區 .kama-acct-here（右邊小字「目前在這裡」）；另一區是 <a class="… kama-acct-switch">（整行可點，右邊主色「切換 ›」）。 */
+.kama-acct-menu .kama-acct-here, .kama-acct-menu .kama-acct-switch { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.kama-acct-menu .kama-acct-here small { color: var(--kama-muted); font-weight: 400; font-size: .75rem; }
+.kama-acct-menu .kama-acct-switch { min-height: var(--kama-touch); text-decoration: none; }
+.kama-acct-menu .kama-acct-switch small { color: var(--kama-primary); font-weight: 700; font-size: .75rem; }
+.kama-acct-menu .kama-acct-switch:hover, .kama-acct-menu .kama-acct-switch:focus-visible { background: var(--kama-primary-subtle); }
+.kama-acct-sub.kama-acct-home { font-weight: 700; font-size: .8125rem; color: var(--kama-ink); }
+.kama-acct-sub.kama-acct-home.kama-acct-switch { color: var(--kama-ink); }
+.kama-acct-sub.kama-acct-admin.kama-acct-switch { background: transparent; }
+.kama-acct-sub.kama-acct-admin.kama-acct-switch:hover { background: var(--kama-primary-subtle); }
+
+/* ============ 13. 視窗：寬版兩欄、標題列與動作列固定（v1.8.0；共用介面模式第十一節，#A-47） ============
+   用原生 <dialog>（Esc 關閉、焦點自動移進去）。結構：
+   <dialog class="kama-dlg [kama-dlg-wide]" aria-labelledby="…">
+     <form class="kama-dlg-form" method="dialog|post">
+       <div class="kama-dlg-head"><h2 id="…">標題</h2><button type="button" class="kama-dlg-x" aria-label="關閉">×</button></div>
+       <div class="kama-dlg-body">
+         <div class="kama-dlg-main">主要內容（輸入欄、編輯器）；要撐高的那一塊加 .kama-dlg-grow</div>
+         <aside class="kama-dlg-side">輔助欄（工作空間、分類、狀態、日期）；沒有就不放</aside>
+       </div>
+       <div class="kama-dlg-foot">左邊不可逆的小字動作 … <span class="kama-dlg-spacer"></span> 取消、儲存</div>
+     </form>
+   </dialog>
+   - 一般（短表單）：寬 min(560px, 100vw - 2rem)，內容多時只有 .kama-dlg-body 捲，標題列與動作列不動。
+   - .kama-dlg-wide：平板（768～991px）寬 92vw 單欄；電腦（≥ 992px）寬 min(1100px, 92vw)、高 90vh，左主內容＋右 320px 輔助欄；.kama-dlg-grow 填滿剩下的高度。
+   - 手機（≤ 767px）：全螢幕單欄，輔助欄移到主內容下面，動作列固定在底部。 */
+dialog.kama-dlg { padding: 0; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); background: var(--kama-surface); color: var(--kama-ink);
+  width: min(560px, calc(100vw - 2rem)); max-width: none; max-height: 90vh; max-height: 90dvh; overflow: hidden; box-shadow: 0 20px 60px rgba(20, 24, 40, .2); }
+dialog.kama-dlg[open] { display: flex; flex-direction: column; }
+dialog.kama-dlg::backdrop { background: rgba(20, 24, 40, .45); }
+.kama-dlg-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0; }
+.kama-dlg-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem 1.25rem; border-bottom: 1px solid var(--kama-line); }
+.kama-dlg-head h2 { margin: 0; font-size: 1.125rem; }
+.kama-dlg-x { flex: none; width: var(--kama-touch); height: var(--kama-touch); display: inline-grid; place-items: center; border: 1px solid var(--kama-line); border-radius: var(--kama-radius); background: var(--kama-surface); color: var(--kama-ink); font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.kama-dlg-x:hover { background: var(--kama-surface-2); }
+.kama-dlg-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 1rem 1.25rem; overscroll-behavior: contain; }
+.kama-dlg-main, .kama-dlg-side { display: flex; flex-direction: column; gap: .875rem; min-width: 0; }
+.kama-dlg-side:empty { display: none; }
+.kama-dlg-body > .kama-dlg-side { margin-top: .875rem; }
+.kama-dlg-foot { flex: none; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .75rem 1.25rem; border-top: 1px solid var(--kama-line); background: var(--kama-surface); }
+.kama-dlg-spacer { flex: 1 1 auto; }
+.kama-dlg-foot .btn, .kama-dlg-foot button:not(.kama-dlg-quiet) { min-height: var(--kama-touch); }
+.kama-dlg-quiet { border: 0; background: none; padding: .25rem .25rem; color: var(--kama-muted); font-size: .8125rem; text-decoration: underline; cursor: pointer; }
+.kama-dlg-quiet:hover, .kama-dlg-quiet:focus-visible { color: #b42318; }
+.kama-dlg-side-title { font-size: .8125rem; font-weight: 700; color: var(--kama-muted); margin: 0; }
+@media (min-width: 768px) { dialog.kama-dlg.kama-dlg-wide { width: min(1100px, 92vw); } }
+@media (min-width: 992px) {
+  dialog.kama-dlg.kama-dlg-wide { height: 90vh; height: 90dvh; }
+  .kama-dlg-wide .kama-dlg-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; overflow: hidden; padding: 0; }
+  .kama-dlg-wide .kama-dlg-body:not(:has(> .kama-dlg-side:not(:empty))) { grid-template-columns: minmax(0, 1fr); }
+  .kama-dlg-wide .kama-dlg-main { overflow: auto; padding: 1rem 0 1rem 1.25rem; min-height: 0; }
+  .kama-dlg-wide .kama-dlg-side { overflow: auto; padding: 1rem 1.25rem 1rem 1.25rem; margin: 0; border-left: 1px solid var(--kama-line); background: var(--kama-surface-2); min-height: 0; }
+  .kama-dlg-wide .kama-dlg-grow { flex: 1 1 auto; min-height: 16rem; display: flex; flex-direction: column; }
+  .kama-dlg-wide .kama-dlg-grow > :last-child { flex: 1 1 auto; min-height: 0; }
+}
+@media (max-width: 767.98px) {
+  dialog.kama-dlg, dialog.kama-dlg.kama-dlg-wide { width: 100vw; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .kama-dlg-head, .kama-dlg-foot { padding-left: var(--kama-gutter); padding-right: var(--kama-gutter); }
+  .kama-dlg-foot { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  .kama-dlg-body { padding: 1rem var(--kama-gutter); }
+  .kama-dlg-grow > :last-child { min-height: 45vh; }
+}
+/* 並排選項：6 個以內的勾選或單選用並排標籤，放不下自動換行（共用介面模式第十一節第 2 點）
+   <div class="kama-chips" role="group" aria-label="…"><label class="kama-chip"><input type="checkbox" name="…" value="…"> 名稱</label>…</div> */
+.kama-chips { display: flex; flex-wrap: wrap; gap: .375rem; }
+.kama-chip { position: relative; display: inline-flex; align-items: center; gap: .25rem; min-height: 36px; padding: .25rem .625rem; border: 1px solid var(--kama-line); border-radius: 999px; background: var(--kama-surface); font-size: .8125rem; font-weight: 600; cursor: pointer; user-select: none; max-width: 100%; }
+.kama-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.kama-chip:hover { border-color: rgba(var(--kama-primary-rgb), .5); }
+.kama-chip:has(input:checked) { background: var(--kama-primary-subtle); border-color: var(--kama-primary); color: var(--kama-primary-text); }
+.kama-chip:has(input:checked)::before { content: "✓"; font-weight: 700; }
+.kama-chip:has(input:focus-visible) { outline: 2px solid var(--kama-primary); outline-offset: 2px; }
+.kama-dlg-side .kama-chips { flex-direction: row; }
+
+/* ============ 14. 手機觸控：小按鈕也 44px（v1.8.0；#A-48 檢查發現 36～40px） ============ */
+@media (max-width: 575.98px) {
+  .btn-sm, .kama-chip { min-height: var(--kama-touch); }
+  .kama-acct-menu a, .kama-acct-menu button { min-height: var(--kama-touch); display: flex; align-items: center; }
+}
+
+/* ============ 15. 工作區型版面：左側欄、頂列路徑、頁內分頁「更多」（v1.9.0；共用介面模式第十二節，結構由 layout 1.5.0 產生，#A-50） ============
+   只給「有多個工作空間、功能超過頂列上限」的系統用（目前只有工作臺）；其他系統照第 8 節頂列分頁型。
+   <div class="kama-shell">
+     <aside class="kama-sidebar kama-side" id="kama-side">
+       <a class="kama-side-brand" href="/">標誌＋兩行名稱</a>
+       <div class="kama-side-group" data-group="work">                       （收起：加 .shut，只留目前所在那一項）
+         <div class="kama-side-headrow"><button class="kama-side-head" aria-expanded="true">工作中心<span class="kama-i kama-i-chevron-down"></span></button><span class="kama-side-tools">小按鈕</span></div>
+         <nav class="kama-side-items"><a class="kama-side-item active"><span class="kama-side-icon"><span class="kama-i kama-i-home"></span></span><span class="kama-side-label">工作總覽</span><span class="kama-side-count">3</span></a></nav>
+       </div>
+     </aside>
+     <div class="kama-main"><header class="kama-topbar kama-ws-top">☰＋<nav class="kama-wspath">系統名 / 目前空間</nav>＋<div class="kama-ws-actions">搜尋、快速動作</div>＋帳號</header> …
+   頁內分頁：<nav class="kama-subtabs"><a class="kama-subtab active">…</a> ×5 <details class="kama-more"><summary>更多 ▾</summary><div class="kama-more-menu">…</div></details></nav>      */
+.kama-side { padding: 1.25rem .75rem 1rem; gap: 0; }
+.kama-side-brand { display: flex; align-items: center; gap: .625rem; padding: 0 .5rem 1.25rem; color: var(--kama-ink); font-weight: 800; text-decoration: none; }
+.kama-side-brand:hover { color: var(--kama-ink); }
+.kama-side-group + .kama-side-group { margin-top: .875rem; }
+.kama-side-headrow { display: flex; align-items: center; gap: .25rem; margin-bottom: .25rem; }
+.kama-side-head { flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: .375rem; min-height: 32px; padding: .25rem .625rem; border: 0; border-radius: var(--kama-radius-sm, .375rem); background: none; color: var(--kama-muted); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-align: left; cursor: pointer; }
+.kama-side-head:hover { color: var(--kama-ink); background: var(--kama-surface-2); }
+.kama-side-head .kama-i { width: 14px; height: 14px; transition: transform .15s ease; }
+.kama-side-group.shut .kama-side-head .kama-i { transform: rotate(-90deg); }
+.kama-side-tools { display: flex; gap: .125rem; flex: none; }
+.kama-side-tools button, .kama-side-tools a { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--kama-radius-sm, .375rem); background: none; color: var(--kama-muted); }
+.kama-side-tools button:hover, .kama-side-tools a:hover { background: var(--kama-surface-2); color: var(--kama-ink); }
+.kama-side-items { display: grid; gap: .125rem; }
+.kama-side-item { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 40px; padding: .5rem .625rem; border: 0; border-radius: var(--kama-radius); background: transparent; color: #4b5366; font-size: .9375rem; line-height: 1.3; text-align: left; text-decoration: none; cursor: pointer; }
+.kama-side-item:hover { background: var(--kama-surface-2); color: var(--kama-ink); }
+.kama-side-item.active { background: var(--kama-primary-subtle); color: var(--kama-primary-text); font-weight: 700; }
+.kama-side-icon { width: 20px; display: inline-flex; justify-content: center; flex: none; }
+.kama-side-icon .kama-i { width: 18px; height: 18px; }
+.kama-side-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kama-side-count { margin-left: auto; font-size: .75rem; color: var(--kama-muted); font-weight: 600; }
+.kama-side-item.active .kama-side-count { color: var(--kama-primary-text); }
+.kama-side-dot { width: 10px; height: 10px; flex: none; border-radius: 3px; margin: 0 5px; }
+.kama-side-group.shut .kama-side-item:not(.active) { display: none; }
+/* 頂列路徑「系統名 / 目前空間」：在側欄右邊的內容區裡切齊 */
+.kama-ws-top { gap: .75rem; }
+.kama-wspath { flex: 1 1 auto; min-width: 0; }
+.kama-wspath ol { display: flex; align-items: center; gap: .375rem; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: .9375rem; color: var(--kama-muted); }
+.kama-wspath li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kama-wspath li + li::before { content: "/"; margin-right: .375rem; color: var(--kama-line-strong, #c6cdd9); }
+.kama-wspath a { color: inherit; text-decoration: none; }
+.kama-wspath a:hover { color: var(--kama-primary); }
+.kama-wspath [aria-current] { color: var(--kama-ink); font-weight: 700; }
+.kama-wspath-admin li:first-child { color: var(--kama-primary-text); font-weight: 700; }
+.kama-ws-actions { display: flex; align-items: center; gap: .5rem; flex: none; }
+.kama-sidebar-toggle .kama-i, .kama-acct-bell .kama-i { width: 20px; height: 20px; }
+/* 頁內分頁：超過 6 個時前 5 個直接顯示，其餘收進「更多 ▾」 */
+.kama-subtabs { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0 1.25rem; }
+.kama-subtab, .kama-more > summary { display: inline-flex; align-items: center; gap: .375rem; min-height: 38px; padding: .375rem .875rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius); background: var(--kama-surface); color: var(--kama-ink); font-size: .9375rem; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.kama-subtab:hover, .kama-more > summary:hover { border-color: var(--kama-primary-border); color: var(--kama-primary); }
+.kama-subtab.active, .kama-more.active > summary { background: var(--kama-primary-subtle); color: var(--kama-primary-text); border-color: var(--kama-primary-border); }
+.kama-subtab .kama-i, .kama-more > summary .kama-i { width: 16px; height: 16px; }
+.kama-more { position: relative; }
+.kama-more > summary { list-style: none; }
+.kama-more > summary::-webkit-details-marker { display: none; }
+.kama-more[open] > summary .kama-i-chevron-down { transform: rotate(180deg); }
+.kama-more-menu { position: absolute; z-index: 1030; top: calc(100% + .25rem); left: 0; min-width: 12rem; display: grid; gap: .125rem; padding: .375rem; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); box-shadow: var(--kama-shadow); }
+.kama-more-menu > a, .kama-more-menu > button { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 40px; padding: .375rem .625rem; border: 0; border-radius: var(--kama-radius-sm, .375rem); background: none; color: var(--kama-ink); font-size: .9375rem; text-align: left; text-decoration: none; white-space: nowrap; }
+.kama-more-menu > a:hover, .kama-more-menu > button:hover { background: var(--kama-surface-2); }
+.kama-more-menu > .active { background: var(--kama-primary-subtle); color: var(--kama-primary-text); font-weight: 700; }
+.kama-subtab-end { margin-left: auto; }
+@media (max-width: 991.98px) {
+  .kama-side-item { min-height: 44px; }
+  .kama-side-tools button, .kama-side-tools a { width: 44px; height: 44px; }
+}
+@media (max-width: 575.98px) {
+  .kama-wspath li:not(:last-child) { display: none; }
+  .kama-wspath li + li::before { content: none; }
+  .kama-subtab, .kama-more > summary, .kama-more-menu > a, .kama-more-menu > button { min-height: 44px; }
+  /* 手機：「更多」展開在分頁下面一整列，不會跑出畫面 */
+  .kama-more[open] { flex-basis: 100%; }
+  .kama-more-menu { position: static; margin-top: .375rem; box-shadow: none; }
+  .kama-subtab-end { margin-left: 0; }
+}
+
+/* ============ 16. 線條圖示（v1.9.0；共用介面模式第十二節「同一套線條圖示」） ============
+   <span class="kama-i kama-i-home" aria-hidden="true"></span>：跟著文字顏色（currentColor），大小 1.125em；layout 1.5.0 的分頁、側欄寫 icon: 'i:home'。
+   側欄、頁內不混用彩色表情符號；使用者自己設定的空間標記（顏色點、表情符號）除外。圖示是自己畫的 24×24 線條，可以自由使用。      */
+.kama-i { display: inline-block; flex: none; width: 1.125em; height: 1.125em; vertical-align: -.2em; background-color: currentColor; -webkit-mask: var(--kama-i) center / contain no-repeat; mask: var(--kama-i) center / contain no-repeat; }
+.kama-i-home { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5'/%3E%3Cpath d='M5 9.5V21h14V9.5'/%3E%3Cpath d='M9.5 21v-6h5v6'/%3E%3C/svg%3E"); }
+.kama-i-layout { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M3 9h18M9 21V9'/%3E%3C/svg%3E"); }
+.kama-i-grid { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1.5'/%3E%3C/svg%3E"); }
+.kama-i-bell { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z'/%3E%3Cpath d='M10 21h4'/%3E%3C/svg%3E"); }
+.kama-i-check { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E"); }
+.kama-i-star { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'/%3E%3C/svg%3E"); }
+.kama-i-note { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M8 8h8M8 12h8M8 16h5'/%3E%3C/svg%3E"); }
+.kama-i-card { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M7 10h6M7 14h10'/%3E%3C/svg%3E"); }
+.kama-i-calc { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2'/%3E%3Cpath d='M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01'/%3E%3C/svg%3E"); }
+.kama-i-db { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='6' rx='7' ry='3'/%3E%3Cpath d='M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6'/%3E%3Cpath d='M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3'/%3E%3C/svg%3E"); }
+.kama-i-learn { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 9 10-5 10 5-10 5z'/%3E%3Cpath d='M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5'/%3E%3C/svg%3E"); }
+.kama-i-link { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/%3E%3Cpath d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/%3E%3C/svg%3E"); }
+.kama-i-terminal { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='m7 9 3 3-3 3M13 15h4'/%3E%3C/svg%3E"); }
+.kama-i-cloud { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z'/%3E%3C/svg%3E"); }
+.kama-i-key { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='15' r='4'/%3E%3Cpath d='m11 12 9-9M16 7l3 3M14 9l2 2'/%3E%3C/svg%3E"); }
+.kama-i-lock { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+.kama-i-search { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E"); }
+.kama-i-plus { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+.kama-i-settings { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'/%3E%3Ccircle cx='15' cy='6' r='2'/%3E%3Ccircle cx='9' cy='12' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E"); }
+.kama-i-menu { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E"); }
+.kama-i-users { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M3 20a6 6 0 0 1 12 0'/%3E%3Cpath d='M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3 6'/%3E%3C/svg%3E"); }
+.kama-i-user { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E"); }
+.kama-i-upload { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M7 9l5-5 5 5'/%3E%3Cpath d='M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'/%3E%3C/svg%3E"); }
+.kama-i-download { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5'/%3E%3Cpath d='M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'/%3E%3C/svg%3E"); }
+.kama-i-file { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h8l5 5v13H6z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E"); }
+.kama-i-box { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='m4 7.5 8 4.5 8-4.5M12 12v9'/%3E%3C/svg%3E"); }
+.kama-i-edit { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='m13 7 4 4'/%3E%3C/svg%3E"); }
+.kama-i-logout { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3'/%3E%3Cpath d='m10 16-4-4 4-4M6 12h10'/%3E%3C/svg%3E"); }
+.kama-i-chevron-down { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.kama-i-more { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h.01M12 12h.01M19 12h.01' stroke-width='3'/%3E%3C/svg%3E"); }
+.kama-i-external { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9'/%3E%3Cpath d='M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E"); }

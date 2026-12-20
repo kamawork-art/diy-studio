@@ -1,0 +1,28 @@
+{
+  "name": "diy-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DIY 客製商店：設計器模組 diy-customizer、商店核心 shop-core、範例網站",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@vercel/blob": "^3.0.0",
+    "hono": "^4.6.0",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.13.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "tsx": "^4.19.0",
+    "typescript": "5.6"
+  }
+}

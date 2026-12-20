@@ -1,0 +1,83 @@
+/* DIY 工作室自己的外觀（放在共用主題後面）。不改對齊、內容寬度、底部分頁列、登出位置。 */
+:root { --ds-gap: 1rem; --ds-warm: #fbf7f1; }
+body { background: var(--ds-warm); }
+/* 測試期間不串會員登入：藏起頂列的「登入」 */
+.kama-acct a[href="#no-login"] { display: none; }
+
+.ds-panel { background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); padding: var(--ds-gap); }
+.ds-empty { background: var(--kama-surface); border: 1px dashed var(--kama-line); border-radius: var(--kama-radius); padding: 2rem; text-align: center; color: var(--kama-muted); }
+.ds-hero { background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); padding: 1.25rem; margin-bottom: var(--ds-gap); }
+.ds-price { font-weight: 700; color: var(--kama-primary-text); }
+.ds-code { font-family: var(--kama-font-mono); letter-spacing: .1em; font-size: 1.1em; }
+.ds-prose h2 { margin-top: 1.25rem; }
+
+/* 商品卡片：四邊間距一樣 */
+.ds-card { display: flex; flex-direction: column; height: 100%; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); overflow: hidden; color: inherit; text-decoration: none; }
+.ds-card:hover { border-color: var(--kama-primary-border); }
+.ds-card-img { aspect-ratio: 4 / 3; background: #efe8dc; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ds-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.ds-card-emoji { font-size: 4rem; }
+.ds-card-body { padding: var(--ds-gap); }
+.ds-gallery { aspect-ratio: 1; background: #efe8dc; border-radius: var(--kama-radius); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ds-gallery img { width: 100%; height: 100%; object-fit: contain; }
+
+/* 選項小方塊 */
+.ds-chip { display: inline-flex; align-items: center; min-height: var(--kama-touch); margin: 0; cursor: pointer; }
+.ds-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.ds-chip span { display: inline-flex; align-items: center; min-height: var(--kama-touch); padding: 0 .9rem; border: 1px solid var(--kama-line); border-radius: 999px; background: var(--kama-surface); }
+.ds-chip input:checked + span { border-color: var(--kama-primary); background: var(--kama-primary-subtle); color: var(--kama-primary-text); font-weight: 600; }
+.ds-chip input:focus-visible + span { outline: 2px solid var(--kama-primary); outline-offset: 2px; }
+.ds-chip input:disabled + span { opacity: .5; cursor: not-allowed; }
+.ds-chip-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 .8rem; border: 1px solid var(--kama-line); border-radius: 999px; background: var(--kama-surface); color: var(--kama-ink); text-decoration: none; font-size: .9rem; }
+.ds-chip-link.on { border-color: var(--kama-primary); background: var(--kama-primary); color: var(--kama-on-primary); font-weight: 600; }
+
+/* 清單 */
+.ds-list { display: flex; flex-direction: column; gap: .5rem; }
+.ds-line { display: flex; gap: .75rem; align-items: center; padding: .6rem .75rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); color: inherit; text-decoration: none; min-height: var(--kama-touch); }
+a.ds-line:hover, button.ds-line:hover { border-color: var(--kama-primary-border); }
+.ds-line.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 4px 0 0 var(--kama-primary); }
+.ds-line-img { width: 72px; height: 72px; object-fit: contain; background: #efe8dc; border-radius: var(--kama-radius-sm); flex: none; }
+.ds-qty { width: 5rem; }
+.ds-timeline { padding-left: 1.1rem; margin: 0; display: flex; flex-direction: column; gap: .35rem; }
+.ds-sticky { position: sticky; top: calc(var(--kama-topbar-h) + 1rem); }
+.ds-swatch { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); font-weight: 700; font-size: .8rem; flex: none; }
+.ds-swatch.sq { border-radius: 4px; }
+.ds-group summary { padding: .4rem 0; font-weight: 600; cursor: pointer; }
+
+/* 左列表右內容（後台、廠商後台） */
+.ds-split { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: var(--ds-gap); align-items: start; }
+.ds-split-list { position: sticky; top: calc(var(--kama-topbar-h) + 1rem); max-height: calc(100vh - var(--kama-topbar-h) - 2rem); overflow: auto; }
+@media (max-width: 991.98px) { .ds-split { grid-template-columns: 1fr; } .ds-split-list { position: static; max-height: none; } }
+.ds-row-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto auto auto; gap: .5rem; align-items: center; }
+@media (max-width: 767.98px) { .ds-row-form { grid-template-columns: 1fr 1fr; } }
+.ds-savebar { position: sticky; bottom: 0; background: var(--kama-surface); border-top: 1px solid var(--kama-line); padding: .75rem 0; z-index: 2; }
+.ds-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--ds-gap); }
+.ds-tile { display: block; padding: var(--ds-gap); border-radius: var(--kama-radius); background: var(--kama-surface); border: 1px solid var(--kama-line); border-left-width: 5px; color: inherit; text-decoration: none; }
+.ds-tile-n { font-size: 1.8rem; font-weight: 700; }
+.ds-tone-warning { border-left-color: #d97706; } .ds-tone-primary { border-left-color: var(--kama-primary); } .ds-tone-info { border-left-color: #0284c7; } .ds-tone-danger { border-left-color: #dc2626; } .ds-tone-success { border-left-color: #16a34a; }
+.ds-view { border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); padding: .75rem; margin-bottom: .75rem; }
+.ds-view-preview { position: relative; width: 100%; background: #efe8dc center / 100% 100% no-repeat; border-radius: var(--kama-radius-sm); }
+.ds-pa { position: absolute; border: 2px dashed var(--kama-primary); background: rgba(var(--kama-primary-rgb), .08); }
+.ds-zone { position: absolute; background: rgba(220,38,38,.25); border: 1px solid #dc2626; }
+
+/* 設計器：左畫面、右工具（手機上下排） */
+.ds-ed { display: grid; grid-template-columns: 1fr 360px; gap: var(--ds-gap); align-items: start; }
+.ds-ed-stage, .ds-ed-side { display: flex; flex-direction: column; gap: var(--ds-gap); min-width: 0; }
+.ds-ed-side { position: sticky; top: calc(var(--kama-topbar-h) + 1rem); }
+.ds-ed-canvas-wrap { display: flex; justify-content: center; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); padding: .5rem; }
+.ds-ed-canvas { touch-action: none; display: block; max-width: 100%; cursor: grab; }
+@media (max-width: 991.98px) { .ds-ed { grid-template-columns: 1fr; } .ds-ed-side { position: static; } }
+.ds-bead-svg { width: 100%; max-width: 420px; display: block; margin: 0 auto; }
+.ds-bead { cursor: pointer; }
+.ds-palette-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .5rem; }
+.ds-pal { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .5rem .25rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); min-height: var(--kama-touch); }
+.ds-pal:hover { border-color: var(--kama-primary); }
+.ds-pal:disabled { opacity: .45; }
+.ds-meter { position: relative; height: 14px; background: #eee6da; border-radius: 999px; overflow: hidden; }
+.ds-meter-ok { position: absolute; top: 0; bottom: 0; background: rgba(22,163,74,.25); }
+.ds-meter-now { position: absolute; top: 3px; bottom: 3px; left: 0; background: #d97706; border-radius: 999px; }
+.ds-meter.ok .ds-meter-now { background: #16a34a; }
+
+/* 按鈕陰影用按鈕本身顏色的深一點（使用者偏好） */
+.btn-primary { box-shadow: 0 2px 0 var(--kama-primary-hover); }
+.btn-primary:active { box-shadow: none; transform: translateY(1px); }

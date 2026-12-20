@@ -1,0 +1,22 @@
+{
+  "theme": {
+    "version": "1.9.0",
+    "file": "public/kama-theme.css"
+  },
+  "layout": {
+    "version": "1.6.0",
+    "dir": "src/vendor/kama-layout"
+  },
+  "core": {
+    "version": "1.0.0",
+    "dir": "src/vendor/kama-core"
+  },
+  "photo": {
+    "version": "1.0.0",
+    "dir": "src/vendor/kama-photo"
+  },
+  "audit": {
+    "version": "1.0.0",
+    "dir": "src/vendor/kama-audit"
+  }
+}
