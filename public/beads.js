@@ -41,7 +41,7 @@
         <div class="col-6"><label class="form-label">扣頭</label><select class="form-select ds-clasp">${clasps.map((p) => `<option value="${p.id}" ${p.id === doc.claspId ? "selected" : ""}>${esc(p.name)}${p.price ? `（+${p.price}）` : ""}</option>`).join("")}</select></div>
       </div></div>
       <div class="ds-panel"><div class="kama-chips ds-tabs mb-2"></div><div class="ds-palette"></div>
-        <form class="ds-letters d-flex gap-2 mt-2" hidden><input class="form-control" maxlength="20" placeholder="輸入英文字，例如 LOVE"><button class="btn btn-outline-primary">加入</button></form>
+        <form class="ds-letters gap-2 mt-2"><input class="form-control" maxlength="20" placeholder="輸入英文字，例如 LOVE"><button class="btn btn-outline-primary">加入</button></form>
         <div class="ds-letter-msg small text-muted mt-1"></div></div>
       <div class="ds-panel"><div class="d-flex justify-content-between"><span>單價</span><span class="ds-price ds-unit">—</span></div>
         <div class="ds-issues small mt-2" aria-live="polite"></div>
@@ -99,7 +99,9 @@
           .map((p) => `<button type="button" class="ds-pal" data-id="${p.id}" ${p.soldOut ? "disabled" : ""} title="${esc(p.name)}"><span class="ds-swatch ${p.kind === "charm" ? "sq" : ""}" style="background:${esc(p.color || "#ccc")}">${p.kind === "letter" ? esc(p.glyph || "") : ""}</span><span class="small">${esc(p.name)}</span><span class="small text-muted">${p.soldOut ? "售完" : `+${p.price}`}</span></button>`)
           .join("")}</div>`
       : `<div class="text-muted small">店家還沒建這類零件。</div>`;
-    $(".ds-letters").hidden = tab !== "letter";
+    // 英文字輸入只在「字母珠」分頁出現
+    $(".ds-letters").style.display = tab === "letter" ? "flex" : "none";
+    $(".ds-letter-msg").style.display = tab === "letter" ? "" : "none";
   }
   $(".ds-tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");

@@ -71,7 +71,9 @@ a.ds-line:hover, button.ds-line:hover { border-color: var(--kama-primary-border)
 .ds-bead { cursor: pointer; }
 .ds-palette-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .5rem; }
 .ds-pal { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .5rem .25rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); min-height: var(--kama-touch); }
+.ds-pal { color: var(--kama-ink); }
 .ds-pal:hover { border-color: var(--kama-primary); }
+.ds-letters button { white-space: nowrap; flex: none; }
 .ds-pal:disabled { opacity: .45; }
 .ds-meter { position: relative; height: 14px; background: #eee6da; border-radius: 999px; overflow: hidden; }
 .ds-meter-ok { position: absolute; top: 0; bottom: 0; background: rgba(22,163,74,.25); }
