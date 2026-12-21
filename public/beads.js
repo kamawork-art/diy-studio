@@ -1,7 +1,7 @@
 /* DIY 工作室：串珠設計器。珠子沿一條線排，畫面上捲成圓圈；長度與價格由伺服器重算。 */
-(() => {
+window.__dsMountBeads = () => {
   "use strict";
-  const boot = JSON.parse(document.getElementById("ds-boot").textContent);
+  const boot = window.__boot || JSON.parse(document.getElementById("ds-boot").textContent);
   const root = document.getElementById("ds-editor");
   const cfg = boot.config;
   const parts = boot.parts;
@@ -144,7 +144,20 @@
       return changed();
     }
     if (act === "clear") {
-      if (!doc.slots.length || !confirm("確定清空全部珠子？")) return;
+      if (!doc.slots.length) return;
+      // 按兩次才清空（不用瀏覽器的確認視窗，有些環境不能用）
+      const b = e.target.closest("[data-act]");
+      if (b.dataset.armed !== "1") {
+        b.dataset.armed = "1";
+        b.textContent = "再按一次清空";
+        setTimeout(() => {
+          b.dataset.armed = "";
+          b.textContent = "清空";
+        }, 3000);
+        return;
+      }
+      b.dataset.armed = "";
+      b.textContent = "清空";
       push();
       doc.slots = [];
       sel = -1;
@@ -262,4 +275,5 @@
   renderPalette();
   drawStrand();
   save();
-})();
+};
+if (document.getElementById("ds-boot")) window.__dsMountBeads();

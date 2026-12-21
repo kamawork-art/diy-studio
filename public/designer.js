@@ -1,7 +1,12 @@
 /* DIY 工作室：疊圖設計器（帆布袋等平面印刷）。不用外部套件；單位一律 mm，畫面上換算成像素。 */
-(() => {
+window.__dsMountPrint = () => {
   "use strict";
-  const boot = JSON.parse(document.getElementById("ds-boot").textContent);
+  const boot = window.__boot || JSON.parse(document.getElementById("ds-boot").textContent);
+  window.__dsAbort?.abort();
+  const ac = (window.__dsAbort = new AbortController());
+  const onWin = (type, fn) => window.addEventListener(type, fn, { signal: ac.signal });
+  const fileUrl = (id) => (window.__fileUrl ? window.__fileUrl(id) : `/files/${id}`);
+  const stickers = boot.stickers || [];
   const root = document.getElementById("ds-editor");
   const cfg = boot.config;
   const views = cfg.views;
@@ -37,6 +42,7 @@
       <div class="ds-panel">
         <div class="d-flex gap-2 flex-wrap">
           ${cfg.editor.allowUpload ? `<label class="btn btn-primary mb-0">上傳圖片<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>` : ""}
+          ${stickers.length ? `<button class="btn btn-outline-primary ds-add-sticker" type="button">貼圖</button>` : ""}
           <button class="btn btn-outline-primary ds-add-text" type="button">加文字</button>
           <button class="btn btn-outline-secondary ds-undo" type="button" title="復原">↶</button>
           <button class="btn btn-outline-secondary ds-redo" type="button" title="重做">↷</button>
@@ -107,11 +113,11 @@
         blankImg = img;
         draw();
       };
-      img.src = `/files/${v.blankFileId}`;
+      img.src = fileUrl(v.blankFileId);
     }
     fit();
   }
-  window.addEventListener("resize", fit);
+  onWin("resize", fit);
 
   // 印刷區座標（mm）→ 畫面像素
   const area = () => curView().printArea;
@@ -408,7 +414,8 @@
   }
 
   // 鍵盤：方向鍵微調、Delete 刪除
-  window.addEventListener("keydown", (e) => {
+  onWin("keydown", (e) => {
+    if (!root.isConnected || document.querySelector("dialog[open]")) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
     const l = selected && findLayer(selected);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -554,18 +561,110 @@
     }
     throw new Error("圖片太大了，請換一張小一點的");
   }
+  const pending = new Map();
   function cacheImage(id) {
-    return new Promise((resolve) => {
-      if (images.has(id)) return resolve(images.get(id));
+    if (pending.has(id)) return pending.get(id);
+    const p = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
         draw();
         resolve(img);
       };
       img.onerror = () => resolve(null);
-      img.src = `/files/${id}`;
+      img.src = fileUrl(id);
       images.set(id, img);
     });
+    pending.set(id, p);
+    return p;
+  }
+  async function uploadBlob(blob, name) {
+    const fd = new FormData();
+    fd.append("file", blob, name);
+    fd.append("kind", "upload");
+    const r = await fetch("/api/uploads", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "上傳失敗");
+    return j;
+  }
+
+  // ───────── 貼圖 ─────────
+  $(".ds-add-sticker")?.addEventListener("click", () => {
+    const cats = [...new Set(stickers.map((x) => x.category).filter(Boolean))];
+    const dlg = document.createElement("dialog");
+    dlg.className = "ds-stk";
+    dlg.setAttribute("aria-label", "貼圖");
+    let cat = "";
+    const render = () => {
+      dlg.innerHTML = `<div class="ds-stk-head"><b>貼圖</b><button type="button" class="btn btn-sm btn-outline-secondary" data-close>關閉</button></div>
+        <div class="ds-stk-body">${cats.length > 1 ? `<div class="kama-chips mb-2"><button type="button" class="ds-chip-link ${cat ? "" : "on"}" data-cat="">全部</button>${cats.map((c) => `<button type="button" class="ds-chip-link ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}
+        <div class="ds-stk-grid">${stickers
+          .filter((x) => !cat || x.category === cat)
+          .map((x) => `<button type="button" class="ds-stk-item" data-stk="${esc(x.id)}"><img src="${esc(fileUrl(x.fileId))}" alt="" loading="lazy"><span class="small">${esc(x.name)}</span></button>`)
+          .join("")}</div><div class="small text-muted mt-2">點一張就會放到袋子上，再拖曳、縮放、旋轉。</div></div>`;
+    };
+    dlg.addEventListener("click", async (e) => {
+      if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+      const c = e.target.closest("[data-cat]");
+      if (c) {
+        cat = c.dataset.cat;
+        return render();
+      }
+      const b = e.target.closest("[data-stk]");
+      if (!b) return;
+      const x = stickers.find((k) => k.id === b.dataset.stk);
+      dlg.close();
+      await cacheImage(x.fileId);
+      addLayer({ id: uid(), type: "image", assetId: x.fileId, pixelWidth: x.width, pixelHeight: x.height, filters: [], rotationDeg: 0, flipX: false, flipY: false, opacity: 1, ...fitBox(x.width / x.height, 0.35) });
+      canvas.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    dlg.addEventListener("close", () => dlg.remove());
+    render();
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  });
+
+  // ───────── 去背 ─────────
+  async function startCutout(l) {
+    const status = $(".ds-up-status");
+    if (!window.DSCutout) return (status.textContent = "去背工具沒有載入，請重新整理頁面");
+    status.textContent = "準備去背…";
+    const cur = await cacheImage(l.assetId);
+    const orig = l.origAssetId ? await cacheImage(l.origAssetId) : cur;
+    status.textContent = "";
+    if (!cur) return (status.textContent = "這張圖片打不開，請重新上傳");
+    const layerId = l.id;
+    try {
+      window.DSCutout.open({
+        current: cur,
+        original: orig || cur,
+        onDone: async (blob) => {
+          const j = await uploadBlob(blob, blob.type === "image/webp" ? "cutout.webp" : "cutout.png");
+          await cacheImage(j.id);
+          const t = findLayer(layerId);
+          if (!t) return;
+          const s = snapshot();
+          if (!t.origAssetId) t.origAssetId = t.assetId;
+          t.assetId = j.id;
+          t.pixelWidth = j.width;
+          t.pixelHeight = j.height;
+          selected = t.id;
+          status.textContent = "去背完成";
+          commit(s);
+        },
+      });
+    } catch (err) {
+      status.textContent = "這張圖片沒辦法去背，請換一張試試";
+    }
+  }
+  async function undoCutout(l) {
+    const img = await cacheImage(l.origAssetId);
+    if (!img) return;
+    const s = snapshot();
+    l.assetId = l.origAssetId;
+    delete l.origAssetId;
+    l.pixelWidth = img.naturalWidth;
+    l.pixelHeight = img.naturalHeight;
+    commit(s);
   }
 
   $(".ds-add-text").addEventListener("click", () => {
@@ -600,7 +699,8 @@
         <div class="col-4"><label class="small">描邊</label><input type="color" class="form-control form-control-color w-100" data-k="strokeColor" value="${l.strokeColor || "#ffffff"}"></div>
         <div class="col-4"><label class="small">描邊粗細</label><input type="range" class="form-range" min="0" max="3" step="0.1" data-k="strokeWidthMm" value="${l.strokeWidthMm}"></div>
         ${l.arrange === "arc" ? `<div class="col-12"><label class="small">彎曲</label><input type="range" class="form-range" min="-1" max="1" step="0.05" data-k="arcBend" value="${l.arcBend}"></div>` : ""}</div>`
-          : `<div class="small text-muted mb-2">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>
+          : `<div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm btn-primary" data-act="cutout">去背</button>${l.origAssetId ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-act="uncut">還原成沒去背</button>` : ""}</div>
+        <div class="small text-muted mb-2">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>
         ${filters.length ? `<div class="kama-chips mb-2">${filters.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}</div>` : ""}
         ${filters.filter((f) => ["brightness", "contrast", "saturation"].includes(f)).map((f) => `<label class="small">${FILTER_LABEL[f]}</label><input type="range" class="form-range" min="0.3" max="1.7" step="0.05" data-filter="${f}" value="${has(f)?.value ?? 1}">`).join("")}`
       }
@@ -666,6 +766,8 @@
     const act = e.target.closest("[data-act]")?.dataset.act;
     const l = findLayer(selected);
     if (!act || !l) return;
+    if (act === "cutout") return void startCutout(l);
+    if (act === "uncut") return void undoCutout(l);
     const s = snapshot();
     const a = area();
     const arr = curLayers();
@@ -773,4 +875,5 @@
   loadBlank();
   refresh(false);
   save();
-})();
+};
+if (document.getElementById("ds-boot")) window.__dsMountPrint();

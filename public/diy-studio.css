@@ -83,3 +83,27 @@ a.ds-line:hover, button.ds-line:hover { border-color: var(--kama-primary-border)
 /* 按鈕陰影用按鈕本身顏色的深一點（使用者偏好） */
 .btn-primary { box-shadow: 0 2px 0 var(--kama-primary-hover); }
 .btn-primary:active { box-shadow: none; transform: translateY(1px); }
+
+/* 貼圖視窗 */
+dialog.ds-stk { width: min(720px, calc(100vw - 24px)); max-height: min(80dvh, 720px); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); padding: 0; background: var(--kama-surface); color: var(--kama-ink); }
+dialog.ds-stk::backdrop, dialog.ds-cut::backdrop { background: rgba(0, 0, 0, .45); }
+.ds-stk-head { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1rem; border-bottom: 1px solid var(--kama-line); position: sticky; top: 0; background: var(--kama-surface); z-index: 1; }
+.ds-stk-body { padding: .75rem 1rem 1rem; }
+.ds-stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .5rem; }
+.ds-stk-item { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .4rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); color: var(--kama-ink); min-height: var(--kama-touch); }
+.ds-stk-item:hover { border-color: var(--kama-primary); }
+.ds-stk-item img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.ds-stk-thumb { width: 44px; height: 44px; object-fit: contain; flex: none; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 12px 12px; border-radius: 6px; }
+
+/* 去背：整個畫面，上面是完成／取消，中間是圖，下面是工具 */
+dialog.ds-cut { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--kama-surface); color: var(--kama-ink); flex-direction: column; }
+dialog.ds-cut[open] { display: flex; }
+.ds-cut-head { display: flex; gap: .5rem; align-items: center; padding: .5rem .75rem; border-bottom: 1px solid var(--kama-line); }
+.ds-cut-hint { flex: 1; min-width: 0; color: var(--kama-muted); }
+.ds-cut-stage { flex: 1; min-height: 0; position: relative; background: #e9e4da; }
+.ds-cut-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.ds-cut-tools { display: flex; flex-direction: column; gap: .5rem; padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--kama-line); }
+.ds-cut-opts { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; min-height: var(--kama-touch); }
+.ds-cut-slider { display: flex; gap: .5rem; align-items: center; flex: 1; min-width: 220px; margin: 0; }
+.ds-cut-slabel { white-space: nowrap; font-size: .9rem; }
+button.ds-chip-link { cursor: pointer; }

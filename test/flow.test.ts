@@ -101,9 +101,23 @@ test("完整流程", { skip }, async () => {
   const bracelet = (await db.query("SELECT id FROM ds_products WHERE slug = 'bead-bracelet'")).rows[0]!.id;
   // 帆布袋兩家都能做、串珠只有乙
   await db.query("INSERT INTO ds_product_vendors VALUES ($1,$2),($1,$3),($4,$3)", [tote, vPrint, vBead, bracelet]);
-  for (const p of ["/admin/products", `/admin/products/${tote}`, `/admin/products/${bracelet}`, "/admin/beads", "/admin/vendors", "/admin/settings", "/admin/audit", "/vendor"]) {
+  for (const p of ["/admin/products", `/admin/products/${tote}`, `/admin/products/${bracelet}`, "/admin/beads", "/admin/stickers", "/admin/vendors", "/admin/settings", "/admin/audit", "/vendor"]) {
     assert.equal((await req(admin, p)).status, 200, p);
   }
+
+  // ── 貼圖：範例有放、後台可以上傳／下架／刪除 ──
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM ds_stickers")).rows[0]!.n, 12, "建立範例時放了範例貼圖");
+  const sfd = new FormData();
+  sfd.append("files", new Blob([new Uint8Array(await png(300, 300))], { type: "image/png" }), "我的小狗.png");
+  sfd.append("files", new Blob([new Uint8Array(Buffer.from("not an image"))], { type: "image/png" }), "壞檔.png");
+  sfd.append("category", "我畫的");
+  const sup = decodeURIComponent((await req(admin, "/admin/stickers/upload", { method: "POST", body: sfd })).headers.get("location")!);
+  assert.match(sup, /上傳了 1 張/);
+  assert.match(sup, /壞檔\.png/);
+  const mySticker = (await db.query("SELECT s.id, s.file_id, s.name FROM ds_stickers s WHERE category = '我畫的'")).rows[0]!;
+  assert.equal(mySticker.name, "我的小狗");
+  assert.equal((await req(new Jar(), `/files/${mySticker.file_id}`)).status, 200, "貼圖大家都看得到");
+  assert.equal((await req(admin, `/admin/stickers?id=${mySticker.id}`)).status, 200);
 
   // ── 訪客設計帆布袋 ──
   assert.equal((await req(guest, "/p/canvas-tote")).status, 200);
@@ -111,7 +125,9 @@ test("完整流程", { skip }, async () => {
   const r1 = await req(guest, "/p/canvas-tote/design", { form: { variant } });
   const designUrl = r1.headers.get("location")!;
   assert.match(designUrl, /^\/design\//);
-  assert.equal((await req(guest, designUrl)).status, 200);
+  const designHtml = await (await req(guest, designUrl)).text();
+  assert.match(designHtml, /"stickers":\[\{/, "設計器拿得到貼圖清單");
+  assert.match(designHtml, /cutout\.js/);
   assert.equal((await req(new Jar(), designUrl)).status, 404, "別人看不到我的設計");
   const designId = designUrl.split("/")[2]!;
 
@@ -119,6 +135,7 @@ test("完整流程", { skip }, async () => {
   assert.equal((await req(new Jar(), `/files/${up.id}`)).status, 404, "別人看不到我上傳的圖");
   assert.equal((await req(guest, `/files/${up.id}`)).status, 200);
   const raster = await upload(guest, await png(600, 200), "text_raster");
+  const cut = await upload(guest, await sharp({ create: { width: 1500, height: 1000, channels: 4, background: { r: 200, g: 60, b: 40, alpha: 0.5 } } }).webp().toBuffer());
   const doc = {
     mode: "print",
     views: [
@@ -126,7 +143,8 @@ test("完整流程", { skip }, async () => {
         viewId: "front",
         printAreaId: "front",
         layers: [
-          { id: "img1", type: "image", assetId: up.id, pixelWidth: 1500, pixelHeight: 1000, filters: [{ kind: "grayscale" }], cx: 120, cy: 130, widthMm: 150, heightMm: 100, rotationDeg: 15, flipX: true, flipY: false, opacity: 0.8 },
+          { id: "img1", type: "image", assetId: cut.id, origAssetId: up.id, pixelWidth: 1500, pixelHeight: 1000, filters: [{ kind: "grayscale" }], cx: 120, cy: 130, widthMm: 150, heightMm: 100, rotationDeg: 15, flipX: true, flipY: false, opacity: 0.8 },
+          { id: "stk1", type: "image", assetId: mySticker.file_id, pixelWidth: 300, pixelHeight: 300, filters: [], cx: 60, cy: 60, widthMm: 50, heightMm: 50, rotationDeg: 0, flipX: false, flipY: false, opacity: 1 },
           { id: "txt1", type: "text", text: "你好 DIY", fontId: "sans", color: "#111111", strokeColor: null, strokeWidthMm: 0, arrange: "horizontal", arcBend: 0, cx: 120, cy: 220, widthMm: 120, heightMm: 40, rotationDeg: 0, flipX: false, flipY: false, opacity: 1, rasterAssetId: raster.id },
         ],
       },
@@ -140,7 +158,7 @@ test("完整流程", { skip }, async () => {
 
   // 文字沒有畫好的圖不能加入購物車
   const noRaster = structuredClone(doc);
-  delete (noRaster.views[0]!.layers[1] as any).rasterAssetId;
+  delete (noRaster.views[0]!.layers.find((l) => l.type === "text") as any).rasterAssetId;
   assert.equal((await req(guest, `/api/designs/${designId}/cart`, { json: { doc: noRaster, variantId: variant } })).status, 400);
   // 用別人的圖不能加入購物車
   const other = new Jar();
@@ -150,6 +168,11 @@ test("完整流程", { skip }, async () => {
   assert.equal((await req(guest, `/api/designs/${designId}/cart`, { json: { doc: stolen, variantId: variant } })).status, 400);
 
   assert.equal((await req(guest, `/api/designs/${designId}/cart`, { json: { doc, variantId: variant, qty: 2 } })).status, 200);
+  const inCart = (await db.query("SELECT d.doc FROM ds_cart_items i JOIN ds_designs d ON d.id = i.design_id")).rows[0]!.doc;
+  assert.equal(inCart.views[0].layers[0].origAssetId, up.id, "去背前的原圖代號有留著");
+  // 貼圖刪掉以後，用到它的設計照樣印得出來
+  await req(admin, `/admin/stickers/${mySticker.id}`, { form: { op: "delete" } });
+  assert.equal((await req(guest, `/files/${mySticker.file_id}`)).status, 200);
 
   // ── 串珠 ──
   const r2 = await req(guest, "/p/bead-bracelet/design", { method: "POST" });

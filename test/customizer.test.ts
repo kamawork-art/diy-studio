@@ -61,6 +61,13 @@ test("設計稿清理：數字夾在範圍內、壞圖層丟掉、未知欄位�
   assert.equal(cleanPrintDesign({ mode: "beads" }, "p1"), null);
 });
 
+test("去背：原圖代號留著；跟現在的圖一樣或格式不對就不留", () => {
+  const mk = (o: Record<string, unknown>) => cleanPrintDesign({ mode: "print", views: [{ viewId: "front", printAreaId: "a", layers: [{ ...img(), ...o }] }] }, "p1")!.views[0]!.layers[0] as ImageLayer;
+  assert.equal(mk({ assetId: "cut1", origAssetId: "f1" }).origAssetId, "f1");
+  assert.equal(mk({ origAssetId: "f1" }).origAssetId, undefined);
+  assert.equal(mk({ assetId: "cut1", origAssetId: "../etc" }).origAssetId, undefined);
+});
+
 const cat: BeadCatalog = {
   beads: new Map([
     ["b8", { id: "b8", name: "8mm", lengthMm: 8, priceTwd: 10, kind: "bead", stock: null, active: true }],

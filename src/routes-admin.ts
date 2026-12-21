@@ -20,7 +20,8 @@ import {
   type ShipMethod,
   type ShippingRules,
 } from "../shared/shop-core/src/index.js";
-import { getProduct, listParts, listProducts, setSetting, shippingRules, shopInfo, DEFAULT_SHOP, type ShopInfo } from "./shop.js";
+import { getProduct, listParts, listProducts, listStickers, setSetting, shippingRules, shopInfo, DEFAULT_SHOP, type ShopInfo } from "./shop.js";
+import { SAMPLE_STICKERS } from "./sample-stickers.js";
 import { cleanBeadsConfig, cleanPrintConfig, DEFAULT_BEADS_CONFIG, DEFAULT_TOTE_CONFIG, type PrintConfig, type BeadsConfig } from "./product.js";
 import { assemblyFor, generatePrintFiles } from "./fulfil.js";
 import { cleanOutput, DEFAULT_OUTPUT } from "./render.js";
@@ -36,13 +37,14 @@ const int = (v: unknown, min: number, max: number, d = 0) => {
 const optInt = (v: unknown) => (v === "" || v === undefined || v === null ? null : int(v, 0, 1_000_000));
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 
-async function saveImage(app: App, file: unknown, kind: "blank" | "cover" | "part") {
+async function saveImage(app: App, file: unknown, kind: "blank" | "cover" | "part" | "sticker") {
   if (!file || typeof file === "string" || !(file as File).size) return null;
   const f = file as File;
   if (f.size > 4 * 1024 * 1024) throw new Error("圖片要在 4 MB 以內");
   const raw = Buffer.from(await f.arrayBuffer());
   if (!sniffImage(raw)) throw new Error("圖片要是 JPG、PNG 或 WebP");
-  const img = sharp(raw).rotate().resize({ width: 3000, height: 3000, fit: "inside", withoutEnlargement: true });
+  const side = kind === "sticker" ? 2000 : 3000;
+  const img = sharp(raw).rotate().resize({ width: side, height: side, fit: "inside", withoutEnlargement: true });
   const meta = await sharp(raw).metadata();
   const out = meta.hasAlpha ? await img.png().toBuffer({ resolveWithObject: true }) : await img.jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true });
   const saved = await app.storage.save({ kind, mime: meta.hasAlpha ? "image/png" : "image/jpeg", data: out.data, width: out.info.width, height: out.info.height, used: true });
@@ -598,6 +600,88 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return c.redirect(`/admin/beads?id=${pid}&ok=${encodeURIComponent("已儲存")}`, 303);
   });
 
+  // ───────── 貼圖 ─────────
+  web.get("/admin/stickers", async (c) => {
+    const all = await listStickers(app.db);
+    const id = c.req.query("id");
+    const cur = all.find((x) => x.id === id) ?? null;
+    const cats = [...new Set(all.map((x) => x.category).filter(Boolean))];
+    const groups = [...new Set(all.map((x) => x.category))];
+    const left = `<a class="btn btn-sm btn-primary mb-2" href="/admin/stickers">＋ 上傳貼圖</a>${
+      groups
+        .map((g) => {
+          const rows = all.filter((x) => x.category === g);
+          return `<details class="ds-group" open><summary>${esc(g || "沒分類")}（${rows.length}）</summary><div class="ds-list">${rows
+            .map((x) => `<a class="ds-line ${x.id === id ? "on" : ""}" href="/admin/stickers?id=${esc(x.id)}"><img class="ds-stk-thumb" src="/files/${esc(x.file_id)}" alt="" loading="lazy"><div class="flex-grow-1">${esc(x.name)}</div>${x.active ? "" : badge("secondary", "下架")}</a>`)
+            .join("")}</div></details>`;
+        })
+        .join("") || `<div class="text-muted p-2">還沒有貼圖</div>`
+    }`;
+    const catList = `<datalist id="stk-cats">${cats.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>`;
+    const right = cur
+      ? `<form method="post" action="/admin/stickers/${esc(cur.id)}" class="ds-panel vstack gap-2"><h2 class="h6">修改：${esc(cur.name)}</h2>
+        <img class="ds-stk-thumb" style="width:160px;height:160px" src="/files/${esc(cur.file_id)}" alt="">
+        <div class="row g-2"><div class="col-md-6"><label class="form-label">名稱</label><input class="form-control" name="name" value="${esc(cur.name)}" required maxlength="30"></div>
+          <div class="col-md-4"><label class="form-label">分類</label><input class="form-control" name="category" value="${esc(cur.category)}" maxlength="20" list="stk-cats"></div>
+          <div class="col-md-2"><label class="form-label">排序</label><input class="form-control" type="number" name="sort" value="${cur.sort}"></div>
+          <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur.active ? "checked" : ""}> 買家可以選</label></div></div>${catList}
+        <div class="ds-savebar"><button class="btn btn-primary" name="op" value="save">儲存</button> <button class="btn btn-outline-danger" name="op" value="delete" data-confirm="確定刪除「${esc(cur.name)}」？已經下單的設計不受影響。">刪除</button></div></form>`
+      : `<form method="post" action="/admin/stickers/upload" enctype="multipart/form-data" class="ds-panel vstack gap-2"><h2 class="h6">上傳貼圖</h2>
+        <p class="small text-muted mb-0">可以一次選好幾張。建議用透明底的 PNG（不用再去背）；名稱先用檔名，之後可以改。一次上傳合計約 4 MB 以內，檔案多就分幾次。</p>
+        <div class="row g-2"><div class="col-md-8"><label class="form-label">圖片</label><input class="form-control" type="file" name="files" accept="image/png,image/webp,image/jpeg" multiple required></div>
+          <div class="col-md-4"><label class="form-label">分類</label><input class="form-control" name="category" maxlength="20" list="stk-cats" placeholder="例如：動物"></div></div>${catList}
+        <div><button class="btn btn-primary" data-busy="上傳中…">上傳</button></div></form>
+        ${all.length ? "" : `<form method="post" action="/admin/stickers/sample" class="mt-3"><button class="btn btn-outline-primary">先放一批範例貼圖</button></form>`}`;
+    return adminPage(c, { title: "貼圖", crumbs: [{ label: "貼圖" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: split(left, right) });
+  });
+
+  web.post("/admin/stickers/sample", async (c) => {
+    const n = await createSampleStickers(app);
+    return c.redirect(`/admin/stickers?ok=${encodeURIComponent(n ? `已放入 ${n} 張範例貼圖` : "已經有貼圖了，沒有再放範例")}`, 303);
+  });
+
+  web.post("/admin/stickers/upload", async (c) => {
+    const form = await c.req.parseBody({ all: true });
+    const files = ([] as unknown[]).concat(form.files ?? []).filter((f) => f && typeof f !== "string" && (f as File).size);
+    const category = str(form.category, 20);
+    if (!files.length) return c.redirect(`/admin/stickers?e=${encodeURIComponent("請選圖片")}`, 303);
+    let ok = 0;
+    const failed: string[] = [];
+    for (const f of files.slice(0, 30)) {
+      const file = f as File;
+      try {
+        const fileId = await saveImage(app, file, "sticker");
+        if (!fileId) continue;
+        const name = str(String(file.name ?? "").replace(/\.[A-Za-z0-9]+$/, ""), 30) || "貼圖";
+        const id = newId(6);
+        await app.db.query("INSERT INTO ds_stickers (id, name, category, file_id) VALUES ($1,$2,$3,$4)", [id, name, category, fileId]);
+        await app.audit.record({ actor, action: "上傳貼圖", entity: { type: "sticker", id, label: name }, after: { name, category } });
+        ok++;
+      } catch (e: any) {
+        failed.push(`${file.name}：${e?.message ?? "處理失敗"}`);
+      }
+    }
+    const q = failed.length ? `e=${encodeURIComponent(`上傳了 ${ok} 張；沒成功的：${failed.join("；")}`)}` : `ok=${encodeURIComponent(`已上傳 ${ok} 張貼圖`)}`;
+    return c.redirect(`/admin/stickers?${q}`, 303);
+  });
+
+  web.post("/admin/stickers/:id", async (c) => {
+    const id = c.req.param("id");
+    const form = await c.req.parseBody();
+    const before = (await app.db.query("SELECT name, category, active, sort FROM ds_stickers WHERE id = $1", [id])).rows[0];
+    if (!before) return c.notFound();
+    if (form.op === "delete") {
+      // 只刪貼圖清單；圖檔留著，已經用到這張貼圖的設計和訂單照樣印得出來
+      await app.db.query("DELETE FROM ds_stickers WHERE id = $1", [id]);
+      await app.audit.record({ actor, action: "刪除貼圖", entity: { type: "sticker", id, label: before.name }, before });
+      return c.redirect(`/admin/stickers?ok=${encodeURIComponent("已刪除")}`, 303);
+    }
+    const next = { name: str(form.name, 30) || before.name, category: str(form.category, 20), active: form.active === "1", sort: int(form.sort, -1000, 1000) };
+    await app.db.query("UPDATE ds_stickers SET name=$2, category=$3, active=$4, sort=$5 WHERE id=$1", [id, next.name, next.category, next.active, next.sort]);
+    await app.audit.record({ actor, action: "修改貼圖", entity: { type: "sticker", id, label: next.name }, before, after: next });
+    return c.redirect(`/admin/stickers?id=${id}&ok=${encodeURIComponent("已儲存")}`, 303);
+  });
+
   // ───────── 廠商 ─────────
   web.get("/admin/vendors", async (c) => {
     const vendors = (await app.db.query("SELECT v.*, (SELECT count(*)::int FROM ds_orders o WHERE o.vendor_id = v.id AND o.status IN ('paid','in_production')) AS open FROM ds_vendors v ORDER BY name")).rows;
@@ -748,5 +832,19 @@ export async function createSamples(app: App) {
   ];
   for (const [i, p] of parts.entries()) await app.db.query("INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, printable, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [newId(6), p[0], p[1], p[2], p[3], p[4], p[5], p[6], i]);
   for (const [i, ch] of Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").entries()) await app.db.query("INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, sort) VALUES ($1,'letter',$2,7,10,$3,'#f5f5f0',$4)", [newId(6), `字母 ${ch}`, ch, i]);
-  await app.audit.record({ actor, action: "建立範例資料", entity: { type: "product" }, summary: "帆布袋、串珠手鍊、零件" });
+  await createSampleStickers(app);
+  await app.audit.record({ actor, action: "建立範例資料", entity: { type: "product" }, summary: "帆布袋、串珠手鍊、零件、貼圖" });
+}
+
+/** 範例貼圖：把 SVG 轉成透明底 PNG 存起來；已經有貼圖就不放 */
+export async function createSampleStickers(app: App): Promise<number> {
+  if ((await app.db.query("SELECT 1 FROM ds_stickers LIMIT 1")).rows.length) return 0;
+  let n = 0;
+  for (const [i, s] of SAMPLE_STICKERS.entries()) {
+    const out = await sharp(Buffer.from(s.svg), { density: 216 }).resize(600, 600, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer({ resolveWithObject: true });
+    const f = await app.storage.save({ kind: "sticker", mime: "image/png", data: out.data, width: out.info.width, height: out.info.height, used: true });
+    await app.db.query("INSERT INTO ds_stickers (id, name, category, file_id, sort) VALUES ($1,$2,$3,$4,$5)", [newId(6), s.name, s.category, f.id, i]);
+    n++;
+  }
+  return n;
 }

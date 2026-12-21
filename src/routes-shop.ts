@@ -25,7 +25,7 @@ import {
   type PayMethod,
   type ShipMethod,
 } from "../shared/shop-core/src/index.js";
-import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, priceDesign, shippingRules, shopInfo, type Product } from "./shop.js";
+import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, listStickers, priceDesign, shippingRules, shopInfo, type Product } from "./shop.js";
 import type { PrintConfig, BeadsConfig } from "./product.js";
 import { VERSION } from "./web.js";
 
@@ -143,7 +143,10 @@ export function mountShop(web: Hono<any>, app: App) {
       variants: variants.map((v) => ({ id: v.id, name: v.name, delta: v.price_delta, soldOut: v.stock !== null && v.stock <= 0 })),
       doc: row.doc,
     };
-    if (p.mode === "print") boot.config = p.config;
+    if (p.mode === "print") {
+      boot.config = p.config;
+      boot.stickers = (await listStickers(app.db, true)).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
+    }
     else {
       const parts = await listParts(app.db, true);
       boot.config = p.config;
@@ -155,6 +158,7 @@ export function mountShop(web: Hono<any>, app: App) {
       crumbs: [{ label: p.name, href: `/p/${p.slug}` }, { label: "設計" }],
       body: `<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"><noscript>設計器需要開啟 JavaScript。</noscript></div>
         <script type="application/json" id="ds-boot">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>
+        ${p.mode === "print" ? `<script src="/cutout.js?v=${VERSION}" defer></script>` : ""}
         <script src="${script}?v=${VERSION}" defer></script>`,
     });
   });
@@ -214,7 +218,7 @@ export function mountShop(web: Hono<any>, app: App) {
     const f = await app.storage.load(c.req.param("id"));
     if (!f) return c.notFound();
     const isAdmin = Boolean(c.get("admin" as never));
-    const publicKinds = ["blank", "cover", "part"];
+    const publicKinds = ["blank", "cover", "part", "sticker"];
     if (!publicKinds.includes(f.kind) && !isAdmin) {
       // 上傳的圖只有本人看得到；印刷檔只有管理員與廠商（測試期用管理密碼）
       if (!f.owner || f.owner !== getCookie(c, "ds_guest") || f.kind === "print") return c.notFound();
@@ -246,8 +250,9 @@ export function mountShop(web: Hono<any>, app: App) {
     // 用到的圖都要是自己上傳的
     const ids = designAssetIds(doc);
     if (ids.length) {
-      const r = await app.db.query("SELECT id, owner FROM ds_files WHERE id = ANY($1)", [ids]);
-      const mine = new Set(r.rows.filter((x) => x.owner === guestId(c)).map((x) => x.id));
+      // 自己上傳的圖，或店家的貼圖
+      const r = await app.db.query("SELECT id, owner, kind FROM ds_files WHERE id = ANY($1)", [ids]);
+      const mine = new Set(r.rows.filter((x) => x.owner === guestId(c) || x.kind === "sticker").map((x) => x.id));
       if (ids.some((x) => !mine.has(x))) errors.push({ level: "error", code: "asset", message: "有一張圖片找不到了，請重新上傳" });
     }
     if (errors.length) return json(c, { ok: false, issues: errors }, 400);

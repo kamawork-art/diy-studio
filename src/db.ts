@@ -115,6 +115,17 @@ CREATE TABLE IF NOT EXISTS ds_bead_parts (
   sort integer NOT NULL DEFAULT 0
 );
 
+-- 貼圖：後台上傳，買家在疊圖設計器裡選用
+CREATE TABLE IF NOT EXISTS ds_stickers (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  category text NOT NULL DEFAULT '',
+  file_id text NOT NULL REFERENCES ds_files(id),
+  active boolean NOT NULL DEFAULT true,
+  sort integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS ds_designs (
   id text PRIMARY KEY,
   product_id text NOT NULL REFERENCES ds_products(id),

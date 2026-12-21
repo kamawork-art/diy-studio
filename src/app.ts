@@ -31,6 +31,7 @@ export function createApp(env: Record<string, string | undefined>, db: Db = crea
       variant: { label: "款式" },
       part: { label: "串珠零件" },
       vendor: { label: "廠商" },
+      sticker: { label: "貼圖" },
       order: { label: "訂單", mask: ["buyer_phone", "buyer_email"], keep: [] },
       setting: { label: "設定" },
     },

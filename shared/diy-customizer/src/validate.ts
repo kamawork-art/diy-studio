@@ -57,7 +57,8 @@ export function cleanLayer(v: unknown, lim: Limits = DEFAULT_LIMITS): Layer | nu
     const assetId = id(l.assetId);
     if (!assetId) return null;
     const filters = Array.isArray(l.filters) ? (l.filters.slice(0, 6).map(filter).filter(Boolean) as ImageFilter[]) : [];
-    return { ...base, type: "image", assetId, pixelWidth: Math.round(num(l.pixelWidth, 1, 20000, 1)), pixelHeight: Math.round(num(l.pixelHeight, 1, 20000, 1)), filters };
+    const orig = id(l.origAssetId);
+    return { ...base, type: "image", assetId, pixelWidth: Math.round(num(l.pixelWidth, 1, 20000, 1)), pixelHeight: Math.round(num(l.pixelHeight, 1, 20000, 1)), filters, ...(orig && orig !== assetId ? { origAssetId: orig } : {}) };
   }
   if (l.type === "text") {
     const text = str(l.text, lim.maxTextLength).replace(/[\u0000-\u001f]/g, "");

@@ -55,6 +55,8 @@ export interface ImageLayer extends LayerBase {
   pixelWidth: number;
   pixelHeight: number;
   filters: ImageFilter[];
+  /** 去背過的圖：這裡記去背前的原圖（還原筆刷、還原成沒去背用）；印刷檔只用 assetId */
+  origAssetId?: string;
 }
 
 export type ImageFilter =

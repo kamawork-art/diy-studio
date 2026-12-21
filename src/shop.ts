@@ -171,12 +171,27 @@ export const shopInfo = (db: Db) => getSetting<ShopInfo>(db, "shop", DEFAULT_SHO
 /** 所有出現在設計稿裡的檔案代號（下單時標成「用到」，不會被清除） */
 export function designAssetIds(d: Design): string[] {
   const ids: string[] = [];
-  if (d.mode === "print") {
-    for (const v of d.views) for (const l of v.layers) ids.push(l.type === "image" ? l.assetId : (l.rasterAssetId ?? ""));
-  } else {
-    for (const s of d.slots) for (const l of s.charmLayers ?? []) ids.push(l.type === "image" ? l.assetId : (l.rasterAssetId ?? ""));
+  const layers = d.mode === "print" ? d.views.flatMap((v) => v.layers) : d.slots.flatMap((s) => s.charmLayers ?? []);
+  for (const l of layers) {
+    if (l.type === "image") ids.push(l.assetId, l.origAssetId ?? "");
+    else ids.push(l.rasterAssetId ?? "");
   }
-  return ids.filter(Boolean);
+  return [...new Set(ids.filter(Boolean))];
+}
+
+export interface StickerRow {
+  id: string;
+  name: string;
+  category: string;
+  file_id: string;
+  active: boolean;
+  sort: number;
+  width: number | null;
+  height: number | null;
+}
+export async function listStickers(db: Db, onlyActive = false): Promise<StickerRow[]> {
+  const r = await db.query(`SELECT s.id, s.name, s.category, s.file_id, s.active, s.sort, f.width, f.height FROM ds_stickers s JOIN ds_files f ON f.id = s.file_id ${onlyActive ? "WHERE s.active" : ""} ORDER BY s.category, s.sort, s.created_at`);
+  return r.rows as StickerRow[];
 }
 
 export type { PrintDesign };

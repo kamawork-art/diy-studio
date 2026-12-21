@@ -5,7 +5,7 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 export const L = createLayout({
   name: "DIY 工作室",
@@ -31,6 +31,7 @@ export const ADMIN_TABS: NavLink[] = [
   { href: "/admin/orders", label: "訂單", icon: "📦" },
   { href: "/admin/products", label: "產品", icon: "👜" },
   { href: "/admin/beads", label: "串珠零件", icon: "📿" },
+  { href: "/admin/stickers", label: "貼圖", icon: "🌟" },
   { href: "/admin/vendors", label: "廠商", icon: "🏭" },
   { href: "/admin/settings", label: "設定", icon: "⚙️" },
 ];
