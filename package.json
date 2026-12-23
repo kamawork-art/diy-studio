@@ -9,7 +9,8 @@
   },
   "scripts": {
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:prototype": "tsx prototype/build.ts && mkdir -p public/prototype && cp prototype/dist/index.html public/prototype/index.html"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

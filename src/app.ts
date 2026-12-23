@@ -22,7 +22,8 @@ export interface App {
   preview(p: Product, doc: unknown): Promise<Buffer>;
 }
 
-export function createApp(env: Record<string, string | undefined>, db: Db = createDb(env.DATABASE_URL ?? env.POSTGRES_URL ?? "")) {
+export function createApp(env: Record<string, string | undefined>, dbArg?: Db) {
+  const db: Db = dbArg ?? createDb(env.DATABASE_URL ?? env.POSTGRES_URL ?? "");
   const storage = createStorage(db, env);
   const audit = createAudit({
     store: sqlAuditStore({ query: (sql, p) => db.query(sql, p), prefix: "ds_" }),
@@ -63,7 +64,14 @@ export function createApp(env: Record<string, string | undefined>, db: Db = crea
   let migrated: Promise<void> | null = null;
   const web = new Hono();
 
+  const hasDb = Boolean(dbArg ?? env.DATABASE_URL ?? env.POSTGRES_URL);
   web.use("*", async (c, next) => {
+    // 尚未接資料庫時，不要整站出錯：顯示準備中，並帶到原型
+    if (!hasDb)
+      return c.html(
+        `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>DIY 工作室｜準備中</title><link rel="stylesheet" href="/kama-theme.css"><body style="display:grid;place-items:center;min-height:100vh;margin:0;padding:1rem;font-family:system-ui,'Noto Sans TC',sans-serif;line-height:1.7"><main style="max-width:28rem;text-align:center"><h1 style="font-size:1.5rem">DIY 工作室準備中</h1><p>正式系統尚未開放。您可先試用原型，體驗完整的設計與下單流程（資料皆為範例）。</p><p><a href="/prototype/" style="display:inline-block;padding:.75rem 1.5rem;border-radius:10px;background:#b45309;color:#fff;font-weight:700;text-decoration:none">開啟原型</a></p></main></body></html>`,
+        503,
+      );
     migrated ??= migrate(db).catch((e) => {
       migrated = null;
       throw e;
