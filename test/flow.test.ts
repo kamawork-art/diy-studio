@@ -117,6 +117,27 @@ test("完整流程", { skip }, async () => {
   const sd = await req(admin, `/admin/products/${bracelet}`, { form: { section: "design", wrist_min: "130", wrist_max: "210", ease_min: "5", ease_max: "20", max_slots: "60" } });
   assert.match(sd.headers.get("location")!, /tab=design&ok=/);
   assert.equal((await db.query("SELECT slug FROM ds_products WHERE id = $1", [bracelet])).rows[0]!.slug, "bead-bracelet", "存串珠設定不動基本資料");
+  // 範例商品 12 款：白胚圖存成檔案、可印範圍在白胚內、重複執行不會重複建立
+  const before = (await db.query("SELECT count(*)::int AS n FROM ds_products")).rows[0]!.n;
+  const more = await req(admin, "/admin/products/sample-more", { form: {} });
+  const after = await db.query("SELECT slug, config, cover_file FROM ds_products WHERE mode = 'print' AND slug <> 'canvas-tote'");
+  assert.ok(after.rows.length >= 10, `範例商品至少 10 款，實際 ${after.rows.length}（原本 ${before}；${decodeURIComponent(more.headers.get("location") ?? "")}）`);
+  for (const r of after.rows) {
+    assert.ok(r.cover_file, `${r.slug} 有封面`);
+    for (const v of r.config.views) {
+      assert.ok(v.blankFileId, `${r.slug}/${v.id} 有白胚圖`);
+      const a = v.printArea;
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.widthMm <= v.blankWidthMm && a.y + a.heightMm <= v.blankHeightMm, `${r.slug}/${v.id} 可印範圍在白胚內`);
+    }
+  }
+  const cnt = (await db.query("SELECT count(*)::int AS n FROM ds_products")).rows[0]!.n;
+  await req(admin, "/admin/products/sample-more", { form: {} });
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM ds_products")).rows[0]!.n, cnt, "重複執行不重複建立");
+  await db.query("UPDATE ds_products SET active = true WHERE slug = 'mug'");
+  const mugPage = await req(admin, "/p/mug");
+  assert.equal(mugPage.status, 200);
+  assert.equal((await req(admin, `/files/${after.rows.find((r) => r.slug === "mug")!.cover_file}`)).status, 200, "白胚圖讀得到");
+  await db.query("UPDATE ds_products SET active = false WHERE slug = 'mug'");
   const shipBefore = JSON.stringify((await db.query("SELECT value FROM ds_settings WHERE key = 'shipping'")).rows[0]?.value ?? null);
   assert.match((await req(admin, "/admin/settings", { form: { section: "shop", email: "service@test.example", phone: "", custom: "", content: "" } })).headers.get("location")!, /\/admin\/settings\/shop\?ok=/);
   assert.equal(JSON.stringify((await db.query("SELECT value FROM ds_settings WHERE key = 'shipping'")).rows[0]?.value ?? null), shipBefore, "存商店資料不動運費");

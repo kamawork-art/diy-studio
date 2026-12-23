@@ -17,6 +17,11 @@ window.__fileUrl = (id) => files.get(id) || "";
 const STICKERS = /*__STICKERS__*/ [];
 STICKERS.forEach((x, i) => files.set(`stk-${i}`, x.url));
 
+// 其他範例商品（組頁面時由 src/sample-products.ts 放進來；白胚是 SVG 示意圖）
+const CATALOG = /*__CATALOG__*/ [];
+CATALOG.forEach((c) => c.views.forEach((v) => files.set(`blank-${c.slug}-${v.id}`, v.url)));
+const blankOf = (p, variantId, i = 0) => files.get(p.id === "tote" ? (variantId === "black" ? "blank-black" : "blank-ivory") : p.views[i].blankFileId);
+
 const area = (id) => ({ id, x: 70, y: 120, widthMm: 240, heightMm: 260, bleedMm: 3, minDpi: 150, printDpi: 300, noPrintZones: [] });
 const FONTS = [
   { id: "sans", name: "黑體", css: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif' },
@@ -59,6 +64,11 @@ const S = {
   cart: [],
   orders: [],
 };
+S.products.push(...CATALOG.map((c) => ({
+  id: c.slug, slug: c.slug, name: c.name, mode: "print", price: c.price, summary: c.summary, desc: c.description, how: c.how, active: true, vendors: ["v1"],
+  variants: c.variants.map((v, k) => ({ id: `${c.slug}-v${k}`, name: v.name, delta: v.delta, stock: null })),
+  views: c.views.map((v) => ({ id: v.id, name: v.name, blankFileId: `blank-${c.slug}-${v.id}`, blankWidthMm: v.w, blankHeightMm: v.h, printArea: { id: v.id, x: v.area.x, y: v.area.y, widthMm: v.area.w, heightMm: v.area.h, bleedMm: 3, minDpi: 150, printDpi: 300, noPrintZones: v.zones || [] } })),
+})));
 const STATUS = { pending_payment: ["待付款", "warning"], paid: ["已付款", "primary"], in_production: ["製作中", "info"], shipped: ["已出貨", "info"], arrived: ["已到店", "success"], completed: ["完成", "success"], cancelled: ["已取消", "secondary"] };
 const NEXT = { pending_payment: ["paid", "cancelled"], paid: ["in_production", "cancelled"], in_production: ["shipped"], shipped: ["arrived"], arrived: ["completed"], completed: [], cancelled: [] };
 const SHIP = { cvs_711: "7-ELEVEN 取貨", cvs_family: "全家取貨", home: "宅配到府" };
@@ -169,10 +179,10 @@ async function thumbOf(p, doc, variantId) {
     doc.slots.forEach((s, i) => { const a = -Math.PI / 2 - (i / n) * Math.PI * 2; g.beginPath(); g.arc(100 + 75 * Math.cos(a), 100 + 75 * Math.sin(a), Math.min(11, Math.max(4, 235 / n)), 0, 7); g.fillStyle = part(s.beadId)?.color || "#ccc"; g.fill(); g.strokeStyle = "#6b5b45"; g.stroke(); });
     return c.toDataURL();
   }
-  const v = p.views[0], k = 0.6; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
+  const v = p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
   const g = c.getContext("2d");
   const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
-  const blank = await load(files.get(variantId === "black" ? "blank-black" : "blank-ivory"));
+  const blank = await load(blankOf(p, variantId));
   if (blank) g.drawImage(blank, 0, 0, c.width, c.height);
   const a = v.printArea;
   for (const l of doc.views.find((x) => x.viewId === v.id)?.layers || []) {
@@ -205,14 +215,14 @@ const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = 
 // ───────── 買家頁面 ─────────
 const R = {};
 R.home = () => show(frame("shop", "home", "", `<section class="pt-hero"><div><h1>上傳圖片，製作專屬於您的客製商品</h1><p>選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div></section>
-  <div class="pt-grid">${S.products.filter((p) => p.active).map((p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${p.mode === "print" ? `<img src="${files.get("blank-ivory")}" alt="">` : beadsArt()}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`).join("")}</div>`));
+  <div class="pt-grid">${S.products.filter((p) => p.active).map((p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${p.mode === "print" ? `<img src="${blankOf(p)}" alt="">` : beadsArt()}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`).join("")}</div>`));
 function beadsArt() { const c = ["#f9c6d0", "#eef2f7", "#9b6dc6", "#eef2f7", "#d4a017"]; return `<svg viewBox="0 0 200 150" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return `<circle cx="${100 + 55 * Math.cos(a)}" cy="${75 + 55 * Math.sin(a)}" r="9" fill="${c[i % 5]}" stroke="#6b5b45"/>`; }).join("")}</svg>`; }
 
 function productPage(p) {
   return show(frame("shop", "home", `<a href="#home">商品</a> › ${esc(p.name)}`, `<div class="pt-two">
-    <div class="pt-gallery">${p.mode === "print" ? `<img src="${files.get("blank-ivory")}" alt="">` : beadsArt()}</div>
+    <div class="pt-gallery">${p.mode === "print" ? `<img src="${blankOf(p)}" alt="">` : beadsArt()}</div>
     <div><h1 class="ds-h1">${esc(p.name)}</h1><div class="pt-price fs-5 mb-2">${money(p.price)} <small class="text-muted">起</small></div>
-      <p class="text-muted">${p.mode === "print" ? "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。" : "可逐顆挑選珠子並排列順序，加入字母珠、選擇手圍，亦可於吊牌放置照片。"}</p>
+      <p class="text-muted">${p.mode === "print" ? esc(p.how || "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。") : "可逐顆挑選珠子並排列順序，加入字母珠、選擇手圍，亦可於吊牌放置照片。"}</p>
       <p>${esc(p.desc)}</p>
       ${p.variants.length ? `<div class="form-label">選擇款式</div><div class="pt-chips mb-3">${p.variants.map((v, i) => `<label class="pt-chip-in"><input type="radio" name="variant" value="${v.id}" ${i === 0 ? "checked" : ""}><span>${esc(v.name)}${v.delta ? `（+${v.delta}）` : ""}</span></label>`).join("")}</div>` : ""}
       <div class="ds-buy-inline"><button class="btn btn-primary btn-lg" id="start">開始設計</button></div>
@@ -237,7 +247,7 @@ R.design = () => {
   const p = product(d.pid);
   show(frame("shop", "home", `<a href="#home">商品</a> › <a href="#p-${p.id}">${esc(p.name)}</a> › 設計`, `${head(`設計：${esc(p.name)}`)}<div id="ds-editor" class="ds-editor"></div>`));
   // 黑色款換黑色白胚
-  const views = p.mode === "print" ? p.views.map((v) => ({ ...v, blankFileId: d.variantId === "black" ? "blank-black" : "blank-ivory" })) : null;
+  const views = p.mode === "print" ? p.views.map((v) => (p.id === "tote" ? { ...v, blankFileId: d.variantId === "black" ? "blank-black" : "blank-ivory" } : v)) : null;
   window.__boot = {
     designId: S.currentDesign,
     product: { id: p.id, name: p.name, slug: p.slug, mode: p.mode, basePrice: p.price },
@@ -426,20 +436,21 @@ R["admin-products"] = () => {
     <div class="col-md-4"><label class="form-label" for="pp-price">底價（元）</label><input class="form-control" id="pp-price" type="number" value="${cur.price}"></div>
     <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" id="pp-active" ${cur.active ? "checked" : ""}> 上架</label></div></div></div>
   <div class="pt-panel mt-3"><h2 class="ds-h2">可製作的廠商</h2><div class="small text-muted mb-2">可複選；僅選一家時，訂單將自動指定該廠商。</div><div class="pt-chips">${S.vendors.map((v) => `<label class="pt-chip-in"><input type="checkbox" class="pp-ven" value="${v.id}" ${cur.vendors.includes(v.id) ? "checked" : ""}><span>${esc(v.name)}</span></label>`).join("")}</div></div>
-  ${cur.mode === "print" ? `<div class="pt-panel mt-3"><h2 class="ds-h2">印刷範圍</h2><p class="ds-sub">正面；單位 mm，由白胚左上角起算。</p><div class="pt-two"><div class="row g-2 align-content-start">
+  ${cur.mode === "print" ? `<div class="pt-panel mt-3"><h2 class="ds-h2">印刷範圍</h2><p class="ds-sub">${esc(cur.views[0].name)}；單位 mm，由白胚左上角起算。</p><div class="pt-two"><div class="row g-2 align-content-start">
       ${[["x", "印刷區左"], ["y", "印刷區上"], ["widthMm", "印刷區寬"], ["heightMm", "印刷區高"]].map(([k, t]) => `<div class="col-6"><label class="form-label" for="pa-${k}">${t}</label><input class="form-control pa" id="pa-${k}" data-k="${k}" type="number" value="${pa[k]}"></div>`).join("")}
       <div class="col-6"><label class="form-label" for="pa-bleedMm">出血</label><input class="form-control pa" id="pa-bleedMm" data-k="bleedMm" type="number" value="${pa.bleedMm}"></div>
       <div class="col-6"><label class="form-label" for="pa-zone">上方禁印高度</label><input class="form-control" id="pa-zone" type="number" value="${pa.noPrintZones[0]?.height || 0}"></div>
       <div class="col-12 small text-muted">正式版可分別設定正面與背面，並可上傳自行拍攝的白胚照片。</div></div>
-    <div class="pt-pv" id="pa-pv"><img src="${files.get("blank-ivory")}" alt="白胚"><div class="pt-pa"></div><div class="pt-zone"></div></div></div></div>
+    <div class="pt-pv" id="pa-pv" style="aspect-ratio:${cur.views[0].blankWidthMm}/${cur.views[0].blankHeightMm}"><img src="${blankOf(cur)}" alt="白胚"><div class="pt-pa"></div><div class="pt-zone"></div></div></div></div>
     <div class="pt-panel mt-3"><h2 class="ds-h2">款式</h2>${cur.variants.map((v) => `<div class="small">${esc(v.name)}：加價 ${v.delta} 元・${v.stock === null ? "不限量" : `庫存 ${v.stock}`}</div>`).join("")}</div>`
     : `<div class="pt-panel mt-3"><h2 class="ds-h2">串珠設定</h2><div class="row g-2">${[["wristMinMm", "手圍最小（mm）"], ["wristMaxMm", "手圍最大（mm）"], ["easeMinMm", "寬鬆度下限（mm）"], ["easeMaxMm", "寬鬆度上限（mm）"]].map(([k, t]) => `<div class="col-md-3 col-6"><label class="form-label" for="bc-${k}">${t}</label><input class="form-control bc" id="bc-${k}" data-k="${k}" type="number" value="${cur.cfg[k]}"></div>`).join("")}</div><div class="small text-muted mt-2">珠子總長（含扣頭）須介於「手圍＋下限」與「手圍＋上限」之間方可下單；寬鬆度請與廠商確認。</div></div>`}
   <div class="ds-savebar mt-3"><button class="btn btn-primary" data-psave="${cur.id}">儲存產品</button> <a class="btn btn-outline-secondary" href="#p-${cur.id}">檢視商品頁</a></div>`;
   show(frame("admin", "admin-products", `🔒 管理員 › 產品 › ${esc(cur.name)}`, head("產品", `共 ${S.products.length} 個，上架中 ${S.products.filter((p) => p.active).length} 個。`) + split(left, right)));
   if (cur.mode === "print") {
+    const BW = cur.views[0].blankWidthMm, BH = cur.views[0].blankHeightMm;
     const draw = () => { const g = (k) => Number($(`#pa-${k}`).value) || 0, box = $("#pa-pv"), pct = (v, t) => `${(v / t) * 100}%`;
-      Object.assign(box.querySelector(".pt-pa").style, { left: pct(g("x"), 380), top: pct(g("y"), 420), width: pct(g("widthMm"), 380), height: pct(g("heightMm"), 420) });
-      const z = Number($("#pa-zone").value) || 0; Object.assign(box.querySelector(".pt-zone").style, { left: pct(g("x"), 380), top: pct(g("y"), 420), width: pct(g("widthMm"), 380), height: pct(z, 420), display: z ? "block" : "none" }); };
+      Object.assign(box.querySelector(".pt-pa").style, { left: pct(g("x"), BW), top: pct(g("y"), BH), width: pct(g("widthMm"), BW), height: pct(g("heightMm"), BH) });
+      const z = Number($("#pa-zone").value) || 0; Object.assign(box.querySelector(".pt-zone").style, { left: pct(g("x"), BW), top: pct(g("y"), BH), width: pct(g("widthMm"), BW), height: pct(z, BH), display: z ? "block" : "none" }); };
     view.querySelectorAll(".pa, #pa-zone").forEach((i) => i.addEventListener("input", draw)); draw();
   }
 };
@@ -448,7 +459,7 @@ document.addEventListener("click", (e) => {
   const s = e.target.dataset?.psave; if (!s) return;
   const p = product(s); p.name = $("#pp-name").value.trim() || p.name; p.price = Math.max(0, Number($("#pp-price").value) || 0); p.active = $("#pp-active").checked;
   p.vendors = [...view.querySelectorAll(".pp-ven:checked")].map((x) => x.value);
-  if (p.mode === "print") for (const v of p.views) { for (const i of view.querySelectorAll(".pa")) v.printArea[i.dataset.k] = Number(i.value) || 0; const z = Number($("#pa-zone").value) || 0; v.printArea.noPrintZones = z ? [{ x: 0, y: 0, width: v.printArea.widthMm, height: z }] : []; }
+  if (p.mode === "print") for (const v of p.id === "tote" ? p.views : p.views.slice(0, 1)) { for (const i of view.querySelectorAll(".pa")) v.printArea[i.dataset.k] = Number(i.value) || 0; const z = Number($("#pa-zone").value) || 0; if (z || p.id === "tote") v.printArea.noPrintZones = z ? [{ x: 0, y: 0, width: v.printArea.widthMm, height: z }] : []; }
   else for (const i of view.querySelectorAll(".bc")) p.cfg[i.dataset.k] = Number(i.value) || 0;
   S.adminProduct = p.id; R["admin-products"](); toast("已儲存；購物頁面的設計器將套用新的設定。");
 });

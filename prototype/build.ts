@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 import { SAMPLE_STICKERS } from "../src/sample-stickers.js";
+import { SAMPLE_PRODUCTS } from "../src/sample-products.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), "utf8");
@@ -21,6 +22,8 @@ const stickers = await Promise.all(
   }),
 );
 
+const catalog = SAMPLE_PRODUCTS.map((p) => ({ ...p, views: p.views.map(({ svg, ...v }) => ({ ...v, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` })) }));
+
 const parts: Record<string, string> = {
   "/*__THEME__*/": read("public/kama-theme.css"),
   "/*__SHOP__*/": read("public/diy-studio.css"),
@@ -28,7 +31,7 @@ const parts: Record<string, string> = {
   "/*__CUTOUT__*/": read("public/cutout.js"),
   "/*__DESIGNER__*/": read("public/designer.js"),
   "/*__BEADS__*/": read("public/beads.js"),
-  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)),
+  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)),
 };
 let html = read("prototype/shell.html");
 for (const [mark, body] of Object.entries(parts)) {
@@ -40,4 +43,4 @@ if (local) html = html.replace("https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dis
 mkdirSync(new URL("prototype/dist/", root), { recursive: true });
 writeFileSync(new URL(`prototype/dist/${local ? "local" : "index"}.html`, root), html);
 if (local) writeFileSync(new URL("prototype/dist/bootstrap.min.css", root), read("public/vendor/bootstrap/5.3.8/bootstrap.min.css"));
-console.log(`${local ? "local" : "index"}.html ${(html.length / 1024).toFixed(0)} KB，貼圖 ${stickers.length} 張`);
+console.log(`${local ? "local" : "index"}.html ${(html.length / 1024).toFixed(0)} KB，貼圖 ${stickers.length} 張，範例商品 ${catalog.length} 款`);
