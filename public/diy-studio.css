@@ -185,3 +185,12 @@ dialog.ds-ask::backdrop { background: rgba(0, 0, 0, .45); }
 code { font-size: .875rem; }
 @media (max-width: 991.98px) { .ds-gallery { aspect-ratio: 4 / 3; } }
 .ds-head + .kama-subtabs { margin-top: 0; }
+
+/* 手機：設計畫面固定在上方，往下捲去調亮度、大小時一直看得到圖（使用者 12-24：「調整的時候看不到照片是要怎麼調」） */
+@media (max-width: 991.98px) {
+  .ds-ed-pin { position: sticky; top: var(--kama-topbar-h, 0px); z-index: 5; gap: .5rem; margin-inline: -4px; padding: .5rem 4px; background: var(--ds-warm); border-bottom: 1px solid var(--kama-line); }
+  .ds-ed-pin .ds-ed-canvas-wrap { padding: .25rem; }
+  .ds-ed-pin .ds-ed-hint { display: none; }
+  .ds-ed-pin .ds-chip-link { min-height: 32px; }
+}
+@media (max-width: 991.98px) { .ds-ed-side :is(input, select, button, label) { scroll-margin-top: 48dvh; } }

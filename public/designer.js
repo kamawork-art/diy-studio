@@ -33,7 +33,7 @@ window.__dsMountPrint = () => {
   // ───────── 畫面 ─────────
   root.innerHTML = `
   <div class="ds-ed">
-    <div class="ds-ed-stage">
+    <div class="ds-ed-stage ds-ed-pin">
       <div class="ds-ed-views kama-chips" role="tablist"></div>
       <div class="ds-ed-canvas-wrap"><canvas class="ds-ed-canvas" aria-label="設計畫面"></canvas></div>
       <div class="ds-ed-hint small text-muted">拖曳可移動，拖曳四角可縮放，拖曳上方圓點可旋轉；觸控裝置可用兩指縮放與旋轉。</div>
@@ -96,7 +96,9 @@ window.__dsMountPrint = () => {
     const wrap = $(".ds-ed-canvas-wrap");
     const v = curView();
     const w = Math.max(240, wrap.clientWidth);
-    const maxH = Math.max(320, window.innerHeight * 0.72);
+    // 手機：畫面固定在上方（調整時一直看得到），所以高度只用螢幕的三分之一多一點
+    const narrow = window.innerWidth < 992;
+    const maxH = narrow ? Math.max(200, window.innerHeight * 0.36) : Math.max(320, window.innerHeight * 0.72);
     scale = Math.min(w / v.blankWidthMm, maxH / v.blankHeightMm);
     const dpr = window.devicePixelRatio || 1;
     canvas.style.width = `${v.blankWidthMm * scale}px`;
