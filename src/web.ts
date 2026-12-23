@@ -5,39 +5,48 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 
 export const L = createLayout({
   name: "DIY 工作室",
   unit: "客製小物",
-  logo: "✂️",
+  logo: "DIY",
   home: "/",
   adminHome: "/admin",
   homeSection: "購物頁面",
   // 測試期間不串會員登入（使用者 12-20 決定）：頂列不放登入按鈕
   loginHref: "#no-login",
-  assets: { bootstrap: "/vendor/bootstrap/5.3.8/bootstrap.min.css", theme: "/kama-theme.css", css: [`/diy-studio.css?v=${VERSION}`], js: ["/kama-layout.js?v=1.6.0", `/site.js?v=${VERSION}`] },
+  assets: { bootstrap: "/vendor/bootstrap/5.3.8/bootstrap.min.css", theme: "/kama-theme.css", css: [`/diy-studio.css?v=${VERSION}`], js: ["/kama-layout.js?v=1.10.0", `/site.js?v=${VERSION}`] },
   footLinks: [{ href: "/terms", label: "購物須知" }, { href: "/privacy", label: "隱私權政策" }],
 });
 
+// 圖示用共用圖示（i:名稱），不用彩色表情符號（風格規範第 7 節；🔒 管理員例外）
 export const SHOP_TABS: NavLink[] = [
-  { href: "/", label: "商品", icon: "🛍️" },
-  { href: "/cart", label: "購物車", icon: "🛒" },
-  { href: "/orders/lookup", label: "查訂單", icon: "🔎" },
+  { href: "/", label: "商品", icon: "i:grid", match: "exact" },
+  { href: "/cart", label: "購物車", icon: "i:box" },
+  { href: "/orders/lookup", label: "訂單查詢", icon: "i:search" },
 ];
 
+// 後台主要分頁最多 6 個：設定好就很少動的（廠商、運費、條款、操作紀錄）收進「設定」（介面UX規範第八節第 9 點）
 export const ADMIN_TABS: NavLink[] = [
-  { href: "/admin", label: "總覽", icon: "📊" },
-  { href: "/admin/orders", label: "訂單", icon: "📦" },
-  { href: "/admin/products", label: "產品", icon: "👜" },
-  { href: "/admin/beads", label: "串珠零件", icon: "📿" },
-  { href: "/admin/stickers", label: "貼圖", icon: "🌟" },
-  { href: "/admin/vendors", label: "廠商", icon: "🏭" },
-  { href: "/admin/settings", label: "設定", icon: "⚙️" },
+  { href: "/admin", label: "總覽", icon: "i:layout", match: "exact" },
+  { href: "/admin/orders", label: "訂單", icon: "i:file" },
+  { href: "/admin/products", label: "產品", icon: "i:box" },
+  { href: "/admin/beads", label: "串珠零件", icon: "i:grid" },
+  { href: "/admin/stickers", label: "貼圖", icon: "i:star" },
+  { href: "/admin/settings", label: "設定", icon: "i:settings" },
+];
+/** 「設定」底下的頁內分頁 */
+export const SETTINGS_TABS: NavLink[] = [
+  { href: "/admin/settings", label: "運費與付款" },
+  { href: "/admin/settings/shop", label: "商店與條款" },
+  { href: "/admin/vendors", label: "廠商" },
+  { href: "/admin/settings/services", label: "外部服務" },
+  { href: "/admin/audit", label: "操作紀錄" },
 ];
 
 const shopFooter = [
-  { title: "購物", links: [{ href: "/", label: "全部商品" }, { href: "/cart", label: "購物車" }, { href: "/orders/lookup", label: "查訂單" }] },
+  { title: "購物", links: [{ href: "/", label: "全部商品" }, { href: "/cart", label: "購物車" }, { href: "/orders/lookup", label: "訂單查詢" }] },
   { title: "說明", links: [{ href: "/terms", label: "購物須知" }, { href: "/privacy", label: "隱私權政策" }] },
 ];
 
@@ -69,14 +78,12 @@ export function adminPage(c: Context, o: Omit<PageOptions, "area" | "tabs">, sta
       tabs: ADMIN_TABS,
       user: { name: "管理員", role: "管理密碼" },
       switch: { tab: null, menu: { title: "🏠 購物頁面", links: [{ href: "/", label: "回購物頁面" }] }, footer: null },
-      menu: [
-        { href: "/admin/audit", label: "操作紀錄" },
-        { href: "/vendor", label: "廠商後台（測試）" },
-      ],
+      menu: [{ href: "/vendor", label: "廠商後台（測試）" }],
       logout: { action: "/admin/logout", field: "_csrf", value: "1" },
       footer: [
         { title: "🔒 管理員", links: ADMIN_TABS.map((t) => ({ href: t.href, label: t.label })) },
-        { title: "其他", links: [{ href: "/admin/audit", label: "操作紀錄" }, { href: "/vendor", label: "廠商後台" }, { href: "/", label: "購物頁面" }] },
+        { title: "設定", links: SETTINGS_TABS.map((t) => ({ href: t.href, label: t.label })) },
+        { title: "其他", links: [{ href: "/vendor", label: "廠商後台" }, { href: "/", label: "購物頁面" }] },
       ],
       ...o,
     },
@@ -149,5 +156,13 @@ export const fmtTime = (d: Date | string | null) => {
   const t = new Date(new Date(d).getTime() + 8 * 3600_000).toISOString();
   return `${t.slice(5, 10).replace("-", "/")} ${t.slice(11, 16)}`;
 };
-export const badge = (tone: string, text: string) => `<span class="badge text-bg-${esc(tone)}">${esc(text)}</span>`;
+export const badge = (tone: string, text: string) => statusBadge(tone, text);
 export const ext = (href: string, text: string) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+
+/** 頁面標題列：左邊標題（可加一行說明），右邊放這一頁的動作（介面UX規範：頁面動作固定在標題列右邊） */
+export const pageHead = (title: string, o: { sub?: string; actions?: string; badge?: string } = {}) =>
+  `<div class="ds-head"><div class="ds-head-main"><h1 class="ds-h1">${esc(title)}${o.badge ? ` ${o.badge}` : ""}</h1>${o.sub ? `<p class="ds-sub">${esc(o.sub)}</p>` : ""}</div>${o.actions ? `<div class="ds-head-actions">${o.actions}</div>` : ""}</div>`;
+
+/** 狀態標籤：圖示＋文字，不只靠顏色（風格規範 5-1） */
+const TONE_ICON: Record<string, string> = { success: "✓", warning: "!", danger: "×", info: "i", primary: "•", secondary: "–" };
+export const statusBadge = (tone: string, text: string) => `<span class="ds-badge ds-badge-${esc(tone)}"><span class="ds-badge-ic" aria-hidden="true">${TONE_ICON[tone] ?? "•"}</span>${esc(text)}</span>`;

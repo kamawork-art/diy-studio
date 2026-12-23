@@ -37,11 +37,11 @@ export function summarizeBeads(design: BeadDesign, catalog: BeadCatalog, config:
   let price = config.basePriceTwd;
 
   const cord = catalog.cords.get(design.cordId);
-  if (!cord || !cord.active) issues.push({ level: "error", code: "cord_unavailable", message: "選的繩子目前不能選，請換一條" });
+  if (!cord || !cord.active) issues.push({ level: "error", code: "cord_unavailable", message: "所選繩子目前無法選擇，請改選其他繩子。" });
   else price += cord.priceTwd;
 
   const clasp = catalog.clasps.get(design.claspId);
-  if (!clasp || !clasp.active) issues.push({ level: "error", code: "clasp_unavailable", message: "選的扣頭目前不能選，請換一個" });
+  if (!clasp || !clasp.active) issues.push({ level: "error", code: "clasp_unavailable", message: "所選扣頭目前無法選擇，請改選其他扣頭。" });
   else {
     price += clasp.priceTwd;
     length += clasp.lengthMm;
@@ -51,13 +51,13 @@ export function summarizeBeads(design: BeadDesign, catalog: BeadCatalog, config:
     issues.push({
       level: "error",
       code: "wrist_out_of_range",
-      message: `手圍要在 ${config.wristMinMm / 10}～${config.wristMaxMm / 10} 公分之間`,
+      message: `手圍須介於 ${config.wristMinMm / 10}～${config.wristMaxMm / 10} 公分。`,
     });
   }
 
-  if (design.slots.length === 0) issues.push({ level: "error", code: "empty", message: "還沒放任何珠子" });
+  if (design.slots.length === 0) issues.push({ level: "error", code: "empty", message: "尚未加入任何珠子。" });
   if (design.slots.length > config.maxSlots) {
-    issues.push({ level: "error", code: "too_many_slots", message: `珠子最多 ${config.maxSlots} 顆` });
+    issues.push({ level: "error", code: "too_many_slots", message: `珠子數量上限為 ${config.maxSlots} 顆。` });
   }
 
   // 同一種珠子用了幾顆（檢查庫存用）
@@ -65,21 +65,21 @@ export function summarizeBeads(design: BeadDesign, catalog: BeadCatalog, config:
   design.slots.slice(0, config.maxSlots).forEach((slot) => {
     const bead = catalog.beads.get(slot.beadId);
     if (!bead || !bead.active) {
-      issues.push({ level: "error", code: "bead_unavailable", message: "有一顆珠子目前不能選，請換掉" });
+      issues.push({ level: "error", code: "bead_unavailable", message: "其中一顆珠子目前無法選擇，請更換。" });
       return;
     }
     length += bead.lengthMm;
     price += bead.priceTwd;
     used.set(bead.id, (used.get(bead.id) ?? 0) + 1);
     if (slot.charmLayers && slot.charmLayers.length > 0 && !bead.printable) {
-      issues.push({ level: "error", code: "charm_not_printable", message: `「${bead.name}」不能放圖片` });
+      issues.push({ level: "error", code: "charm_not_printable", message: `「${bead.name}」無法放置圖片。` });
     }
   });
 
   for (const [id, count] of used) {
     const bead = catalog.beads.get(id)!;
     if (bead.stock !== null && count > bead.stock) {
-      issues.push({ level: "error", code: "out_of_stock", message: `「${bead.name}」只剩 ${bead.stock} 顆，你用了 ${count} 顆` });
+      issues.push({ level: "error", code: "out_of_stock", message: `「${bead.name}」庫存僅剩 ${bead.stock} 顆，目前使用 ${count} 顆。` });
     }
   }
 
@@ -88,9 +88,9 @@ export function summarizeBeads(design: BeadDesign, catalog: BeadCatalog, config:
   const shortBy = targetMin - length;
   if (design.slots.length > 0) {
     if (length < targetMin) {
-      issues.push({ level: "error", code: "too_short", message: `還差約 ${round1(targetMin - length)} mm，請再加幾顆珠子` });
+      issues.push({ level: "error", code: "too_short", message: `長度尚差約 ${round1(targetMin - length)} mm，請再加入珠子。` });
     } else if (length > targetMax) {
-      issues.push({ level: "error", code: "too_long", message: `多了約 ${round1(length - targetMax)} mm，請拿掉幾顆珠子` });
+      issues.push({ level: "error", code: "too_long", message: `長度超出約 ${round1(length - targetMax)} mm，請移除部分珠子。` });
     }
   }
 

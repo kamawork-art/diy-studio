@@ -1,6 +1,6 @@
 {
   "name": "diy-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "DIY 客製商店：設計器模組 diy-customizer、商店核心 shop-core、範例網站",
   "type": "module",
@@ -9,7 +9,8 @@
   },
   "scripts": {
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:prototype": "tsx prototype/build.ts && mkdir -p public/prototype && cp prototype/dist/index.html public/prototype/index.html"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

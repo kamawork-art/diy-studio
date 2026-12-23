@@ -1,7 +1,8 @@
 import type { Hono, Context } from "hono";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { adminConfigured, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, passwordOk, startAdmin } from "./web.js";
+import { adminConfigured, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, SETTINGS_TABS, startAdmin } from "./web.js";
+import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
 import { mountAudit, passwordActor } from "./vendor/kama-audit/index.js";
 import { sniffImage } from "./vendor/kama-photo/index.js";
@@ -40,9 +41,9 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]+/g, "-").repl
 async function saveImage(app: App, file: unknown, kind: "blank" | "cover" | "part" | "sticker") {
   if (!file || typeof file === "string" || !(file as File).size) return null;
   const f = file as File;
-  if (f.size > 4 * 1024 * 1024) throw new Error("圖片要在 4 MB 以內");
+  if (f.size > 4 * 1024 * 1024) throw new Error("圖片檔案須為 4 MB 以內");
   const raw = Buffer.from(await f.arrayBuffer());
-  if (!sniffImage(raw)) throw new Error("圖片要是 JPG、PNG 或 WebP");
+  if (!sniffImage(raw)) throw new Error("圖片格式須為 JPG、PNG 或 WebP");
   const side = kind === "sticker" ? 2000 : 3000;
   const img = sharp(raw).rotate().resize({ width: side, height: side, fit: "inside", withoutEnlargement: true });
   const meta = await sharp(raw).metadata();
@@ -63,14 +64,14 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return L.render(c, {
       title: "系統管理登入",
       area: "auth",
-      error: c.req.query("e") === "locked" ? "錯太多次了，請 15 分鐘後再試" : c.req.query("e") ? "管理密碼不對" : null,
+      error: c.req.query("e") === "locked" ? "密碼錯誤次數過多，請於 15 分鐘後再試。" : c.req.query("e") ? "管理密碼不正確，請重新輸入。" : null,
       body: configured
-        ? `<h1 class="h5 mb-1">🔒 系統管理</h1><p class="text-muted small">測試期間還沒接會員登入，用管理密碼進後台和廠商後台。</p>
-          <form method="post" action="/admin/login" class="vstack gap-2"><input type="password" class="form-control" name="password" autocomplete="current-password" required placeholder="管理密碼">
-          <button class="btn btn-primary">進入</button></form>`
-        : `<h1 class="h5">🔒 後台還沒開</h1><p class="small">請在 Vercel 專案 diy-studio 的環境變數設定：</p>
-          <ul class="small"><li><code>ADMIN_PASSWORD</code>：管理密碼，至少 12 個字</li><li><code>SESSION_SECRET</code>：一串至少 32 個字的亂碼</li></ul>
-          <p class="small text-muted mb-0">設好後重新部署一次，這頁就會出現密碼欄。</p>`,
+        ? `<h1 class="ds-h1">🔒 系統管理</h1><p class="ds-sub">測試期間尚未串接會員登入，請以管理密碼登入系統管理與廠商後台。</p>
+          <form method="post" action="/admin/login" class="vstack gap-2 mt-3"><label class="form-label mb-0" for="adm-pw">管理密碼</label><input type="password" class="form-control" id="adm-pw" name="password" autocomplete="current-password" required>
+          <button class="btn btn-primary">登入</button></form>`
+        : `<h1 class="ds-h1">🔒 系統管理尚未啟用</h1><p class="small">請於 Vercel 專案 diy-studio 的環境變數設定下列兩項：</p>
+          <ul class="small"><li><code>ADMIN_PASSWORD</code>：管理密碼，至少 12 個字元</li><li><code>SESSION_SECRET</code>：至少 32 個字元的隨機字串</li></ul>
+          <p class="small text-muted mb-0">設定完成並重新部署後，本頁將顯示密碼欄位。</p>`,
     });
   });
 
@@ -101,29 +102,31 @@ export function mountAdmin(web: Hono<any>, app: App) {
     if (!isAdmin(c)) return c.redirect("/admin/login", 303);
     const counts = await app.db.query("SELECT status, count(*)::int AS n FROM ds_orders GROUP BY status");
     const by = new Map(counts.rows.map((r) => [r.status, r.n]));
-    const unassigned = await app.db.query("SELECT count(*)::int AS n FROM ds_orders WHERE vendor_id IS NULL AND status IN ('paid','in_production')");
-    const today = await app.db.query("SELECT count(*)::int AS n, coalesce(sum(total),0)::int AS s FROM ds_orders WHERE created_at > date_trunc('day', now() AT TIME ZONE 'Asia/Taipei') AT TIME ZONE 'Asia/Taipei' AND status NOT IN ('cancelled','payment_expired')");
-    const products = await app.db.query("SELECT count(*) FILTER (WHERE active)::int AS on, count(*)::int AS all FROM ds_products");
-    const tile = (label: string, n: number, href: string, tone = "primary") => `<a class="ds-tile ds-tone-${tone}" href="${href}"><div class="ds-tile-n">${n}</div><div>${esc(label)}</div></a>`;
+    const unassigned = (await app.db.query("SELECT count(*)::int AS n FROM ds_orders WHERE vendor_id IS NULL AND status IN ('paid','in_production')")).rows[0]!.n;
+    const today = (await app.db.query("SELECT count(*)::int AS n, coalesce(sum(total),0)::int AS s FROM ds_orders WHERE created_at > date_trunc('day', now() AT TIME ZONE 'Asia/Taipei') AT TIME ZONE 'Asia/Taipei' AND status NOT IN ('cancelled','payment_expired')")).rows[0]!;
+    const products = (await app.db.query("SELECT count(*) FILTER (WHERE active)::int AS on, count(*)::int AS all FROM ds_products")).rows[0]!;
+    // 平常安靜，有待處理或有問題才上色（介面UX規範第四節第 16 點）
+    const tile = (label: string, n: number, href: string, tone: "" | "todo" | "alert" = "") =>
+      `<a class="ds-tile${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="${href}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${esc(label)}</div></a>`;
     const setupTodo = [
-      !products.rows[0]!.all ? `<li>還沒有產品：<a href="/admin/products">新增帆布袋或串珠產品</a>（可以按「建立範例」）</li>` : "",
-      !(await app.db.query("SELECT 1 FROM ds_vendors LIMIT 1")).rows.length ? `<li>還沒有廠商：<a href="/admin/vendors">新增廠商</a></li>` : "",
-      !app.ecpay ? `<li>綠界金流還沒設定（測試期間可以先用「後台確認付款」）</li>` : "",
-      !app.env.BLOB_READ_WRITE_TOKEN ? `<li>圖片目前存在資料庫（測試用）；要改用 Vercel Blob 時在 Vercel 建 Blob 儲存並連到 diy-studio</li>` : "",
+      !products.all ? `<li>尚未建立產品：請至<a href="/admin/products">產品</a>新增，或建立範例資料。</li>` : "",
+      !(await app.db.query("SELECT 1 FROM ds_vendors LIMIT 1")).rows.length ? `<li>尚未建立廠商：請至<a href="/admin/vendors">廠商</a>新增。</li>` : "",
+      !app.ecpay ? `<li>尚未設定綠界金流：測試期間可由後台確認付款。詳見<a href="/admin/settings/services">外部服務</a>。</li>` : "",
+      !app.env.BLOB_READ_WRITE_TOKEN ? `<li>圖片目前儲存於資料庫（測試用）。詳見<a href="/admin/settings/services">外部服務</a>。</li>` : "",
     ].join("");
     return adminPage(c, {
       title: "總覽",
       crumbs: [],
-      body: `<div class="ds-tiles">
-        ${tile("待付款", by.get("pending_payment") ?? 0, "/admin/orders?status=pending_payment", "warning")}
-        ${tile("已付款待製作", by.get("paid") ?? 0, "/admin/orders?status=paid")}
-        ${tile("製作中", by.get("in_production") ?? 0, "/admin/orders?status=in_production", "info")}
-        ${tile("還沒指定廠商", unassigned.rows[0]!.n, "/admin/orders?vendor=none", "danger")}
-        ${tile("物流異常", by.get("shipping_issue") ?? 0, "/admin/orders?status=shipping_issue", "danger")}
-        ${tile(`今天 ${money(today.rows[0]!.s)}`, today.rows[0]!.n, "/admin/orders", "success")}
+      body: `${pageHead("總覽", { sub: `今日訂單 ${today.n} 筆，金額 ${money(today.s)}；上架中產品 ${products.on}／${products.all} 個。`, actions: `<a class="btn btn-primary" href="/admin/orders?status=paid">處理待製作訂單</a>` })}
+      <div class="ds-tiles">
+        ${tile("已付款待製作", by.get("paid") ?? 0, "/admin/orders?status=paid", "todo")}
+        ${tile("尚未指定廠商", unassigned, "/admin/orders?vendor=none", "alert")}
+        ${tile("物流異常", by.get("shipping_issue") ?? 0, "/admin/orders?status=shipping_issue", "alert")}
+        ${tile("待付款", by.get("pending_payment") ?? 0, "/admin/orders?status=pending_payment")}
+        ${tile("製作中", by.get("in_production") ?? 0, "/admin/orders?status=in_production")}
+        ${tile("已出貨", by.get("shipped") ?? 0, "/admin/orders?status=shipped")}
       </div>
-      ${setupTodo ? `<div class="ds-panel mt-3"><h2 class="h6">還要設定</h2><ul class="mb-0">${setupTodo}</ul></div>` : ""}
-      <p class="small text-muted mt-3">上架中產品 ${products.rows[0]!.on} 個（共 ${products.rows[0]!.all} 個）。</p>`,
+      ${setupTodo ? `<div class="ds-panel"><h2 class="ds-h2">待完成的設定</h2><ul class="mb-0">${setupTodo}</ul></div>` : ""}`,
     });
   });
 
@@ -147,28 +150,32 @@ export function mountAdmin(web: Hono<any>, app: App) {
       for (const [k, v] of Object.entries({ status, vendor, q, ...o })) if (v) u.set(k, v);
       return `/admin/orders?${u}`;
     };
-    const chips = `<div class="kama-chips mb-2"><a class="ds-chip-link ${!status ? "on" : ""}" href="${qs({ status: undefined, id: undefined })}">全部</a>${ORDER_STATUSES.map(
-      (s) => `<a class="ds-chip-link ${status === s ? "on" : ""}" href="${qs({ status: s, id: undefined })}">${STATUS_LABEL[s]}</a>`,
-    ).join("")}</div>`;
-    const left = `<form class="mb-2" method="get"><input class="form-control" name="q" value="${esc(q)}" placeholder="搜尋訂單編號或姓名">${status ? `<input type="hidden" name="status" value="${esc(status)}">` : ""}</form>
-      ${chips}<div class="ds-list">${
+    // 常用狀態直接列出，其餘收進「其他狀態」，避免一排十幾個選項擠成好幾行
+    const COMMON: OrderStatus[] = ["pending_payment", "paid", "in_production", "shipped", "shipping_issue"];
+    const rest = ORDER_STATUSES.filter((s) => !COMMON.includes(s));
+    const chipA = (s: OrderStatus, cls: string) => `<a class="${cls} ${status === s ? "active" : ""}" href="${qs({ status: s, id: undefined })}"${status === s ? ' aria-current="true"' : ""}>${STATUS_LABEL[s]}</a>`;
+    const restOn = rest.find((s) => s === status);
+    const chips = `<nav class="kama-subtabs ds-filter" aria-label="訂單狀態"><a class="kama-subtab ${!status ? "active" : ""}" href="${qs({ status: undefined, id: undefined })}"${!status ? ' aria-current="true"' : ""}>全部</a>${COMMON.map((s) => chipA(s, "kama-subtab")).join("")}
+      <details class="kama-more${restOn ? " active" : ""}"><summary>${restOn ? STATUS_LABEL[restOn] : "其他狀態"} ${kamaIcon("chevron-down")}</summary><div class="kama-more-menu">${rest.map((s) => chipA(s, "")).join("")}</div></details></nav>`;
+    const left = `<form class="mb-2" method="get"><input class="form-control" name="q" value="${esc(q)}" placeholder="例如：DS261221 或姓名" aria-label="搜尋訂單編號或姓名">${status ? `<input type="hidden" name="status" value="${esc(status)}">` : ""}</form>
+      <div class="ds-list">${
         list.rows.length
           ? list.rows
               .map(
-                (o) => `<a class="ds-line ${o.id === id ? "on" : ""}" href="${qs({ id: o.id })}"><div class="flex-grow-1"><div class="fw-semibold">${esc(o.order_no)}</div>
+                (o) => `<a class="ds-line ${o.id === id ? "on" : ""}" href="${qs({ id: o.id })}"${o.id === id ? ' aria-current="true"' : ""}><div class="flex-grow-1"><div class="ds-line-t">${esc(o.order_no)}</div>
               <div class="small text-muted">${fmtTime(o.created_at)}・${esc(o.buyer_name)}・${money(o.total)}${o.vendor_id ? `・${esc(vname.get(o.vendor_id) ?? "")}` : ""}</div></div>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</a>`,
               )
               .join("")
-          : `<div class="text-muted p-2">沒有符合的訂單</div>`
+          : `<div class="ds-empty">沒有符合條件的訂單。${status || q || vendor ? `<a href="/admin/orders">清除篩選</a>` : ""}</div>`
       }</div>`;
-    const right = id ? await orderDetail(c, id, vendors.rows) : `<div class="ds-empty">從左邊選一筆訂單。</div>`;
-    return adminPage(c, { title: "訂單", crumbs: [{ label: "訂單" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: split(left, right) });
+    const right = id ? await orderDetail(c, id, vendors.rows) : `<div class="ds-empty">請由左側選擇訂單。</div>`;
+    return adminPage(c, { title: "訂單", crumbs: [{ label: "訂單" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("訂單", { sub: `${status && isStatus(status) ? `「${STATUS_LABEL[status]}」` : vendor === "none" ? "尚未指定廠商" : "全部"}，共 ${list.rows.length} 筆。` }) + chips + split(left, right) });
   });
 
   async function orderDetail(c: Context, id: string, vendors: any[]) {
     const r = await app.db.query("SELECT * FROM ds_orders WHERE id = $1", [id]);
     const o = r.rows[0];
-    if (!o) return `<div class="ds-empty">找不到這筆訂單</div>`;
+    if (!o) return `<div class="ds-empty">查無此訂單。</div>`;
     const items = await app.db.query("SELECT * FROM ds_order_items WHERE order_id = $1", [id]);
     const ev = await app.db.query("SELECT * FROM ds_order_events WHERE order_id = $1 ORDER BY at DESC", [id]);
     // 能指定的廠商：每個項目產品都能做的廠商
@@ -178,15 +185,15 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const next = nextStatuses(st);
     const store = o.ship_store;
     return `<div class="ds-panel">
-      <div class="d-flex justify-content-between align-items-start gap-2 mb-2"><div><h2 class="h5 mb-0">${esc(o.order_no)}</h2><div class="small text-muted">${fmtTime(o.created_at)} 下單</div></div>${badge(STATUS_TONE[st], STATUS_LABEL[st])}</div>
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2"><div><h2 class="ds-h2 mb-0">訂單 ${esc(o.order_no)}</h2><div class="small text-muted">${fmtTime(o.created_at)} 成立</div></div>${badge(STATUS_TONE[st], STATUS_LABEL[st])}</div>
       <div class="row g-3 small">
         <div class="col-md-6"><div class="text-muted">收件人</div>${esc(o.buyer_name)}・${esc(o.buyer_phone)}<br>${esc(o.buyer_email)}</div>
-        <div class="col-md-6"><div class="text-muted">寄送</div>${SHIP_LABEL[o.ship_method as ShipMethod]}<br>${store ? `${esc(store.name)}（${esc(store.id)}）${store.via === "manual" ? " <span class='text-warning'>買家自己填的</span>" : ""}` : esc(o.ship_address ?? "")}</div>
+        <div class="col-md-6"><div class="text-muted">寄送</div>${SHIP_LABEL[o.ship_method as ShipMethod]}<br>${store ? `${esc(store.name)}（${esc(store.id)}）${store.via === "manual" ? " <span class='ds-note'>買家自行填寫</span>" : ""}` : esc(o.ship_address ?? "")}</div>
         <div class="col-md-6"><div class="text-muted">付款</div>${PAY_LABEL[o.pay_method as keyof typeof PAY_LABEL]}・${money(o.total)}（運費 ${money(o.ship_fee)}）${o.paid_at ? `<br>付款時間 ${fmtTime(o.paid_at)}` : ""}</div>
         <div class="col-md-6"><div class="text-muted">買家備註</div>${esc(o.note) || "—"}</div>
       </div></div>
 
-      <div class="ds-panel mt-3"><h3 class="h6">商品與檔案</h3>${items.rows
+      <div class="ds-panel mt-3"><h3 class="ds-h3">商品與檔案</h3>${items.rows
         .map((i) => {
           const spec = i.print_spec;
           const isBeads = i.product_snapshot.mode === "beads";
@@ -197,29 +204,29 @@ export function mountAdmin(web: Hono<any>, app: App) {
             ${files.map((f) => `<a class="btn btn-sm btn-outline-primary" href="/files/${esc(f.id)}?download=${esc(o.order_no)}">下載 ${esc(f.label)}</a>`).join("")}
             <form method="post" action="/admin/orders/${esc(o.id)}/items/${esc(i.id)}/print"><button class="btn btn-sm btn-outline-secondary" data-busy="產生中…">${files.length ? "重新產生印刷檔" : "產生印刷檔"}</button></form>
             ${isBeads ? `<a class="btn btn-sm btn-outline-secondary" href="/admin/orders/${esc(o.id)}/items/${esc(i.id)}/assembly" target="_blank" rel="noopener noreferrer">組裝單</a><a class="btn btn-sm btn-outline-secondary" href="/admin/orders/${esc(o.id)}/items/${esc(i.id)}/assembly?format=csv">組裝單 CSV</a>` : ""}
-          </div>${spec?.at ? `<div class="small text-muted mt-1">印刷檔 ${fmtTime(spec.at)} 產生：${esc(spec.output.format.toUpperCase())}、${spec.output.dpi} dpi</div>` : ""}</div></div>`;
+          </div>${spec?.at ? `<div class="small text-muted mt-1">印刷檔於 ${fmtTime(spec.at)} 產生：${esc(spec.output.format.toUpperCase())}、${spec.output.dpi} dpi</div>` : ""}</div></div>`;
         })
         .join("")}</div>
 
       <div class="row g-3 mt-0">
-        <div class="col-md-6"><div class="ds-panel h-100"><h3 class="h6">改狀態</h3>${
+        <div class="col-md-6"><div class="ds-panel h-100"><h3 class="ds-h3">變更狀態</h3>${
           next.length
             ? `<form method="post" action="/admin/orders/${esc(o.id)}/status" class="vstack gap-2">
               <div class="kama-chips">${next.map((s, i) => `<label class="ds-chip"><input type="radio" name="to" value="${s}" ${i === 0 ? "checked" : ""}><span>${STATUS_LABEL[s]}</span></label>`).join("")}</div>
-              <input class="form-control" name="message" maxlength="200" placeholder="說明（取消、退款、異常一定要寫原因）">
-              <button class="btn btn-primary" data-busy="送出中…">確定</button></form>`
-            : `<div class="text-muted small">這個狀態已經結束，不能再改。</div>`
+              <label class="form-label mb-0" for="st-msg">說明</label><input class="form-control" id="st-msg" name="message" maxlength="200"><div class="form-text mt-0">取消、退款、物流異常須填寫原因；買家可於訂單頁看到此說明。</div>
+              <div><button class="btn btn-primary" data-busy="送出中…" data-ask="確定要變更此訂單的狀態嗎？買家將於訂單頁看到新的狀態。" data-ask-ok="變更狀態">變更狀態</button></div></form>`
+            : `<div class="text-muted small">此訂單已結束，無法再變更狀態。</div>`
         }</div></div>
-        <div class="col-md-6"><div class="ds-panel h-100"><h3 class="h6">廠商與物流</h3>
+        <div class="col-md-6"><div class="ds-panel h-100"><h3 class="ds-h3">廠商與物流</h3>
           <form method="post" action="/admin/orders/${esc(o.id)}/fulfil" class="vstack gap-2">
-            <select class="form-select" name="vendor_id"><option value="">（還沒指定）</option>${allowed.map((v) => `<option value="${esc(v.id)}" ${o.vendor_id === v.id ? "selected" : ""}>${esc(v.name)}${v.active ? "" : "（停用）"}</option>`).join("")}</select>
-            ${allowed.length ? "" : `<div class="small text-danger">沒有廠商能做這筆訂單的全部商品，請到產品設定可做的廠商。</div>`}
-            <input class="form-control" name="tracking_no" value="${esc(o.tracking_no)}" maxlength="40" placeholder="物流單號">
-            <textarea class="form-control" name="admin_note" rows="2" maxlength="500" placeholder="內部備註（買家看不到）">${esc(o.admin_note)}</textarea>
-            <button class="btn btn-outline-primary">儲存</button></form></div></div>
+            <label class="form-label mb-0" for="ff-ven">製作廠商</label><select class="form-select" id="ff-ven" name="vendor_id"><option value="">尚未指定</option>${allowed.map((v) => `<option value="${esc(v.id)}" ${o.vendor_id === v.id ? "selected" : ""}>${esc(v.name)}${v.active ? "" : "（停用）"}</option>`).join("")}</select>
+            ${allowed.length ? "" : `<div class="small text-danger">沒有廠商可製作此訂單的全部商品，請至產品設定可製作的廠商。</div>`}
+            <label class="form-label mb-0" for="ff-trk">物流單號</label><input class="form-control" id="ff-trk" name="tracking_no" value="${esc(o.tracking_no)}" maxlength="40">
+            <label class="form-label mb-0" for="ff-note">內部備註（買家不可見）</label><textarea class="form-control" id="ff-note" name="admin_note" rows="2" maxlength="500">${esc(o.admin_note)}</textarea>
+            <div><button class="btn btn-outline-primary">儲存廠商與物流</button></div></form></div></div>
       </div>
 
-      <div class="ds-panel mt-3"><h3 class="h6">紀錄</h3><ol class="ds-timeline">${ev.rows
+      <div class="ds-panel mt-3"><h3 class="ds-h3">處理紀錄</h3><ol class="ds-timeline">${ev.rows
         .map((e) => `<li><span class="text-muted small">${fmtTime(e.at)}</span> <span class="small">${esc(e.actor)}</span> ${e.to_status ? esc(STATUS_LABEL[e.to_status as OrderStatus] ?? e.to_status) : ""} <span class="small">${esc(e.message)}</span></li>`)
         .join("")}</ol></div>`;
   }
@@ -230,18 +237,18 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const to = String(form.to ?? "");
     const message = str(form.message, 200);
     const back = (k: "ok" | "e", m: string) => c.redirect(`/admin/orders?id=${encodeURIComponent(id)}&${k}=${encodeURIComponent(m)}`, 303);
-    if (!isStatus(to)) return back("e", "狀態不對");
-    if (["cancelled", "refunding", "shipping_issue"].includes(to) && !message) return back("e", "取消、退款、物流異常一定要寫原因");
+    if (!isStatus(to)) return back("e", "狀態不正確。");
+    if (["cancelled", "refunding", "shipping_issue"].includes(to) && !message) return back("e", "取消、退款、物流異常須填寫原因。");
     const r = await app.db.query("SELECT status FROM ds_orders WHERE id = $1", [id]);
     const from = r.rows[0]?.status as OrderStatus | undefined;
-    if (!from || !canMove(from, to)) return back("e", "這個狀態不能直接改成那樣（可能別人剛改過，請重新整理）");
+    if (!from || !canMove(from, to)) return back("e", "無法由目前狀態直接變更為所選狀態；資料可能已由他人更新，請重新整理。");
     const u = await app.db.query(`UPDATE ds_orders SET status = $3, updated_at = now() ${to === "paid" ? ", paid_at = now()" : ""} WHERE id = $1 AND status = $2`, [id, from, to]);
-    if (!u.rowCount) return back("e", "別人剛改過這筆訂單，請重新整理");
+    if (!u.rowCount) return back("e", "此訂單已由他人更新，請重新整理。");
     // 取消時把庫存加回去
     if (to === "cancelled" || to === "payment_expired") await restock(app, id);
     await app.db.query("INSERT INTO ds_order_events (order_id, actor, from_status, to_status, message) VALUES ($1,'管理員（管理密碼）',$2,$3,$4)", [id, from, to, message || (to === "paid" ? "後台確認付款" : "")]);
-    await app.audit.record({ actor, action: "改訂單狀態", entity: { type: "order", id, label: id }, before: { status: STATUS_LABEL[from] }, after: { status: STATUS_LABEL[to] }, summary: message || null });
-    return back("ok", `已改成「${STATUS_LABEL[to]}」`);
+    await app.audit.record({ actor, action: "變更訂單狀態", entity: { type: "order", id, label: id }, before: { status: STATUS_LABEL[from] }, after: { status: STATUS_LABEL[to] }, summary: message || null });
+    return back("ok", `已變更為「${STATUS_LABEL[to]}」`);
   });
 
   web.post("/admin/orders/:id/fulfil", async (c) => {
@@ -253,7 +260,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     if (vendorId) {
       const items = await app.db.query("SELECT product_snapshot FROM ds_order_items WHERE order_id = $1", [id]);
       const ok = items.rows.every((i) => !(i.product_snapshot.vendors ?? []).length || i.product_snapshot.vendors.includes(vendorId));
-      if (!ok) return c.redirect(`/admin/orders?id=${id}&e=${encodeURIComponent("這家廠商不能做這筆訂單的全部商品")}`, 303);
+      if (!ok) return c.redirect(`/admin/orders?id=${id}&e=${encodeURIComponent("此廠商無法製作此訂單的全部商品。")}`, 303);
     }
     const next = { vendor_id: vendorId, tracking_no: str(form.tracking_no, 40), admin_note: str(form.admin_note, 500) };
     await app.db.query("UPDATE ds_orders SET vendor_id = $2, tracking_no = $3, admin_note = $4, updated_at = now() WHERE id = $1", [id, next.vendor_id, next.tracking_no, next.admin_note]);
@@ -269,7 +276,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     if (!o || !it) return c.notFound();
     const r = await generatePrintFiles(app, o, it);
     await app.audit.record({ actor, action: "產生印刷檔", entity: { type: "order", id, label: o.order_no }, summary: `${r.files.length} 個檔` });
-    const msg = r.files.length ? `已產生 ${r.files.length} 個印刷檔${r.missing ? `（有 ${r.missing} 個圖層找不到檔案，請檢查）` : ""}` : "這個商品沒有要印刷的圖";
+    const msg = r.files.length ? `已產生 ${r.files.length} 個印刷檔${r.missing ? `（其中 ${r.missing} 個圖層找不到檔案，請檢查）` : ""}` : "此商品沒有需要印刷的圖案。";
     return c.redirect(`/admin/orders?id=${id}&${r.missing ? "e" : "ok"}=${encodeURIComponent(msg)}`, 303);
   });
 
@@ -296,65 +303,80 @@ export function mountAdmin(web: Hono<any>, app: App) {
   web.get("/admin/products", async (c) => productsPage(c, null));
   web.get("/admin/products/:id", async (c) => productsPage(c, c.req.param("id")));
 
+  const PRODUCT_TABS = (p: { id: string; mode: string }) => [
+    { href: `/admin/products/${p.id}`, label: "基本資料" },
+    { href: `/admin/products/${p.id}?tab=design`, label: p.mode === "print" ? "印刷範圍" : "串珠設定" },
+    { href: `/admin/products/${p.id}?tab=variants`, label: "款式" },
+  ];
   async function productsPage(c: Context, id: string | null) {
     const products = await listProducts(app.db, false);
     const vendors = (await app.db.query("SELECT id, name, active FROM ds_vendors ORDER BY name")).rows;
-    const left = `<div class="d-flex gap-2 mb-2 flex-wrap">
-        <form method="post" action="/admin/products/new"><input type="hidden" name="mode" value="print"><button class="btn btn-sm btn-primary">＋ 疊圖商品</button></form>
-        <form method="post" action="/admin/products/new"><input type="hidden" name="mode" value="beads"><button class="btn btn-sm btn-primary">＋ 串珠商品</button></form>
-        ${products.length ? "" : `<form method="post" action="/admin/products/sample"><button class="btn btn-sm btn-outline-primary">建立範例（帆布袋＋串珠）</button></form>`}
-      </div><div class="ds-list">${
-        products
-          .map(
-            (p) => `<a class="ds-line ${p.id === id ? "on" : ""}" href="/admin/products/${esc(p.id)}"><span>${p.mode === "beads" ? "📿" : "👜"}</span><div class="flex-grow-1"><div class="fw-semibold">${esc(p.name)}</div>
-            <div class="small text-muted">${money(p.base_price)}・${p.vendors.length} 家廠商</div></div>${p.active ? badge("success", "上架") : badge("secondary", "下架")}</a>`,
-          )
-          .join("") || `<div class="text-muted p-2">還沒有產品</div>`
-      }</div>`;
+    const tabQ = c.req.query("tab");
+    const tab = tabQ === "design" || tabQ === "variants" ? tabQ : "basic";
+    const left = `<div class="ds-list">${
+      products
+        .map(
+          (p) => `<a class="ds-line ${p.id === id ? "on" : ""}" href="/admin/products/${esc(p.id)}"${p.id === id ? ' aria-current="true"' : ""}><div class="flex-grow-1"><div class="ds-line-t">${esc(p.name)}</div>
+            <div class="small text-muted">${p.mode === "beads" ? "串珠" : "疊圖"}・${money(p.base_price)}・${p.vendors.length} 家廠商</div></div>${p.active ? badge("success", "上架") : badge("secondary", "下架")}</a>`,
+        )
+        .join("") || `<div class="ds-empty">尚無產品。請由右上方新增，或建立範例資料。</div>`
+    }</div>`;
     const p = id ? products.find((x) => x.id === id) : null;
-    const right = p ? productForm(p, vendors) : `<div class="ds-empty">從左邊選一個產品，或新增一個。</div>`;
-    return adminPage(c, { title: p ? `產品：${p.name}` : "產品", crumbs: p ? [{ label: "產品", href: "/admin/products" }, { label: p.name }] : [{ label: "產品" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: split(left, right) });
+    const actions = `<form method="post" action="/admin/products/new"><input type="hidden" name="mode" value="print"><button class="btn btn-outline-primary">新增疊圖商品</button></form>
+      <form method="post" action="/admin/products/new"><input type="hidden" name="mode" value="beads"><button class="btn btn-outline-primary">新增串珠商品</button></form>
+      ${products.length ? "" : `<form method="post" action="/admin/products/sample"><button class="btn btn-primary">建立範例資料</button></form>`}`;
+    const right = p
+      ? `<div class="ds-panel-head"><h2 class="ds-h2 mb-0">${esc(p.name)}</h2><a class="btn btn-sm btn-outline-secondary" href="/p/${esc(p.slug)}" target="_blank" rel="noopener noreferrer">檢視商品頁</a></div>
+        ${subTabsHtml(PRODUCT_TABS(p), c.req.path, { active: PRODUCT_TABS(p)[tab === "basic" ? 0 : tab === "design" ? 1 : 2]!.href, label: "產品設定" })}
+        ${productForm(p, vendors, tab)}`
+      : `<div class="ds-empty">請由左側選擇產品，或由右上方新增。</div>`;
+    return adminPage(c, { title: p ? `產品：${p.name}` : "產品", crumbs: p ? [{ label: "產品", href: "/admin/products" }, { label: p.name }] : [{ label: "產品" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("產品", { sub: `共 ${products.length} 個，上架中 ${products.filter((x) => x.active).length} 個。`, actions }) + split(left, right) });
   }
 
-  function productForm(p: Awaited<ReturnType<typeof listProducts>>[number], vendors: any[]) {
-    const base = `<form method="post" action="/admin/products/${esc(p.id)}" enctype="multipart/form-data" class="vstack gap-3">
-      <div class="ds-panel"><h2 class="h6">基本資料</h2><div class="row g-2">
-        <div class="col-md-8"><label class="form-label">名稱</label><input class="form-control" name="name" value="${esc(p.name)}" required maxlength="40"></div>
-        <div class="col-md-4"><label class="form-label">底價（元）</label><input class="form-control" type="number" name="base_price" min="0" value="${p.base_price}" required></div>
-        <div class="col-md-8"><label class="form-label">網址代號</label><div class="input-group"><span class="input-group-text">/p/</span><input class="form-control" name="slug" value="${esc(p.slug)}" pattern="[a-z0-9\-]+" required maxlength="40"></div></div>
-        <div class="col-md-4"><label class="form-label">排序</label><input class="form-control" type="number" name="sort" value="${p.sort}"></div>
-        <div class="col-12"><label class="form-label">一句話簡介</label><input class="form-control" name="summary" value="${esc(p.summary)}" maxlength="60"></div>
-        <div class="col-12"><label class="form-label">說明</label><textarea class="form-control" name="description" rows="3" maxlength="2000">${esc(p.description)}</textarea></div>
-        <div class="col-md-8"><label class="form-label">封面圖（選填）</label><input class="form-control" type="file" name="cover" accept="image/jpeg,image/png,image/webp"></div>
-        <div class="col-md-4 d-flex align-items-end"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${p.active ? "checked" : ""}> <span class="form-check-label">上架</span></label></div>
+  function productForm(p: Awaited<ReturnType<typeof listProducts>>[number], vendors: any[], tab: "basic" | "design" | "variants") {
+    if (tab === "basic")
+      return `<form method="post" action="/admin/products/${esc(p.id)}" enctype="multipart/form-data" class="vstack gap-3"><input type="hidden" name="section" value="basic">
+      <div class="ds-panel"><div class="row g-3">
+        <div class="col-md-8"><label class="form-label" for="pf-name">名稱</label><input class="form-control" id="pf-name" name="name" value="${esc(p.name)}" required maxlength="40"></div>
+        <div class="col-md-4"><label class="form-label" for="pf-price">底價（元）</label><input class="form-control" id="pf-price" type="number" name="base_price" min="0" value="${p.base_price}" required></div>
+        <div class="col-md-8"><label class="form-label" for="pf-slug">網址代號</label><div class="input-group"><span class="input-group-text">/p/</span><input class="form-control" id="pf-slug" name="slug" value="${esc(p.slug)}" pattern="[a-z0-9\\-]+" required maxlength="40"></div><div class="form-text">僅限小寫英文字母、數字與連字號。</div></div>
+        <div class="col-md-4"><label class="form-label" for="pf-sort">排序</label><input class="form-control" id="pf-sort" type="number" name="sort" value="${p.sort}"><div class="form-text">數字較小者排在前面。</div></div>
+        <div class="col-12"><label class="form-label" for="pf-sum">簡介（選填）</label><input class="form-control" id="pf-sum" name="summary" value="${esc(p.summary)}" maxlength="60"></div>
+        <div class="col-12"><label class="form-label" for="pf-desc">說明（選填）</label><textarea class="form-control" id="pf-desc" name="description" rows="3" maxlength="2000">${esc(p.description)}</textarea></div>
+        <div class="col-md-8"><label class="form-label" for="pf-cover">封面圖（選填）</label><input class="form-control" id="pf-cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp"></div>
+        <div class="col-md-4"><div class="form-label">狀態</div><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${p.active ? "checked" : ""}> <span class="form-check-label">上架</span></label></div>
+        <div class="col-12"><div class="form-label">可製作的廠商</div>
+          <div class="kama-chips">${vendors.map((v) => `<label class="ds-chip"><input type="checkbox" name="vendors" value="${esc(v.id)}" ${p.vendors.includes(v.id) ? "checked" : ""}><span>${esc(v.name)}${v.active ? "" : "（停用）"}</span></label>`).join("") || `<span class="text-muted small">尚無廠商，請先至<a href="/admin/vendors">廠商</a>新增。</span>`}</div>
+          <div class="form-text">可複選；僅選一家時，訂單將自動指定該廠商。</div></div>
       </div></div>
-      <div class="ds-panel"><h2 class="h6">可以做的廠商</h2><p class="small text-muted">可以選好幾家；下單後由你在訂單指定交給哪一家（只有一家時自動指定）。</p>
-        <div class="kama-chips">${vendors.map((v) => `<label class="ds-chip"><input type="checkbox" name="vendors" value="${esc(v.id)}" ${p.vendors.includes(v.id) ? "checked" : ""}><span>${esc(v.name)}${v.active ? "" : "（停用）"}</span></label>`).join("") || `<span class="text-muted small">還沒有廠商，<a href="/admin/vendors">先新增</a>。</span>`}</div></div>
+      <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存基本資料</button></div></form>
+      <form method="post" action="/admin/products/${esc(p.id)}/delete" class="ds-danger"><div><div class="fw-semibold">刪除產品</div><div class="small">刪除後無法復原；已成立的訂單不受影響。</div></div><button class="btn btn-outline-danger" data-ask="確定要刪除「${esc(p.name)}」嗎？刪除後無法復原；已成立的訂單不受影響。" data-ask-ok="刪除產品">刪除產品</button></form>`;
+    if (tab === "design")
+      return `<form method="post" action="/admin/products/${esc(p.id)}" enctype="multipart/form-data" class="vstack gap-3"><input type="hidden" name="section" value="design">
       ${p.mode === "print" ? printConfigForm(p.config as PrintConfig) : beadsConfigForm(p.config as BeadsConfig)}
-      <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存</button> <a class="btn btn-outline-secondary" href="/p/${esc(p.slug)}" target="_blank" rel="noopener noreferrer">看商品頁</a></div>
-    </form>`;
-    const variants = `<div class="ds-panel mt-3"><h2 class="h6">款式（顏色、尺寸）</h2><p class="small text-muted">有款式時買家一定要選一個；庫存空白＝不限量。</p>
-      <div class="vstack gap-2">${p.variants
+      <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存${p.mode === "print" ? "印刷範圍" : "串珠設定"}</button></div></form>`;
+    const head = `<div class="ds-row-form ds-row-head" aria-hidden="true"><span>款式名稱</span><span>加價（元）</span><span>庫存</span><span>狀態</span><span></span><span></span></div>`;
+    return `<div class="ds-panel"><p class="ds-sub">設有款式時，買家須選擇其中一項；庫存留空表示不限量。</p>
+      <div class="vstack gap-2">${p.variants.length ? head : ""}${p.variants
         .map(
           (v) => `<form method="post" action="/admin/products/${esc(p.id)}/variants/${esc(v.id)}" class="ds-row-form">
           <input class="form-control" name="name" value="${esc(v.name)}" required maxlength="20" aria-label="款式名稱">
-          <input class="form-control" type="number" name="price_delta" value="${v.price_delta}" aria-label="加價" title="加價（元）">
+          <input class="form-control" type="number" name="price_delta" value="${v.price_delta}" aria-label="加價（元）">
           <input class="form-control" type="number" name="stock" value="${v.stock ?? ""}" min="0" placeholder="不限量" aria-label="庫存">
-          <label class="form-check m-0"><input class="form-check-input" type="checkbox" name="active" value="1" ${v.active ? "checked" : ""}> 可選</label>
-          <button class="btn btn-outline-primary" name="op" value="save">存</button><button class="btn btn-outline-danger" name="op" value="delete">刪</button></form>`,
+          <label class="form-check m-0"><input class="form-check-input" type="checkbox" name="active" value="1" ${v.active ? "checked" : ""}> 可選擇</label>
+          <button class="btn btn-outline-primary" name="op" value="save">儲存</button><button class="btn btn-outline-danger" name="op" value="delete" data-ask="確定要刪除款式「${esc(v.name)}」嗎？" data-ask-ok="刪除款式">刪除</button></form>`,
         )
-        .join("")}
+        .join("") || `<div class="text-muted">尚無款式。</div>`}</div>
+      <h3 class="ds-h3 mt-3">新增款式</h3>
       <form method="post" action="/admin/products/${esc(p.id)}/variants/new" class="ds-row-form">
-        <input class="form-control" name="name" required maxlength="20" placeholder="新款式，例如「米白」">
-        <input class="form-control" type="number" name="price_delta" value="0" title="加價（元）">
-        <input class="form-control" type="number" name="stock" min="0" placeholder="不限量">
-        <span></span><button class="btn btn-primary">新增</button><span></span></form></div></div>
-      <form method="post" action="/admin/products/${esc(p.id)}/delete" class="mt-3"><button class="btn btn-sm btn-outline-danger" data-confirm="確定刪除「${esc(p.name)}」？已下的訂單不受影響（訂單存的是快照）。">刪除這個產品</button></form>`;
-    return base + variants;
+        <input class="form-control" name="name" required maxlength="20" placeholder="例如：米白" aria-label="款式名稱">
+        <input class="form-control" type="number" name="price_delta" value="0" aria-label="加價（元）">
+        <input class="form-control" type="number" name="stock" min="0" placeholder="不限量" aria-label="庫存">
+        <span></span><button class="btn btn-primary">新增款式</button><span></span></form></div>`;
   }
 
   function printConfigForm(cfg: PrintConfig) {
-    return `<div class="ds-panel"><h2 class="h6">視角與印刷區</h2><p class="small text-muted">每個視角上傳一張白胚照片（正面拍、無透視），填照片代表的實際寬高，再畫出可印刷的範圍（從照片左上角量，單位 mm）。右邊預覽會即時畫出印刷區。</p>
+    return `<div class="ds-panel"><p class="ds-sub">每個視角請上傳一張白胚照片（正面拍攝、無透視），填寫照片代表的實際寬高與可印刷範圍（由照片左上角起算，單位 mm）；右側預覽將即時顯示。</p>
       ${cfg.views
         .map(
           (v, i) => `<fieldset class="ds-view" data-i="${i}"><div class="row g-2">
@@ -364,36 +386,36 @@ export function mountAdmin(web: Hono<any>, app: App) {
             <div class="col-6"><label class="form-label">白胚照片</label><input class="form-control" type="file" name="view_file_${i}" accept="image/jpeg,image/png,image/webp"></div>
             <div class="col-6"><label class="form-label">照片寬（mm）</label><input class="form-control ds-num" type="number" step="0.1" name="view_bw_${i}" value="${v.blankWidthMm}"></div>
             <div class="col-6"><label class="form-label">照片高（mm）</label><input class="form-control ds-num" type="number" step="0.1" name="view_bh_${i}" value="${v.blankHeightMm}"></div>
-            <div class="col-3"><label class="form-label">印刷區 左</label><input class="form-control ds-num" type="number" step="0.1" name="pa_x_${i}" value="${v.printArea.x}"></div>
-            <div class="col-3"><label class="form-label">上</label><input class="form-control ds-num" type="number" step="0.1" name="pa_y_${i}" value="${v.printArea.y}"></div>
-            <div class="col-3"><label class="form-label">寬</label><input class="form-control ds-num" type="number" step="0.1" name="pa_w_${i}" value="${v.printArea.widthMm}"></div>
-            <div class="col-3"><label class="form-label">高</label><input class="form-control ds-num" type="number" step="0.1" name="pa_h_${i}" value="${v.printArea.heightMm}"></div>
+            <div class="col-3"><label class="form-label">印刷區左</label><input class="form-control ds-num" type="number" step="0.1" name="pa_x_${i}" value="${v.printArea.x}"></div>
+            <div class="col-3"><label class="form-label">印刷區上</label><input class="form-control ds-num" type="number" step="0.1" name="pa_y_${i}" value="${v.printArea.y}"></div>
+            <div class="col-3"><label class="form-label">印刷區寬</label><input class="form-control ds-num" type="number" step="0.1" name="pa_w_${i}" value="${v.printArea.widthMm}"></div>
+            <div class="col-3"><label class="form-label">印刷區高</label><input class="form-control ds-num" type="number" step="0.1" name="pa_h_${i}" value="${v.printArea.heightMm}"></div>
             <div class="col-4"><label class="form-label">出血（mm）</label><input class="form-control" type="number" step="0.5" name="pa_bleed_${i}" value="${v.printArea.bleedMm}"></div>
             <div class="col-4"><label class="form-label">最低 dpi</label><input class="form-control" type="number" name="pa_min_${i}" value="${v.printArea.minDpi}"></div>
             <div class="col-4"><label class="form-label">印刷 dpi</label><input class="form-control" type="number" name="pa_dpi_${i}" value="${v.printArea.printDpi}"></div>
-            <div class="col-12"><label class="form-label">禁印區（一行一個：左,上,寬,高，從印刷區左上角量）</label><textarea class="form-control ds-num" name="pa_zones_${i}" rows="2" placeholder="例如 0,0,240,15">${esc(v.printArea.noPrintZones.map((z) => `${z.x},${z.y},${z.width},${z.height}`).join("\n"))}</textarea></div>
-            <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="view_del_${i}" value="1"> 刪除這個視角</label></div>
+            <div class="col-12"><label class="form-label">禁印區（選填）</label><textarea class="form-control ds-num" name="pa_zones_${i}" rows="2" placeholder="例如：0,0,240,15">${esc(v.printArea.noPrintZones.map((z) => `${z.x},${z.y},${z.width},${z.height}`).join("\n"))}</textarea><div class="form-text">每行一區，格式為「左,上,寬,高」，由印刷區左上角起算。</div></div>
+            <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="view_del_${i}" value="1"> 儲存時刪除此視角</label></div>
           </div></div>
           <div class="col-lg-5"><div class="ds-view-preview" ${v.blankFileId ? `data-img="/files/${esc(v.blankFileId)}"` : ""}></div></div>
         </div></fieldset>`,
         )
         .join("")}
-      <label class="form-check"><input class="form-check-input" type="checkbox" name="view_add" value="1"> 儲存時多加一個視角</label>
-      <hr><div class="row g-2"><div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="ed_upload" value="1" ${cfg.editor.allowUpload ? "checked" : ""}> 買家可以上傳圖片</label></div>
-      <div class="col-md-6"><div class="small text-muted">可用濾鏡</div><div class="kama-chips">${(["grayscale", "sepia", "brightness", "contrast", "saturation"] as const)
+      <label class="form-check"><input class="form-check-input" type="checkbox" name="view_add" value="1"> 儲存時新增一個視角</label>
+      <hr><div class="row g-2"><div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="ed_upload" value="1" ${cfg.editor.allowUpload ? "checked" : ""}> 允許買家上傳圖片</label></div>
+      <div class="col-md-6"><div class="form-label">可使用的濾鏡</div><div class="kama-chips">${(["grayscale", "sepia", "brightness", "contrast", "saturation"] as const)
         .map((f) => `<label class="ds-chip"><input type="checkbox" name="ed_filters" value="${f}" ${cfg.editor.filters.includes(f) ? "checked" : ""}><span>${{ grayscale: "黑白", sepia: "復古", brightness: "亮度", contrast: "對比", saturation: "鮮豔度" }[f]}</span></label>`)
         .join("")}</div></div></div></div>
       <script src="/admin.js?v=1" defer></script>`;
   }
 
   function beadsConfigForm(cfg: BeadsConfig) {
-    return `<div class="ds-panel"><h2 class="h6">串珠設定</h2><p class="small text-muted">珠子、繩子、扣頭在「<a href="/admin/beads">串珠零件</a>」管理，所有串珠商品共用。總價＝底價＋繩子＋扣頭＋每顆珠子。</p><div class="row g-2">
+    return `<div class="ds-panel"><p class="ds-sub">珠子、繩子、扣頭於<a href="/admin/beads">串珠零件</a>管理，所有串珠商品共用。售價為底價加上繩子、扣頭與各顆珠子的價格。</p><div class="row g-2">
       <div class="col-md-3"><label class="form-label">手圍最小（mm）</label><input class="form-control" type="number" name="wrist_min" value="${cfg.wristMinMm}"></div>
       <div class="col-md-3"><label class="form-label">手圍最大（mm）</label><input class="form-control" type="number" name="wrist_max" value="${cfg.wristMaxMm}"></div>
-      <div class="col-md-3"><label class="form-label">比手圍多（最少 mm）</label><input class="form-control" type="number" name="ease_min" value="${cfg.easeMinMm}"></div>
-      <div class="col-md-3"><label class="form-label">比手圍多（最多 mm）</label><input class="form-control" type="number" name="ease_max" value="${cfg.easeMaxMm}"></div>
-      <div class="col-md-3"><label class="form-label">最多幾顆</label><input class="form-control" type="number" name="max_slots" value="${cfg.maxSlots}"></div>
-      <div class="col-12 small text-muted">寬鬆度要請廠商確認；買家的珠子總長（含扣頭）要落在「手圍＋最少」到「手圍＋最多」之間才能下單。</div></div></div>`;
+      <div class="col-md-3"><label class="form-label">寬鬆度下限（mm）</label><input class="form-control" type="number" name="ease_min" value="${cfg.easeMinMm}"></div>
+      <div class="col-md-3"><label class="form-label">寬鬆度上限（mm）</label><input class="form-control" type="number" name="ease_max" value="${cfg.easeMaxMm}"></div>
+      <div class="col-md-3"><label class="form-label">珠子數量上限</label><input class="form-control" type="number" name="max_slots" value="${cfg.maxSlots}"></div>
+      <div class="col-12 form-text">珠子總長（含扣頭）須介於「手圍＋下限」與「手圍＋上限」之間方可下單；寬鬆度請與廠商確認。</div></div></div>`;
   }
 
   web.post("/admin/products/new", async (c) => {
@@ -415,49 +437,55 @@ export function mountAdmin(web: Hono<any>, app: App) {
 
   web.post("/admin/products/sample", async (c) => {
     await createSamples(app);
-    return c.redirect(`/admin/products?ok=${encodeURIComponent("已建立範例：帆布袋、串珠手鍊和一批串珠零件（都先下架，看過再上架）")}`, 303);
+    return c.redirect(`/admin/products?ok=${encodeURIComponent("已建立範例資料：帆布袋、串珠手鍊、串珠零件與貼圖。產品預設為下架，確認後再上架。")}`, 303);
   });
 
   web.post("/admin/products/:id", async (c) => {
     const p = await getProduct(app.db, { id: c.req.param("id") });
     if (!p) return c.notFound();
     const form = await c.req.parseBody({ all: true });
-    const back = (k: "ok" | "e", m: string) => c.redirect(`/admin/products/${p.id}?${k}=${encodeURIComponent(m)}`, 303);
+    const section = form.section === "design" ? "design" : "basic";
+    const back = (k: "ok" | "e", m: string) => c.redirect(`/admin/products/${p.id}?${section === "design" ? "tab=design&" : ""}${k}=${encodeURIComponent(m)}`, 303);
+    if (section === "design") {
+      let config: unknown;
+      try {
+        if (p.mode === "print") {
+          const old = p.config as PrintConfig;
+          const views = [];
+          for (let i = 0; i < old.views.length; i++) {
+            if (form[`view_del_${i}`] === "1") continue;
+            const blank = (await saveImage(app, form[`view_file_${i}`], "blank")) ?? (str(form[`view_blank_${i}`], 64) || null);
+            const zones = str(form[`pa_zones_${i}`], 2000)
+              .split(/\n/)
+              .map((l) => l.split(",").map((x) => Number(x.trim())))
+              .filter((a) => a.length === 4 && a.every(Number.isFinite))
+              .map(([x, y, width, height]) => ({ x, y, width, height }));
+            views.push({
+              id: str(form[`view_id_${i}`], 40),
+              name: str(form[`view_name_${i}`], 20),
+              blankFileId: blank,
+              blankWidthMm: form[`view_bw_${i}`],
+              blankHeightMm: form[`view_bh_${i}`],
+              printArea: { id: str(form[`view_id_${i}`], 40), x: form[`pa_x_${i}`], y: form[`pa_y_${i}`], widthMm: form[`pa_w_${i}`], heightMm: form[`pa_h_${i}`], bleedMm: form[`pa_bleed_${i}`], minDpi: form[`pa_min_${i}`], printDpi: form[`pa_dpi_${i}`], noPrintZones: zones },
+            });
+          }
+          if (form.view_add === "1") views.push({ id: `v${newId(3)}`, name: "新視角", blankWidthMm: 380, blankHeightMm: 420, printArea: { id: `a${newId(3)}` } });
+          if (!views.length) return back("e", "至少須保留一個視角。");
+          const filters = ([] as unknown[]).concat(form.ed_filters ?? []);
+          config = cleanPrintConfig({ views, editor: { allowUpload: form.ed_upload === "1", filters } });
+        } else {
+          config = cleanBeadsConfig({ wristMinMm: form.wrist_min, wristMaxMm: form.wrist_max, easeMinMm: form.ease_min, easeMaxMm: form.ease_max, maxSlots: form.max_slots });
+        }
+      } catch (e: any) {
+        return back("e", e?.message ?? "圖片處理失敗，請重新上傳。");
+      }
+      await app.db.query("UPDATE ds_products SET config=$2, updated_at=now() WHERE id=$1", [p.id, JSON.stringify(config)]);
+      await app.audit.record({ actor, action: p.mode === "print" ? "修改產品印刷範圍" : "修改產品串珠設定", entity: { type: "product", id: p.id, label: p.name } });
+      return back("ok", "已儲存");
+    }
     const slug = slugify(str(form.slug, 40)) || p.slug;
     const dup = await app.db.query("SELECT 1 FROM ds_products WHERE slug = $1 AND id <> $2", [slug, p.id]);
-    if (dup.rows.length) return back("e", "網址代號已經有別的產品用了");
-    let config: unknown;
-    try {
-      if (p.mode === "print") {
-        const old = p.config as PrintConfig;
-        const views = [];
-        for (let i = 0; i < old.views.length; i++) {
-          if (form[`view_del_${i}`] === "1") continue;
-          const blank = (await saveImage(app, form[`view_file_${i}`], "blank")) ?? (str(form[`view_blank_${i}`], 64) || null);
-          const zones = str(form[`pa_zones_${i}`], 2000)
-            .split(/\n/)
-            .map((l) => l.split(",").map((x) => Number(x.trim())))
-            .filter((a) => a.length === 4 && a.every(Number.isFinite))
-            .map(([x, y, width, height]) => ({ x, y, width, height }));
-          views.push({
-            id: str(form[`view_id_${i}`], 40),
-            name: str(form[`view_name_${i}`], 20),
-            blankFileId: blank,
-            blankWidthMm: form[`view_bw_${i}`],
-            blankHeightMm: form[`view_bh_${i}`],
-            printArea: { id: str(form[`view_id_${i}`], 40), x: form[`pa_x_${i}`], y: form[`pa_y_${i}`], widthMm: form[`pa_w_${i}`], heightMm: form[`pa_h_${i}`], bleedMm: form[`pa_bleed_${i}`], minDpi: form[`pa_min_${i}`], printDpi: form[`pa_dpi_${i}`], noPrintZones: zones },
-          });
-        }
-        if (form.view_add === "1") views.push({ id: `v${newId(3)}`, name: "新視角", blankWidthMm: 380, blankHeightMm: 420, printArea: { id: `a${newId(3)}` } });
-        if (!views.length) return back("e", "至少要留一個視角");
-        const filters = ([] as unknown[]).concat(form.ed_filters ?? []);
-        config = cleanPrintConfig({ views, editor: { allowUpload: form.ed_upload === "1", filters } });
-      } else {
-        config = cleanBeadsConfig({ wristMinMm: form.wrist_min, wristMaxMm: form.wrist_max, easeMinMm: form.ease_min, easeMaxMm: form.ease_max, maxSlots: form.max_slots });
-      }
-    } catch (e: any) {
-      return back("e", e?.message ?? "圖片處理失敗");
-    }
+    if (dup.rows.length) return back("e", "此網址代號已由其他產品使用，請改用其他代號。");
     let cover = p.cover_file;
     try {
       cover = (await saveImage(app, form.cover, "cover")) ?? cover;
@@ -467,18 +495,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const next = { name: str(form.name, 40) || p.name, slug, summary: str(form.summary, 60), description: str(form.description, 2000), base_price: int(form.base_price, 0, 1_000_000), sort: int(form.sort, -1000, 1000), active: form.active === "1" };
     const vendorIds = ([] as unknown[]).concat(form.vendors ?? []).map(String);
     await app.db.tx(async (q) => {
-      await q("UPDATE ds_products SET name=$2, slug=$3, summary=$4, description=$5, base_price=$6, sort=$7, active=$8, config=$9, cover_file=$10, updated_at=now() WHERE id=$1", [
-        p.id,
-        next.name,
-        next.slug,
-        next.summary,
-        next.description,
-        next.base_price,
-        next.sort,
-        next.active,
-        JSON.stringify(config),
-        cover,
-      ]);
+      await q("UPDATE ds_products SET name=$2, slug=$3, summary=$4, description=$5, base_price=$6, sort=$7, active=$8, cover_file=$9, updated_at=now() WHERE id=$1", [p.id, next.name, next.slug, next.summary, next.description, next.base_price, next.sort, next.active, cover]);
       await q("DELETE FROM ds_product_vendors WHERE product_id = $1", [p.id]);
       for (const v of vendorIds) await q("INSERT INTO ds_product_vendors (product_id, vendor_id) SELECT $1, id FROM ds_vendors WHERE id = $2", [p.id, v]);
     });
@@ -511,7 +528,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
       await app.db.query("UPDATE ds_variants SET name=$3, price_delta=$4, stock=$5, active=$6 WHERE id=$1 AND product_id=$2", [vid, id, name, int(form.price_delta, -100000, 100000), optInt(form.stock), form.active === "1"]);
       await app.audit.record({ actor, action: "修改款式", entity: { type: "variant", id: vid, label: name }, after: { name, price_delta: form.price_delta, stock: form.stock } });
     }
-    return c.redirect(`/admin/products/${id}?ok=${encodeURIComponent("款式已更新")}`, 303);
+    return c.redirect(`/admin/products/${id}?tab=variants&ok=${encodeURIComponent("已更新款式")}`, 303);
   });
 
   // ───────── 串珠零件 ─────────
@@ -520,12 +537,12 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const id = c.req.query("id");
     const cur = parts.find((p) => p.id === id) ?? null;
     const kind = cur?.kind ?? (c.req.query("kind") && PART_KINDS[c.req.query("kind")!] ? c.req.query("kind")! : "bead");
-    const left = `<a class="btn btn-sm btn-primary mb-2" href="/admin/beads?new=1">＋ 新增零件</a>${Object.entries(PART_KINDS)
+    const left = `${Object.entries(PART_KINDS)
       .map(([k, label]) => {
         const rows = parts.filter((p) => p.kind === k);
         return `<details class="ds-group" ${rows.some((r) => r.id === id) || (!id && k === "bead") ? "open" : ""}><summary>${label}（${rows.length}）</summary><div class="ds-list">${rows
           .map(
-            (p) => `<a class="ds-line ${p.id === id ? "on" : ""}" href="/admin/beads?id=${esc(p.id)}"><span class="ds-swatch" style="background:${esc(p.color ?? "#ddd")}"></span>
+            (p) => `<a class="ds-line ${p.id === id ? "on" : ""}" href="/admin/beads?id=${esc(p.id)}"${p.id === id ? ' aria-current="true"' : ""}><span class="ds-swatch" style="background:${esc(p.color ?? "#ddd")}"></span>
             <div class="flex-grow-1">${esc(p.name)}${p.glyph ? `「${esc(p.glyph)}」` : ""}<div class="small text-muted">${p.length_mm} mm・${money(p.price)}${p.stock !== null ? `・剩 ${p.stock}` : ""}</div></div>${p.active ? "" : badge("secondary", "停用")}</a>`,
           )
           .join("")}</div></details>`;
@@ -534,25 +551,25 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const showForm = cur || c.req.query("new");
     const right = showForm
       ? `<form method="post" action="/admin/beads/${esc(cur?.id ?? "new")}" class="ds-panel vstack gap-2">
-        <h2 class="h6">${cur ? `修改：${esc(cur.name)}` : "新增零件"}</h2>
+        <h2 class="ds-h2">${cur ? esc(cur.name) : "新增零件"}</h2>
         <div class="row g-2">
           <div class="col-md-6"><label class="form-label">種類</label><select class="form-select" name="kind">${Object.entries(PART_KINDS).map(([k, l]) => `<option value="${k}" ${kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
           <div class="col-md-6"><label class="form-label">名稱</label><input class="form-control" name="name" value="${esc(cur?.name ?? "")}" required maxlength="30"></div>
-          <div class="col-md-4"><label class="form-label">沿線長度（mm）</label><input class="form-control" type="number" step="0.1" name="length_mm" value="${cur?.length_mm ?? 8}"><div class="form-text">圓珠＝直徑；繩子填 0</div></div>
+          <div class="col-md-4"><label class="form-label">沿線長度（mm）</label><input class="form-control" type="number" step="0.1" name="length_mm" value="${cur?.length_mm ?? 8}"><div class="form-text">圓珠填直徑；繩子填 0。</div></div>
           <div class="col-md-4"><label class="form-label">價格（元）</label><input class="form-control" type="number" name="price" value="${cur?.price ?? 0}" min="0"></div>
           <div class="col-md-4"><label class="form-label">庫存</label><input class="form-control" type="number" name="stock" value="${cur?.stock ?? ""}" min="0" placeholder="不限量"></div>
           <div class="col-md-4"><label class="form-label">顏色</label><input class="form-control form-control-color w-100" type="color" name="color" value="${esc(cur?.color ?? "#c9b79c")}"></div>
-          <div class="col-md-4"><label class="form-label">字（字母珠才填）</label><input class="form-control" name="glyph" value="${esc(cur?.glyph ?? "")}" maxlength="2"></div>
+          <div class="col-md-4"><label class="form-label">字母（僅字母珠）</label><input class="form-control" name="glyph" value="${esc(cur?.glyph ?? "")}" maxlength="2"></div>
           <div class="col-md-4"><label class="form-label">排序</label><input class="form-control" type="number" name="sort" value="${cur?.sort ?? 0}"></div>
-          <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="printable" value="1" ${cur?.printable ? "checked" : ""}> 吊牌可以放買家的圖（要印刷）</label></div>
-          <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur ? (cur.active ? "checked" : "") : "checked"}> 可以選</label></div>
-        </div><div class="ds-savebar"><button class="btn btn-primary">儲存</button>${cur ? ` <button class="btn btn-outline-danger" name="op" value="off">停用</button>` : ""}</div></form>
-        <form method="post" action="/admin/beads/letters" class="ds-panel mt-3 vstack gap-2"><h2 class="h6">一次建好字母珠</h2>
-          <div class="row g-2"><div class="col-md-6"><input class="form-control" name="chars" value="ABCDEFGHIJKLMNOPQRSTUVWXYZ" maxlength="60"></div>
-          <div class="col-md-3"><input class="form-control" type="number" step="0.1" name="length_mm" value="7" title="長度 mm"></div><div class="col-md-3"><input class="form-control" type="number" name="price" value="10" title="價格"></div></div>
-          <button class="btn btn-outline-primary">建立（已經有的字會跳過）</button></form>`
-      : `<div class="ds-empty">從左邊選一個零件，或新增。字母珠可以一次建一整套。</div>`;
-    return adminPage(c, { title: "串珠零件", crumbs: [{ label: "串珠零件" }], flash: c.req.query("ok") ?? null, body: split(left, right) });
+          <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="printable" value="1" ${cur?.printable ? "checked" : ""}> 吊牌可放置買家圖片（須印刷）</label></div>
+          <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur ? (cur.active ? "checked" : "") : "checked"}> 開放選擇</label></div>
+        </div><div class="ds-savebar"><button class="btn btn-primary">${cur ? "儲存零件" : "新增零件"}</button></div></form>
+        ${cur ? "" : `<form method="post" action="/admin/beads/letters" class="ds-panel vstack gap-2"><h2 class="ds-h2">批次建立字母珠</h2>
+          <div class="row g-2"><div class="col-md-6"><label class="form-label" for="lt-chars">字母</label><input class="form-control" id="lt-chars" name="chars" value="ABCDEFGHIJKLMNOPQRSTUVWXYZ" maxlength="60"></div>
+          <div class="col-md-3"><label class="form-label" for="lt-len">長度（mm）</label><input class="form-control" id="lt-len" type="number" step="0.1" name="length_mm" value="7"></div><div class="col-md-3"><label class="form-label" for="lt-price">價格（元）</label><input class="form-control" id="lt-price" type="number" name="price" value="10"></div></div>
+          <div class="form-text mt-0">已存在的字母將略過。</div><div><button class="btn btn-outline-primary">批次建立</button></div></form>`}`
+      : `<div class="ds-empty">請由左側選擇零件，或由右上方新增。</div>`;
+    return adminPage(c, { title: "串珠零件", crumbs: [{ label: "串珠零件" }], flash: c.req.query("ok") ?? null, body: pageHead("串珠零件", { sub: `共 ${parts.length} 項，所有串珠商品共用。`, actions: `<a class="btn ${showForm ? "btn-outline-primary" : "btn-primary"}" href="/admin/beads?new=1">新增零件</a>` }) + split(left, right) });
   });
 
   web.post("/admin/beads/letters", async (c) => {
@@ -565,7 +582,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
       await app.db.query("INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, sort) VALUES ($1,'letter',$2,$3,$4,$5,'#f5f5f0',$6)", [newId(6), `字母 ${ch}`, Number(form.length_mm) || 7, int(form.price, 0, 100000), ch, n++]);
     }
     await app.audit.record({ actor, action: "建立字母珠", entity: { type: "part" }, summary: `新增 ${n} 顆` });
-    return c.redirect(`/admin/beads?kind=letter&ok=${encodeURIComponent(`新增 ${n} 種字母珠`)}`, 303);
+    return c.redirect(`/admin/beads?kind=letter&ok=${encodeURIComponent(`已新增 ${n} 種字母珠`)}`, 303);
   });
 
   web.post("/admin/beads/:id", async (c) => {
@@ -607,44 +624,44 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const cur = all.find((x) => x.id === id) ?? null;
     const cats = [...new Set(all.map((x) => x.category).filter(Boolean))];
     const groups = [...new Set(all.map((x) => x.category))];
-    const left = `<a class="btn btn-sm btn-primary mb-2" href="/admin/stickers">＋ 上傳貼圖</a>${
+    const left = `${
       groups
         .map((g) => {
           const rows = all.filter((x) => x.category === g);
-          return `<details class="ds-group" open><summary>${esc(g || "沒分類")}（${rows.length}）</summary><div class="ds-list">${rows
-            .map((x) => `<a class="ds-line ${x.id === id ? "on" : ""}" href="/admin/stickers?id=${esc(x.id)}"><img class="ds-stk-thumb" src="/files/${esc(x.file_id)}" alt="" loading="lazy"><div class="flex-grow-1">${esc(x.name)}</div>${x.active ? "" : badge("secondary", "下架")}</a>`)
+          return `<details class="ds-group" open><summary>${esc(g || "未分類")}（${rows.length}）</summary><div class="ds-list">${rows
+            .map((x) => `<a class="ds-line ${x.id === id ? "on" : ""}" href="/admin/stickers?id=${esc(x.id)}"${x.id === id ? ' aria-current="true"' : ""}><img class="ds-stk-thumb" src="/files/${esc(x.file_id)}" alt="" loading="lazy"><div class="flex-grow-1">${esc(x.name)}</div>${x.active ? "" : badge("secondary", "下架")}</a>`)
             .join("")}</div></details>`;
         })
-        .join("") || `<div class="text-muted p-2">還沒有貼圖</div>`
+        .join("") || `<div class="ds-empty">尚無貼圖。</div>`
     }`;
     const catList = `<datalist id="stk-cats">${cats.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>`;
     const right = cur
-      ? `<form method="post" action="/admin/stickers/${esc(cur.id)}" class="ds-panel vstack gap-2"><h2 class="h6">修改：${esc(cur.name)}</h2>
+      ? `<form method="post" action="/admin/stickers/${esc(cur.id)}" class="ds-panel vstack gap-2"><h2 class="ds-h2">${esc(cur.name)}</h2>
         <img class="ds-stk-thumb" style="width:160px;height:160px" src="/files/${esc(cur.file_id)}" alt="">
         <div class="row g-2"><div class="col-md-6"><label class="form-label">名稱</label><input class="form-control" name="name" value="${esc(cur.name)}" required maxlength="30"></div>
           <div class="col-md-4"><label class="form-label">分類</label><input class="form-control" name="category" value="${esc(cur.category)}" maxlength="20" list="stk-cats"></div>
           <div class="col-md-2"><label class="form-label">排序</label><input class="form-control" type="number" name="sort" value="${cur.sort}"></div>
-          <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur.active ? "checked" : ""}> 買家可以選</label></div></div>${catList}
-        <div class="ds-savebar"><button class="btn btn-primary" name="op" value="save">儲存</button> <button class="btn btn-outline-danger" name="op" value="delete" data-confirm="確定刪除「${esc(cur.name)}」？已經下單的設計不受影響。">刪除</button></div></form>`
-      : `<form method="post" action="/admin/stickers/upload" enctype="multipart/form-data" class="ds-panel vstack gap-2"><h2 class="h6">上傳貼圖</h2>
-        <p class="small text-muted mb-0">可以一次選好幾張。建議用透明底的 PNG（不用再去背）；名稱先用檔名，之後可以改。一次上傳合計約 4 MB 以內，檔案多就分幾次。</p>
+          <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur.active ? "checked" : ""}> 開放買家選擇</label></div></div>${catList}
+        <div class="ds-savebar"><button class="btn btn-primary" name="op" value="save">儲存貼圖</button> <button class="btn btn-outline-danger" name="op" value="delete" data-ask="確定要刪除貼圖「${esc(cur.name)}」嗎？已使用此貼圖的設計與訂單不受影響。" data-ask-ok="刪除貼圖">刪除貼圖</button></div></form>`
+      : `<form method="post" action="/admin/stickers/upload" enctype="multipart/form-data" class="ds-panel vstack gap-2"><h2 class="ds-h2">上傳貼圖</h2>
+        <p class="ds-sub">可一次選擇多張；建議使用透明背景的 PNG。名稱預設為檔名，上傳後可修改。單次上傳合計約 4 MB 以內。</p>
         <div class="row g-2"><div class="col-md-8"><label class="form-label">圖片</label><input class="form-control" type="file" name="files" accept="image/png,image/webp,image/jpeg" multiple required></div>
           <div class="col-md-4"><label class="form-label">分類</label><input class="form-control" name="category" maxlength="20" list="stk-cats" placeholder="例如：動物"></div></div>${catList}
-        <div><button class="btn btn-primary" data-busy="上傳中…">上傳</button></div></form>
-        ${all.length ? "" : `<form method="post" action="/admin/stickers/sample" class="mt-3"><button class="btn btn-outline-primary">先放一批範例貼圖</button></form>`}`;
-    return adminPage(c, { title: "貼圖", crumbs: [{ label: "貼圖" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: split(left, right) });
+        <div><button class="btn btn-primary" data-busy="上傳中…">上傳貼圖</button></div></form>
+        ${all.length ? "" : `<form method="post" action="/admin/stickers/sample" class="mt-3"><button class="btn btn-outline-primary">建立範例貼圖</button></form>`}`;
+    return adminPage(c, { title: "貼圖", crumbs: [{ label: "貼圖" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("貼圖", { sub: `共 ${all.length} 張，買家可於設計帆布袋時選用。`, actions: cur ? `<a class="btn btn-outline-primary" href="/admin/stickers">上傳貼圖</a>` : "" }) + split(left, right) });
   });
 
   web.post("/admin/stickers/sample", async (c) => {
     const n = await createSampleStickers(app);
-    return c.redirect(`/admin/stickers?ok=${encodeURIComponent(n ? `已放入 ${n} 張範例貼圖` : "已經有貼圖了，沒有再放範例")}`, 303);
+    return c.redirect(`/admin/stickers?ok=${encodeURIComponent(n ? `已建立 ${n} 張範例貼圖` : "已有貼圖，未建立範例。")}`, 303);
   });
 
   web.post("/admin/stickers/upload", async (c) => {
     const form = await c.req.parseBody({ all: true });
     const files = ([] as unknown[]).concat(form.files ?? []).filter((f) => f && typeof f !== "string" && (f as File).size);
     const category = str(form.category, 20);
-    if (!files.length) return c.redirect(`/admin/stickers?e=${encodeURIComponent("請選圖片")}`, 303);
+    if (!files.length) return c.redirect(`/admin/stickers?e=${encodeURIComponent("請選擇圖片。")}`, 303);
     let ok = 0;
     const failed: string[] = [];
     for (const f of files.slice(0, 30)) {
@@ -661,7 +678,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
         failed.push(`${file.name}：${e?.message ?? "處理失敗"}`);
       }
     }
-    const q = failed.length ? `e=${encodeURIComponent(`上傳了 ${ok} 張；沒成功的：${failed.join("；")}`)}` : `ok=${encodeURIComponent(`已上傳 ${ok} 張貼圖`)}`;
+    const q = failed.length ? `e=${encodeURIComponent(`已上傳 ${ok} 張；下列檔案未成功：${failed.join("；")}`)}` : `ok=${encodeURIComponent(`已上傳 ${ok} 張貼圖`)}`;
     return c.redirect(`/admin/stickers?${q}`, 303);
   });
 
@@ -688,31 +705,31 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const id = c.req.query("id");
     const cur = vendors.find((v) => v.id === id) ?? null;
     const out = cur ? cleanOutput(cur.output) : DEFAULT_OUTPUT;
-    const left = `<a class="btn btn-sm btn-primary mb-2" href="/admin/vendors?new=1">＋ 新增廠商</a><div class="ds-list">${
-      vendors.map((v) => `<a class="ds-line ${v.id === id ? "on" : ""}" href="/admin/vendors?id=${esc(v.id)}"><div class="flex-grow-1">${esc(v.name)}<div class="small text-muted">待處理 ${v.open} 筆</div></div>${v.active ? "" : badge("secondary", "停用")}</a>`).join("") ||
-      `<div class="text-muted p-2">還沒有廠商</div>`
+    const left = `<div class="ds-list">${
+      vendors.map((v) => `<a class="ds-line ${v.id === id ? "on" : ""}" href="/admin/vendors?id=${esc(v.id)}"${v.id === id ? ' aria-current="true"' : ""}><div class="flex-grow-1"><div class="ds-line-t">${esc(v.name)}</div><div class="small text-muted">待處理 ${v.open} 筆</div></div>${v.active ? "" : badge("secondary", "停用")}</a>`).join("") ||
+      `<div class="ds-empty">尚無廠商。</div>`
     }</div>`;
     const fieldLabel = { position: "順序", name: "珠子名稱", color: "顏色", glyph: "字", charm: "吊牌印圖" } as const;
     const right =
       cur || c.req.query("new")
-        ? `<form method="post" action="/admin/vendors/${esc(cur?.id ?? "new")}" class="ds-panel vstack gap-2"><h2 class="h6">${cur ? esc(cur.name) : "新增廠商"}</h2>
+        ? `<form method="post" action="/admin/vendors/${esc(cur?.id ?? "new")}" class="ds-panel vstack gap-2"><h2 class="ds-h2">${cur ? esc(cur.name) : "新增廠商"}</h2>
         <div class="row g-2">
           <div class="col-md-6"><label class="form-label">名稱</label><input class="form-control" name="name" value="${esc(cur?.name ?? "")}" required maxlength="40"></div>
           <div class="col-md-6"><label class="form-label">聯絡方式</label><input class="form-control" name="contact" value="${esc(cur?.contact ?? "")}" maxlength="100"></div>
           <div class="col-12"><label class="form-label">備註</label><textarea class="form-control" name="note" rows="2" maxlength="500">${esc(cur?.note ?? "")}</textarea></div>
         </div>
-        <h3 class="h6 mt-2">檔案格式（問過廠商再改）</h3><div class="row g-2">
+        <h3 class="ds-h3 mt-2">檔案格式</h3><p class="ds-sub">請依廠商提供的規格設定。</p><div class="row g-2">
           <div class="col-md-3"><label class="form-label">格式</label><select class="form-select" name="format"><option value="png" ${out.format === "png" ? "selected" : ""}>PNG（透明底）</option><option value="pdf" ${out.format === "pdf" ? "selected" : ""}>PDF（實際尺寸）</option></select></div>
           <div class="col-md-3"><label class="form-label">解析度</label><select class="form-select" name="dpi">${[150, 200, 300, 600].map((d) => `<option ${out.dpi === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>
-          <div class="col-md-3"><label class="form-label">出血（mm）</label><input class="form-control" type="number" step="0.5" name="bleed" value="${out.bleedMm ?? ""}" placeholder="照產品"></div>
-          <div class="col-md-3"><label class="form-label">色彩</label><select class="form-select" name="color"><option value="rgb">RGB</option><option value="cmyk_note" ${out.colorMode === "cmyk_note" ? "selected" : ""}>廠商自己轉 CMYK</option></select></div>
-          <div class="col-12"><div class="small text-muted">串珠組裝單要哪些欄位</div><div class="kama-chips">${(Object.keys(fieldLabel) as (keyof typeof fieldLabel)[])
+          <div class="col-md-3"><label class="form-label">出血（mm）</label><input class="form-control" type="number" step="0.5" name="bleed" value="${out.bleedMm ?? ""}" placeholder="依產品設定"></div>
+          <div class="col-md-3"><label class="form-label">色彩</label><select class="form-select" name="color"><option value="rgb">RGB</option><option value="cmyk_note" ${out.colorMode === "cmyk_note" ? "selected" : ""}>由廠商轉換為 CMYK</option></select></div>
+          <div class="col-12"><div class="form-label">串珠組裝單欄位</div><div class="kama-chips">${(Object.keys(fieldLabel) as (keyof typeof fieldLabel)[])
             .map((k) => `<label class="ds-chip"><input type="checkbox" name="fields" value="${k}" ${out.beadFields.includes(k) ? "checked" : ""}><span>${fieldLabel[k]}</span></label>`)
             .join("")}</div></div>
           <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur ? (cur.active ? "checked" : "") : "checked"}> 合作中</label></div>
-        </div><div class="ds-savebar"><button class="btn btn-primary">儲存</button>${cur ? ` <a class="btn btn-outline-secondary" href="/vendor/${esc(cur.id)}">看這家的廠商後台</a>` : ""}</div></form>`
-        : `<div class="ds-empty">從左邊選一家廠商，或新增。每家廠商可以設定自己要的檔案格式。</div>`;
-    return adminPage(c, { title: "廠商", crumbs: [{ label: "廠商" }], flash: c.req.query("ok") ?? null, body: split(left, right) });
+        </div><div class="ds-savebar"><button class="btn btn-primary">${cur ? "儲存廠商" : "新增廠商"}</button>${cur ? ` <a class="btn btn-outline-secondary" href="/vendor/${esc(cur.id)}">檢視此廠商的後台</a>` : ""}</div></form>`
+        : `<div class="ds-empty">請由左側選擇廠商，或由右上方新增。各廠商可設定各自的檔案格式。</div>`;
+    return adminPage(c, { title: "廠商", path: "/admin/settings", crumbs: [{ label: "設定", href: "/admin/settings" }, { label: "廠商" }], flash: c.req.query("ok") ?? null, body: pageHead("設定") + subTabsHtml(SETTINGS_TABS, "/admin/vendors", { label: "設定", active: "/admin/vendors" }) + `<div class="ds-panel-head"><p class="ds-sub mb-0">共 ${vendors.length} 家；上架產品時可指定可製作的廠商。</p><a class="btn ${cur || c.req.query("new") ? "btn-outline-primary" : "btn-primary"}" href="/admin/vendors?new=1">新增廠商</a></div>` + split(left, right) });
   });
 
   web.post("/admin/vendors/:id", async (c) => {
@@ -730,61 +747,98 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return c.redirect(`/admin/vendors?id=${vid}&ok=${encodeURIComponent("已儲存")}`, 303);
   });
 
-  // ───────── 設定 ─────────
+  // ───────── 設定（頁內分頁：運費與付款｜商店與條款｜廠商｜外部服務｜操作紀錄） ─────────
+  const settingsPage = (c: Context, path: string, crumb: string, body: string) =>
+    adminPage(c, {
+      title: `設定：${crumb}`,
+      path: "/admin/settings",
+      crumbs: [{ label: "設定", href: "/admin/settings" }, { label: crumb }],
+      flash: c.req.query("ok") ?? null,
+      body: pageHead("設定") + subTabsHtml(SETTINGS_TABS, path, { label: "設定", active: path }) + body,
+    });
+
   web.get("/admin/settings", async (c) => {
     const [rules, info] = await Promise.all([shippingRules(app.db), shopInfo(app.db)]);
-    return adminPage(c, {
-      title: "設定",
-      crumbs: [{ label: "設定" }],
-      flash: c.req.query("ok") ?? null,
-      body: `<form method="post" action="/admin/settings" class="row g-3">
-      <div class="col-lg-6"><div class="ds-panel h-100"><h2 class="h6">運費</h2>${SHIP_METHODS.map(
-        (m) => `<div class="ds-row-form mb-2"><label class="form-check m-0"><input class="form-check-input" type="checkbox" name="en_${m}" value="1" ${rules.enabled[m] ? "checked" : ""}> ${SHIP_LABEL[m]}</label>
-        <div class="input-group"><input class="form-control" type="number" min="0" name="fee_${m}" value="${rules.fees[m]}"><span class="input-group-text">元</span></div></div>`,
+    return settingsPage(
+      c,
+      "/admin/settings",
+      "運費與付款",
+      `<form method="post" action="/admin/settings" class="ds-form-narrow vstack gap-3"><input type="hidden" name="section" value="shipping">
+      <div class="ds-panel"><h2 class="ds-h2">運費</h2>${SHIP_METHODS.map(
+        (m) => `<div class="ds-fee-row"><label class="form-check m-0"><input class="form-check-input" type="checkbox" name="en_${m}" value="1" ${rules.enabled[m] ? "checked" : ""}> ${SHIP_LABEL[m]}</label>
+        <div class="input-group"><input class="form-control" type="number" min="0" name="fee_${m}" value="${rules.fees[m]}" aria-label="${SHIP_LABEL[m]}運費"><span class="input-group-text">元</span></div></div>`,
       ).join("")}
-        <label class="form-label">滿多少免運（0＝不免運）</label><div class="input-group"><input class="form-control" type="number" min="0" name="free_over" value="${rules.freeOver}"><span class="input-group-text">元</span></div>
-        <hr><h2 class="h6">付款期限</h2><div class="row g-2"><div class="col-6"><label class="form-label">超商代碼（小時）</label><input class="form-control" type="number" name="pay_cvs" value="${info.payHoursCvs}" min="1" max="168"></div>
-        <div class="col-6"><label class="form-label">ATM（天）</label><input class="form-control" type="number" name="pay_atm" value="${info.payDaysAtm}" min="1" max="60"></div></div></div></div>
-      <div class="col-lg-6"><div class="ds-panel h-100"><h2 class="h6">商店與條款</h2>
-        <label class="form-label">客服 Email</label><input class="form-control mb-2" name="email" value="${esc(info.serviceEmail)}" maxlength="120">
-        <label class="form-label">客服電話</label><input class="form-control mb-2" name="phone" value="${esc(info.servicePhone)}" maxlength="30">
-        <label class="form-label">客製商品告知（下單前要勾）</label><textarea class="form-control mb-2" name="custom" rows="3" maxlength="600">${esc(info.customNotice)}</textarea>
-        <label class="form-label">上傳內容聲明（下單前要勾）</label><textarea class="form-control" name="content" rows="3" maxlength="600">${esc(info.contentNotice)}</textarea>
-        <div class="small text-muted mt-1">這兩段要請律師看過再正式開賣。</div></div></div>
-      <div class="col-12"><div class="ds-panel"><h2 class="h6">外部服務狀態</h2><ul class="small mb-0">
-        <li>綠界金流：${app.ecpay ? `已設定（${app.ecpay.stage ? "測試環境" : "正式環境"}）` : "還沒設定 → 付款改由後台確認。要接時在 Vercel 設 <code>ECPAY_MERCHANT_ID</code>、<code>ECPAY_HASH_KEY</code>、<code>ECPAY_HASH_IV</code>（<code>ECPAY_STAGE=false</code> 才是正式環境）"}</li>
-        <li>綠界電子地圖（選門市）：${app.ecpay ? "已啟用" : "還沒啟用 → 買家自己填門市"}</li>
-        <li>圖片儲存：${app.env.BLOB_READ_WRITE_TOKEN ? "Vercel Blob" : "資料庫（測試用）"}</li>
-        <li>電子發票：第一版只預留欄位，上線前問會計師</li></ul></div></div>
-      <div class="col-12"><button class="btn btn-primary">儲存設定</button></div></form>`,
-    });
+        <label class="form-label mt-2" for="st-free">免運門檻</label><div class="input-group"><input class="form-control" id="st-free" type="number" min="0" name="free_over" value="${rules.freeOver}"><span class="input-group-text">元</span></div><div class="form-text">填 0 表示不提供免運。</div></div>
+      <div class="ds-panel"><h2 class="ds-h2">付款期限</h2><div class="row g-3"><div class="col-6"><label class="form-label" for="st-cvs">超商代碼（小時）</label><input class="form-control" id="st-cvs" type="number" name="pay_cvs" value="${info.payHoursCvs}" min="1" max="168"></div>
+        <div class="col-6"><label class="form-label" for="st-atm">ATM 轉帳（天）</label><input class="form-control" id="st-atm" type="number" name="pay_atm" value="${info.payDaysAtm}" min="1" max="60"></div></div><div class="form-text">逾期未付款的訂單將自動取消，並回補庫存。</div></div>
+      <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存運費與付款</button></div></form>`,
+    );
+  });
+
+  web.get("/admin/settings/shop", async (c) => {
+    const info = await shopInfo(app.db);
+    return settingsPage(
+      c,
+      "/admin/settings/shop",
+      "商店與條款",
+      `<form method="post" action="/admin/settings" class="ds-form-narrow vstack gap-3"><input type="hidden" name="section" value="shop">
+      <div class="ds-panel"><h2 class="ds-h2">客服資訊</h2>
+        <label class="form-label" for="st-mail">客服 Email</label><input class="form-control mb-3" id="st-mail" name="email" value="${esc(info.serviceEmail)}" maxlength="120" placeholder="例如：service@example.com">
+        <label class="form-label" for="st-tel">客服電話</label><input class="form-control" id="st-tel" name="phone" value="${esc(info.servicePhone)}" maxlength="30" placeholder="例如：02-1234-5678"></div>
+      <div class="ds-panel"><h2 class="ds-h2">下單前的同意事項</h2><p class="ds-sub">買家須勾選下列兩項方可下單。正式販售前，文字須經律師確認。</p>
+        <label class="form-label" for="st-custom">客製商品告知</label><textarea class="form-control mb-3" id="st-custom" name="custom" rows="3" maxlength="600">${esc(info.customNotice)}</textarea>
+        <label class="form-label" for="st-content">上傳內容聲明</label><textarea class="form-control" id="st-content" name="content" rows="3" maxlength="600">${esc(info.contentNotice)}</textarea></div>
+      <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存商店與條款</button></div></form>`,
+    );
+  });
+
+  web.get("/admin/settings/services", (c) => {
+    const row = (name: string, ok: boolean, state: string, how: string) =>
+      `<div class="ds-line align-items-start"><div class="flex-grow-1"><div class="ds-line-t">${esc(name)}</div><div class="small text-muted">${how}</div></div>${badge(ok ? "success" : "secondary", state)}</div>`;
+    return settingsPage(
+      c,
+      "/admin/settings/services",
+      "外部服務",
+      `<div class="ds-form-narrow"><p class="ds-sub">外部服務的金鑰須於 Vercel 專案 diy-studio 的環境變數設定，設定後重新部署即生效。</p><div class="ds-list">
+        ${row("綠界金流", Boolean(app.ecpay), app.ecpay ? (app.ecpay.stage ? "測試環境" : "正式環境") : "尚未設定", app.ecpay ? "付款將前往綠界付款頁面。" : "未設定時，付款由後台確認。須設定 <code>ECPAY_MERCHANT_ID</code>、<code>ECPAY_HASH_KEY</code>、<code>ECPAY_HASH_IV</code>；<code>ECPAY_STAGE=false</code> 時為正式環境。")}
+        ${row("綠界電子地圖（選擇門市）", Boolean(app.ecpay), app.ecpay ? "已啟用" : "尚未啟用", app.ecpay ? "買家可於地圖選擇取貨門市。" : "與綠界金流一併啟用；未啟用時由買家自行填寫門市。")}
+        ${row("圖片儲存", Boolean(app.env.BLOB_READ_WRITE_TOKEN), app.env.BLOB_READ_WRITE_TOKEN ? "Vercel Blob" : "資料庫（測試用）", app.env.BLOB_READ_WRITE_TOKEN ? "圖片儲存於 Vercel Blob。" : "正式使用前，請於 Vercel 建立 Blob 儲存並連結至本專案。")}
+        ${row("付款逾期自動取消", Boolean(app.env.CRON_SECRET), app.env.CRON_SECRET ? "已啟用" : "尚未啟用", "須設定 <code>CRON_SECRET</code>，每小時檢查一次。")}
+        ${row("電子發票", false, "尚未提供", "第一版僅預留欄位，上線前須與會計師確認。")}
+      </div></div>`,
+    );
   });
 
   web.post("/admin/settings", async (c) => {
     const form = await c.req.parseBody();
-    const before = { shipping: await shippingRules(app.db), shop: await shopInfo(app.db) };
+    const info0 = await shopInfo(app.db);
+    if (form.section === "shop") {
+      const info: ShopInfo = {
+        ...info0,
+        serviceEmail: str(form.email, 120),
+        servicePhone: str(form.phone, 30),
+        customNotice: str(form.custom, 600) || DEFAULT_SHOP.customNotice,
+        contentNotice: str(form.content, 600) || DEFAULT_SHOP.contentNotice,
+      };
+      await setSetting(app.db, "shop", info);
+      await app.audit.record({ actor, action: "修改設定", entity: { type: "setting", id: "shop", label: "商店與條款" }, before: info0, after: info });
+      return c.redirect(`/admin/settings/shop?ok=${encodeURIComponent("已儲存")}`, 303);
+    }
+    const before = { shipping: await shippingRules(app.db), payHoursCvs: info0.payHoursCvs, payDaysAtm: info0.payDaysAtm };
     const rules: ShippingRules = {
       fees: Object.fromEntries(SHIP_METHODS.map((m) => [m, int(form[`fee_${m}`], 0, 10000, DEFAULT_SHIPPING.fees[m])])) as ShippingRules["fees"],
       enabled: Object.fromEntries(SHIP_METHODS.map((m) => [m, form[`en_${m}`] === "1"])) as ShippingRules["enabled"],
       freeOver: int(form.free_over, 0, 1_000_000),
     };
     if (!Object.values(rules.enabled).some(Boolean)) rules.enabled.cvs_711 = true;
-    const info: ShopInfo = {
-      ...DEFAULT_SHOP,
-      serviceEmail: str(form.email, 120),
-      servicePhone: str(form.phone, 30),
-      customNotice: str(form.custom, 600) || DEFAULT_SHOP.customNotice,
-      contentNotice: str(form.content, 600) || DEFAULT_SHOP.contentNotice,
-      payHoursCvs: int(form.pay_cvs, 1, 168, 72),
-      payDaysAtm: int(form.pay_atm, 1, 60, 3),
-    };
+    const info: ShopInfo = { ...info0, payHoursCvs: int(form.pay_cvs, 1, 168, 72), payDaysAtm: int(form.pay_atm, 1, 60, 3) };
     await setSetting(app.db, "shipping", rules);
     await setSetting(app.db, "shop", info);
-    await app.audit.record({ actor, action: "修改設定", entity: { type: "setting", id: "shop", label: "運費與商店" }, before, after: { shipping: rules, shop: info } });
+    await app.audit.record({ actor, action: "修改設定", entity: { type: "setting", id: "shipping", label: "運費與付款" }, before, after: { shipping: rules, payHoursCvs: info.payHoursCvs, payDaysAtm: info.payDaysAtm } });
     return c.redirect(`/admin/settings?ok=${encodeURIComponent("已儲存")}`, 303);
   });
 
-  mountAudit(web, { audit: app.audit, path: "/admin/audit", page: (c, title, body) => adminPage(c, { title, crumbs: [{ label: "操作紀錄" }], body }) });
+  mountAudit(web, { audit: app.audit, path: "/admin/audit", page: (c, title, body) => adminPage(c, { title, path: "/admin/settings", crumbs: [{ label: "設定", href: "/admin/settings" }, { label: "操作紀錄" }], body: pageHead("設定") + subTabsHtml(SETTINGS_TABS, "/admin/audit", { label: "設定", active: "/admin/audit" }) + body.replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "") }) });
 }
 
 /** 取消訂單時把扣掉的庫存加回去 */
@@ -806,15 +860,15 @@ export async function createSamples(app: App) {
   const beads = newId(8);
   await app.db.query("INSERT INTO ds_products (id, slug, name, mode, summary, description, base_price, config, sort) VALUES ($1,'canvas-tote','客製帆布袋','print',$2,$3,390,$4,1)", [
     tote,
-    "正背面都能印，放上你的照片或插畫",
-    "厚磅棉質帆布袋，約 38 × 42 公分。可印範圍約 24 × 26 公分，正面、背面可以各自設計。",
+    "正面與背面皆可印製，可放上照片或插畫",
+    "厚磅棉質帆布袋，約 38 × 42 公分。可印範圍約 24 × 26 公分，正面與背面可分別設計。",
     JSON.stringify(DEFAULT_TOTE_CONFIG),
   ]);
   for (const [i, n] of ["米白", "黑色"].entries()) await app.db.query("INSERT INTO ds_variants (id, product_id, name, price_delta, sort) VALUES ($1,$2,$3,$4,$5)", [newId(6), tote, n, i ? 30 : 0, i]);
   await app.db.query("INSERT INTO ds_products (id, slug, name, mode, summary, description, base_price, config, sort) VALUES ($1,'bead-bracelet','串珠手鍊','beads',$2,$3,150,$4,2)", [
     beads,
-    "自己挑珠子、排順序，加上名字字母",
-    "選手圍、一顆一顆排珠子，可以加字母珠拼名字，也能把照片印在吊牌上。",
+    "自選珠子與排列順序，可加入姓名字母",
+    "選擇手圍後逐顆排列珠子，可加入字母珠拼出姓名，亦可將照片印製於吊牌。",
     JSON.stringify(DEFAULT_BEADS_CONFIG),
   ]);
   const parts: [string, string, number, number, string | null, string | null, boolean][] = [

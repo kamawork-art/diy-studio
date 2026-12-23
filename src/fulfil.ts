@@ -63,16 +63,16 @@ function snapshotCatalog(parts: PartsRow[]): BeadCatalog {
 export async function assemblyFor(app: App, order: any, item: any, format: "html" | "csv"): Promise<{ type: string; body: string }> {
   const { out } = await vendorOutput(app, order.vendor_id);
   const d = cleanBeadDesign(item.design_snapshot, item.product_snapshot.id);
-  if (!d) return { type: "text/plain; charset=utf-8", body: "不是串珠商品" };
+  if (!d) return { type: "text/plain; charset=utf-8", body: "此項目並非串珠商品。" };
   const parts: PartsRow[] = item.parts_snapshot ?? [];
   const cat = snapshotCatalog(parts);
   const sheet = assemblySheet(d, cat);
-  const cord = parts.find((p) => p.id === d.cordId)?.name ?? "（未選）";
-  const clasp = parts.find((p) => p.id === d.claspId)?.name ?? "（未選）";
+  const cord = parts.find((p) => p.id === d.cordId)?.name ?? "（未選擇）";
+  const clasp = parts.find((p) => p.id === d.claspId)?.name ?? "（未選擇）";
   const cols = out.beadFields;
   const head: Record<string, string> = { position: "順序", name: "珠子", color: "顏色", glyph: "字", charm: "吊牌印圖" };
   const cell = (l: (typeof sheet.lines)[number], k: string) =>
-    k === "position" ? String(l.position) : k === "name" ? l.name : k === "color" ? (l.color ?? "") : k === "glyph" ? (l.glyph ?? "") : l.hasPrintedCharm ? "有（另附印刷檔）" : "";
+    k === "position" ? String(l.position) : k === "name" ? l.name : k === "color" ? (l.color ?? "") : k === "glyph" ? (l.glyph ?? "") : l.hasPrintedCharm ? "有（印刷檔另附）" : "";
   if (format === "csv") {
     const safe = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
     const rows = [cols.map((k) => head[k]!), ...sheet.lines.map((l) => cols.map((k) => cell(l, k)))];
@@ -83,11 +83,11 @@ export async function assemblyFor(app: App, order: any, item: any, format: "html
     body: `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>組裝單 ${esc(order.order_no)}</title>
 <link rel="stylesheet" href="/vendor/bootstrap/5.3.8/bootstrap.min.css"><body class="p-4">
 <h1 class="h4">串珠組裝單｜訂單 ${esc(order.order_no)}</h1>
-<p>商品：${esc(item.product_snapshot.name)}　數量：${item.qty}　手圍：${d.wristMm / 10} 公分　繩：${esc(cord)}　扣頭：${esc(clasp)}</p>
-<p class="small text-muted">從扣頭一端開始依序穿；共 ${sheet.lines.length} 顆。</p>
+<p>商品：${esc(item.product_snapshot.name)}　數量：${item.qty}　手圍：${d.wristMm / 10} 公分　繩子：${esc(cord)}　扣頭：${esc(clasp)}</p>
+<p class="small text-muted">請由扣頭一端起依序穿入，共 ${sheet.lines.length} 顆。</p>
 <table class="table table-sm table-bordered"><thead><tr>${cols.map((k) => `<th>${head[k]}</th>`).join("")}</tr></thead><tbody>
 ${sheet.lines.map((l) => `<tr>${cols.map((k) => `<td>${esc(cell(l, k))}</td>`).join("")}</tr>`).join("")}</tbody></table>
 <h2 class="h6 mt-4">備料（每件）</h2><ul>${sheet.counts.map((x) => `<li>${esc(x.name)} × ${x.count}</li>`).join("")}</ul>
-<p class="small text-muted">按 Ctrl＋P 列印。</p></body></html>`,
+<p class="small text-muted">列印請按 Ctrl＋P。</p></body></html>`,
   };
 }

@@ -2,7 +2,7 @@ import type { Hono, Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { esc, guestId, money, shopPage, badge, fmtTime } from "./web.js";
+import { esc, guestId, money, shopPage, badge, fmtTime, pageHead } from "./web.js";
 import { sniffImage } from "./vendor/kama-photo/index.js";
 import { newId, sha256, timingSafeEqual } from "./vendor/kama-core/index.js";
 import { cleanBeadDesign, cleanPrintDesign, textToLetterBeads, type Design } from "../shared/diy-customizer/src/index.js";
@@ -68,10 +68,10 @@ export function mountShop(web: Hono<any>, app: App) {
           <div class="mt-1"><span class="ds-price">${money(p.base_price)}</span> <span class="text-muted small">起</span></div></div></a></div>`,
           )
           .join("")
-      : `<div class="col-12"><div class="ds-empty">還沒有上架的商品。${c.get("admin" as never) ? `到 <a href="/admin/products">產品</a> 新增並上架。` : ""}</div></div>`;
+      : `<div class="col-12"><div class="ds-empty">目前沒有上架的商品。${c.get("admin" as never) ? `請至<a href="/admin/products">產品</a>新增並上架。` : ""}</div></div>`;
     return shopPage(c, {
       title: "商品",
-      body: `<div class="ds-hero"><h1 class="h4 mb-1">上傳你的圖片，做一個只屬於你的東西</h1><p class="text-muted mb-0">選商品 → 在線上排好圖片和文字 → 下單，我們交給工廠做好寄給你。不用登入也能買。</p></div>
+      body: `<div class="ds-hero"><h1 class="ds-h1">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
       <div class="row g-3">${cards}</div>`,
     });
   });
@@ -79,17 +79,18 @@ export function mountShop(web: Hono<any>, app: App) {
   // ───────── 商品頁 ─────────
   web.get("/p/:slug", async (c) => {
     const p = await getProduct(app.db, { slug: c.req.param("slug") }, !c.get("admin" as never));
-    if (!p) return shopPage(c, { title: "找不到商品", body: `<div class="ds-empty">這個商品不存在或已下架。<a href="/">回商品列表</a></div>` }, 404);
+    if (!p) return shopPage(c, { title: "找不到商品", body: `<div class="ds-empty">此商品不存在或已下架。<a href="/">返回商品列表</a></div>` }, 404);
     const variants = p.variants.filter((v) => v.active);
     const views = p.mode === "print" ? (p.config as PrintConfig).views : [];
     const howTo =
       p.mode === "print"
-        ? "上傳圖片或加文字，在袋子上拖曳、縮放、旋轉；正面、背面可以分開設計。"
-        : "一顆一顆選珠子排順序，可以加字母珠、選手圍，也能放一張自己的照片做吊牌。";
+        ? "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。"
+        : "可逐顆選擇珠子並排列順序，加入字母珠、選擇手圍，亦可放上照片製作吊牌。";
     return shopPage(c, {
+      path: "/",
       title: p.name,
       crumbs: [{ label: "商品", href: "/" }, { label: p.name }],
-      body: `<div class="row g-4">
+      body: `<div class="row g-4 ds-has-buybar">
         <div class="col-lg-6"><div class="ds-gallery">${
           p.cover_file
             ? `<img src="/files/${esc(p.cover_file)}" alt="">`
@@ -98,7 +99,7 @@ export function mountShop(web: Hono<any>, app: App) {
               : `<span class="ds-card-emoji">${p.mode === "beads" ? "📿" : "👜"}</span>`
         }</div></div>
         <div class="col-lg-6">
-          <h1 class="h4">${esc(p.name)}${p.active ? "" : ` ${badge("secondary", "未上架（只有管理員看得到）")}`}</h1>
+          <h1 class="ds-h1">${esc(p.name)}${p.active ? "" : ` ${badge("secondary", "未上架（僅管理員可見）")}`}</h1>
           <div class="ds-price fs-5 mb-2">${money(p.base_price)} <span class="text-muted small">起</span></div>
           <p class="text-muted">${esc(howTo)}</p>
           ${p.description ? `<div class="ds-desc mb-3">${esc(p.description).replace(/\n/g, "<br>")}</div>` : ""}
@@ -113,9 +114,10 @@ export function mountShop(web: Hono<any>, app: App) {
                     .join("")}</div></div>`
                 : ""
             }
-            <div><button class="btn btn-primary btn-lg">開始設計</button></div>
+            <div class="ds-buy-inline"><button class="btn btn-primary btn-lg">開始設計</button></div>
+            <div class="ds-buybar"><div><div class="small text-muted">${esc(p.name)}</div><div class="ds-price">${money(p.base_price)} 起</div></div><button class="btn btn-primary">開始設計</button></div>
           </form>
-          <p class="small text-muted mt-3 mb-0">客製商品依你的設計製作，製作後不適用七天鑑賞期。<a href="/terms">購物須知</a></p>
+          <p class="small text-muted mt-3 mb-0">客製商品依您的設計製作，製作後不適用七天鑑賞期。<a href="/terms">購物須知</a></p>
         </div></div>`,
     });
   });
@@ -134,7 +136,7 @@ export function mountShop(web: Hono<any>, app: App) {
   // ───────── 設計器 ─────────
   web.get("/design/:id", async (c) => {
     const found = await loadDesign(app, c, c.req.param("id"));
-    if (!found) return shopPage(c, { title: "找不到設計", body: `<div class="ds-empty">這份設計不存在，或不是在這台裝置上做的。<a href="/">回商品列表</a></div>` }, 404);
+    if (!found) return shopPage(c, { title: "找不到設計", body: `<div class="ds-empty">找不到此設計，或此設計並非於本裝置建立。<a href="/">返回商品列表</a></div>` }, 404);
     const { row, product: p } = found;
     const variants = p.variants.filter((v) => v.active);
     const boot: Record<string, unknown> = {
@@ -155,8 +157,9 @@ export function mountShop(web: Hono<any>, app: App) {
     const script = p.mode === "print" ? "/designer.js" : "/beads.js";
     return shopPage(c, {
       title: `設計：${p.name}`,
+      path: "/",
       crumbs: [{ label: p.name, href: `/p/${p.slug}` }, { label: "設計" }],
-      body: `<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"><noscript>設計器需要開啟 JavaScript。</noscript></div>
+      body: `${pageHead(`設計：${p.name}`)}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"><noscript>設計器須啟用 JavaScript。</noscript></div>
         <script type="application/json" id="ds-boot">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>
         ${p.mode === "print" ? `<script src="/cutout.js?v=${VERSION}" defer></script>` : ""}
         <script src="${script}?v=${VERSION}" defer></script>`,
@@ -187,11 +190,11 @@ export function mountShop(web: Hono<any>, app: App) {
     const form = await c.req.parseBody().catch(() => null);
     const file = form?.file;
     const kind = form?.kind === "text_raster" ? "text_raster" : "upload";
-    if (!file || typeof file === "string") return json(c, { error: "請選一張圖片" }, 400);
-    if (file.size > MAX_UPLOAD) return json(c, { error: "圖片太大，要在 4 MB 以內（設計器會自動先縮小）" }, 400);
+    if (!file || typeof file === "string") return json(c, { error: "請選擇一張圖片。" }, 400);
+    if (file.size > MAX_UPLOAD) return json(c, { error: "圖片檔案過大，須為 4 MB 以內。" }, 400);
     const raw = Buffer.from(await file.arrayBuffer());
     const type = sniffImage(raw);
-    if (!type || (kind === "text_raster" && type !== "image/png")) return json(c, { error: "圖片要是 JPG、PNG 或 WebP" }, 400);
+    if (!type || (kind === "text_raster" && type !== "image/png")) return json(c, { error: "圖片格式須為 JPG、PNG 或 WebP。" }, 400);
     try {
       const img = sharp(raw, { limitInputPixels: 60_000_000 }).rotate();
       const meta = await img.metadata();
@@ -209,7 +212,7 @@ export function mountShop(web: Hono<any>, app: App) {
       });
       return json(c, { id: saved.id, width: out.info.width, height: out.info.height, url: `/files/${saved.id}` });
     } catch {
-      return json(c, { error: "這張圖片打不開，換一張試試" }, 400);
+      return json(c, { error: "無法讀取此圖片，請改用其他圖片。" }, 400);
     }
   });
 
@@ -246,14 +249,14 @@ export function mountShop(web: Hono<any>, app: App) {
     const errors = priced.issues.filter((i) => i.level === "error");
     // 文字圖層一定要有瀏覽器畫好的圖（印刷檔用）
     const layers = doc.mode === "print" ? doc.views.flatMap((v) => v.layers) : doc.slots.flatMap((s) => s.charmLayers ?? []);
-    if (layers.some((l) => l.type === "text" && !l.rasterAssetId)) errors.push({ level: "error", code: "text_raster", message: "文字還在處理中，請再按一次" });
+    if (layers.some((l) => l.type === "text" && !l.rasterAssetId)) errors.push({ level: "error", code: "text_raster", message: "文字仍在處理中，請再點選一次。" });
     // 用到的圖都要是自己上傳的
     const ids = designAssetIds(doc);
     if (ids.length) {
       // 自己上傳的圖，或店家的貼圖
       const r = await app.db.query("SELECT id, owner, kind FROM ds_files WHERE id = ANY($1)", [ids]);
       const mine = new Set(r.rows.filter((x) => x.owner === guestId(c) || x.kind === "sticker").map((x) => x.id));
-      if (ids.some((x) => !mine.has(x))) errors.push({ level: "error", code: "asset", message: "有一張圖片找不到了，請重新上傳" });
+      if (ids.some((x) => !mine.has(x))) errors.push({ level: "error", code: "asset", message: "找不到其中一張圖片，請重新上傳。" });
     }
     if (errors.length) return json(c, { ok: false, issues: errors }, 400);
     // 購物車放的是設計稿的「複本」，之後再改原本的設計不會影響購物車
@@ -282,13 +285,13 @@ export function mountShop(web: Hono<any>, app: App) {
 
   web.get("/cart", async (c) => {
     const lines = await cartLines(c);
-    if (!lines.length) return shopPage(c, { title: "購物車", crumbs: [{ label: "購物車" }], body: `<div class="ds-empty">購物車是空的。<a href="/">去挑商品</a></div>` });
+    if (!lines.length) return shopPage(c, { title: "購物車", crumbs: [{ label: "購物車" }], body: pageHead("購物車") + `<div class="ds-empty">購物車目前沒有商品。<a href="/">前往選購</a></div>` });
     const subtotal = lines.reduce((s, l) => s + l.priced.unitPrice * l.qty, 0);
     const blocked = lines.some((l) => l.priced.issues.some((i) => i.level === "error" && !["partly_outside", "low_resolution"].includes(i.code)));
     return shopPage(c, {
       title: "購物車",
       crumbs: [{ label: "購物車" }],
-      body: `<div class="row g-4"><div class="col-lg-8"><div class="ds-list">${lines
+      body: `${pageHead("購物車", { sub: `共 ${lines.reduce((n, l) => n + l.qty, 0)} 件商品` })}<div class="row g-4"><div class="col-lg-8"><div class="ds-list">${lines
         .map(
           (l) => `<div class="ds-line">
           <img class="ds-line-img" src="/api/designs/${esc(l.designId)}/preview.png" alt="" loading="lazy">
@@ -298,14 +301,14 @@ export function mountShop(web: Hono<any>, app: App) {
           </div>
           <form method="post" action="/cart/${esc(l.id)}" class="d-flex gap-2 align-items-center">
             <input type="number" class="form-control ds-qty" name="qty" min="1" max="99" value="${l.qty}" aria-label="數量">
-            <button class="btn btn-outline-secondary" name="op" value="qty">更新</button>
+            <button class="btn btn-outline-secondary" name="op" value="qty">更新數量</button>
             <button class="btn btn-outline-danger" name="op" value="remove">移除</button>
           </form></div>`,
         )
         .join("")}</div></div>
         <div class="col-lg-4"><div class="ds-panel"><div class="d-flex justify-content-between"><span>商品小計</span><span class="ds-price">${money(subtotal)}</span></div>
-        <div class="small text-muted mb-3">運費在下一步選完寄送方式後計算</div>
-        ${blocked ? `<div class="alert alert-warning py-2 small">購物車裡有商品要先處理（紅字），才能結帳。</div><button class="btn btn-primary w-100" disabled>結帳</button>` : `<a class="btn btn-primary w-100" href="/checkout">結帳</a>`}
+        <div class="small text-muted mb-3">運費將於下一步選擇寄送方式後計算。</div>
+        ${blocked ? `<div class="alert alert-warning py-2 small">購物車內有商品尚待修正（紅字標示），修正後方可結帳。</div>` : `<a class="btn btn-primary w-100" href="/checkout">前往結帳</a>`}
         </div></div></div>`,
     });
   });
@@ -354,14 +357,14 @@ export function mountShop(web: Hono<any>, app: App) {
       title: "結帳",
       crumbs: [{ label: "購物車", href: "/cart" }, { label: "結帳" }],
       error: err ? decodeURIComponent(err) : null,
-      body: `<form method="post" action="/checkout" class="row g-4" id="checkout">
+      body: `${pageHead("結帳", { sub: "請填寫收件資料並選擇寄送與付款方式。" })}<form method="post" action="/checkout" class="row g-4" id="checkout">
         <div class="col-lg-8 vstack gap-3">
-          <div class="ds-panel"><h2 class="h6">收件人</h2><div class="row g-2">
+          <div class="ds-panel"><h2 class="ds-h2">收件人</h2><div class="row g-2">
             <div class="col-md-6"><label class="form-label">姓名</label><input class="form-control" name="name" required maxlength="30" autocomplete="name"></div>
-            <div class="col-md-6"><label class="form-label">手機</label><input class="form-control" name="phone" required pattern="09[0-9]{8}" placeholder="0912345678" inputmode="numeric" autocomplete="tel"></div>
-            <div class="col-12"><label class="form-label">Email（寄訂單通知）</label><input class="form-control" type="email" name="email" required maxlength="120" autocomplete="email"></div>
+            <div class="col-md-6"><label class="form-label">手機號碼</label><input class="form-control" name="phone" required pattern="09[0-9]{8}" placeholder="例如：0912345678" inputmode="numeric" autocomplete="tel"></div>
+            <div class="col-12"><label class="form-label">Email（用於寄送訂單通知）</label><input class="form-control" type="email" name="email" required maxlength="120" autocomplete="email"></div>
           </div></div>
-          <div class="ds-panel"><h2 class="h6">寄送方式</h2>
+          <div class="ds-panel"><h2 class="ds-h2">寄送方式</h2>
             <div class="kama-chips mb-2">${methods
               .map((m, i) => `<label class="ds-chip"><input type="radio" name="ship" value="${m}" ${(picked?.method ?? methods[0]) === m || (!picked && i === 0) ? "checked" : ""}><span>${SHIP_LABEL[m]}（${fee(m) ? money(fee(m)) : "免運"}）</span></label>`)
               .join("")}</div>
@@ -369,19 +372,19 @@ export function mountShop(web: Hono<any>, app: App) {
               ${
                 ecpay
                   ? `<div class="d-flex gap-2 align-items-center flex-wrap"><button class="btn btn-outline-primary" formaction="/checkout/map" formnovalidate>選擇門市</button>
-                    <span>${picked?.storeName ? `已選：<strong>${esc(picked.storeName)}</strong>（${esc(picked.storeId)}）` : "還沒選門市"}</span></div>`
+                    <span>${picked?.storeName ? `已選擇：<strong>${esc(picked.storeName)}</strong>（${esc(picked.storeId)}）` : "尚未選擇門市"}</span></div>`
                   : `<div class="row g-2"><div class="col-md-6"><label class="form-label">門市名稱</label><input class="form-control" name="store_name" maxlength="40" placeholder="例如：台北車站門市"></div>
                     <div class="col-md-6"><label class="form-label">門市店號</label><input class="form-control" name="store_id" maxlength="10" inputmode="numeric"></div>
-                    <div class="col-12 small text-muted">測試期間還沒接綠界電子地圖，請自己填門市。</div></div>`
+                    <div class="col-12 small text-muted">測試期間尚未串接綠界電子地圖，請自行填寫門市。</div></div>`
               }
             </div>
             <div class="ds-ship ds-ship-home"><label class="form-label">地址</label><input class="form-control" name="address" maxlength="120" autocomplete="street-address"></div>
           </div>
-          <div class="ds-panel"><h2 class="h6">付款方式</h2>
+          <div class="ds-panel"><h2 class="ds-h2">付款方式</h2>
             <div class="kama-chips">${PAY_METHODS.map((m, i) => `<label class="ds-chip"><input type="radio" name="pay" value="${m}" ${i === 0 ? "checked" : ""}><span>${PAY_LABEL[m]}</span></label>`).join("")}</div>
-            <div class="small text-muted mt-2">${ecpay ? "下單後會轉到綠界付款頁。" : "測試期間還沒接綠界，下單後由店家在後台確認付款。"}</div>
+            <div class="small text-muted mt-2">${ecpay ? "下單後將前往綠界付款頁面。" : "測試期間尚未串接綠界，下單後由店家確認付款。"}</div>
           </div>
-          <div class="ds-panel"><h2 class="h6">備註（選填）</h2><textarea class="form-control" name="note" rows="2" maxlength="300"></textarea></div>
+          <div class="ds-panel"><h2 class="ds-h2">備註（選填）</h2><textarea class="form-control" name="note" rows="2" maxlength="300"></textarea></div>
           <div class="ds-panel vstack gap-2">
             <label class="form-check"><input class="form-check-input" type="checkbox" name="agree_custom" value="1" required> <span class="form-check-label">${esc(info.customNotice)}</span></label>
             <label class="form-check"><input class="form-check-input" type="checkbox" name="agree_content" value="1" required> <span class="form-check-label">${esc(info.contentNotice)}</span></label>
@@ -393,8 +396,7 @@ export function mountShop(web: Hono<any>, app: App) {
           <hr><div class="d-flex justify-content-between"><span>商品小計</span><span>${money(subtotal)}</span></div>
           <div class="d-flex justify-content-between"><span>運費</span><span id="fee">依寄送方式</span></div>
           <div class="d-flex justify-content-between fw-semibold fs-5 mt-2"><span>合計</span><span id="total">—</span></div>
-          <button class="btn btn-primary w-100 mt-3" data-busy="送出中…">確認下單</button>
-          <div class="small text-muted mt-2">按一次就好；送出中按鈕會停用。</div>
+          <button class="btn btn-primary w-100 mt-3" data-busy="送出中…">送出訂單</button>
         </div></div>
         <script type="application/json" id="ds-fees">${JSON.stringify({ subtotal, fees: Object.fromEntries(methods.map((m) => [m, fee(m)])) })}</script>
       </form><script src="/checkout.js?v=${VERSION}" defer></script>`,
@@ -408,7 +410,7 @@ export function mountShop(web: Hono<any>, app: App) {
     const method = form.ship === "cvs_family" ? "cvs_family" : "cvs_711";
     const params = buildMapParams(app.ecpay, { subType: method === "cvs_family" ? "FAMIC2C" : "UNIMARTC2C", tradeNo: `M${Date.now()}`, replyUrl: `${app.baseUrl(c)}/ecpay/map-reply` });
     setCookie(c, STORE_COOKIE, JSON.stringify({ method }), { path: "/", sameSite: "Lax", httpOnly: true, maxAge: 3600 });
-    return c.html(autoPost(ecpayMapUrl(app.ecpay), params, "正在打開綠界門市地圖…"));
+    return c.html(autoPost(ecpayMapUrl(app.ecpay), params, "正在開啟綠界門市地圖…"));
   });
 
   web.post("/ecpay/map-reply", async (c) => {
@@ -432,17 +434,17 @@ export function mountShop(web: Hono<any>, app: App) {
     const email = String(form.email ?? "").trim().slice(0, 120);
     const ship = form.ship as ShipMethod;
     const pay = form.pay as PayMethod;
-    if (!name) return back("請填收件人姓名");
-    if (!/^09\d{8}$/.test(phone)) return back("手機要是 09 開頭的 10 碼");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return back("Email 格式不對");
-    if (!SHIP_METHODS.includes(ship)) return back("請選寄送方式");
-    if (!PAY_METHODS.includes(pay)) return back("請選付款方式");
-    if (form.agree_custom !== "1" || form.agree_content !== "1") return back("請勾選兩項同意");
+    if (!name) return back("請填寫收件人姓名。");
+    if (!/^09\d{8}$/.test(phone)) return back("手機號碼須為 09 開頭的 10 碼數字，請重新輸入。");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return back("Email 格式不正確，請重新輸入。");
+    if (!SHIP_METHODS.includes(ship)) return back("請選擇寄送方式。");
+    if (!PAY_METHODS.includes(pay)) return back("請選擇付款方式。");
+    if (form.agree_custom !== "1" || form.agree_content !== "1") return back("請勾選兩項同意事項。");
     let store: any = null;
     let address: string | null = null;
     if (ship === "home") {
       address = String(form.address ?? "").trim().slice(0, 120);
-      if (address.length < 6) return back("請填完整地址");
+      if (address.length < 6) return back("請填寫完整地址。");
     } else {
       let picked: any = null;
       try {
@@ -453,7 +455,7 @@ export function mountShop(web: Hono<any>, app: App) {
           ? { id: picked.storeId, name: picked.storeName, address: picked.storeAddress, via: "ecpay_map" }
           : null
         : { id: String(form.store_id ?? "").replace(/\D/g, "").slice(0, 10), name: String(form.store_name ?? "").trim().slice(0, 40), via: "manual" };
-      if (!store?.id || !store?.name) return back("請選取貨門市");
+      if (!store?.id || !store?.name) return back("請選擇取貨門市。");
     }
 
     const lines = await cartLines(c);
@@ -468,7 +470,7 @@ export function mountShop(web: Hono<any>, app: App) {
     try {
       fee = shippingFee(rules, ship, subtotal);
     } catch {
-      return back("這個寄送方式目前不能選");
+      return back("此寄送方式目前無法選擇。");
     }
     const info = await shopInfo(app.db);
     const lookupCode = newId(4).toUpperCase().slice(0, 8);
@@ -541,7 +543,7 @@ export function mountShop(web: Hono<any>, app: App) {
         await q("DELETE FROM ds_cart_items WHERE owner = $1", [guestId(c)]);
       });
     } catch (e: any) {
-      if (String(e?.message).startsWith("stock:")) return back(`${String(e.message).slice(6)} 庫存不夠了，請調整後再送出`);
+      if (String(e?.message).startsWith("stock:")) return back(`${String(e.message).slice(6)} 庫存不足，請調整數量後再送出。`);
       throw e;
     }
     await app.storage.markUsed(lines.flatMap((l) => designAssetIds(l.doc)));
@@ -569,7 +571,7 @@ export function mountShop(web: Hono<any>, app: App) {
       payMethod: o.pay_method,
       paymentInfoUrl: `${app.baseUrl(c)}/ecpay/info`,
     });
-    return c.html(autoPost(ecpayCheckoutUrl(app.ecpay), params, "正在轉到綠界付款頁…"));
+    return c.html(autoPost(ecpayCheckoutUrl(app.ecpay), params, "正在前往綠界付款頁面…"));
   });
 
   // 綠界伺服器通知：驗簽、同一筆只處理一次、金額要對
@@ -590,7 +592,7 @@ export function mountShop(web: Hono<any>, app: App) {
     );
     if (ins.rowCount && ok) {
       if (Number(form.TradeAmt) !== o.total) {
-        await app.db.query("INSERT INTO ds_order_events (order_id, actor, message) VALUES ($1,'綠界',$2)", [o.id, `付款金額 ${form.TradeAmt} 和訂單金額 ${o.total} 不符，沒有改成已付款，請人工確認`]);
+        await app.db.query("INSERT INTO ds_order_events (order_id, actor, message) VALUES ($1,'綠界',$2)", [o.id, `付款金額 ${form.TradeAmt} 與訂單金額 ${o.total} 不符，未更新為已付款，請人工確認`]);
       } else {
         const u = await app.db.query("UPDATE ds_orders SET status = 'paid', paid_at = now(), updated_at = now() WHERE id = $1 AND status = 'pending_payment'", [o.id]);
         if (u.rowCount) await app.db.query("INSERT INTO ds_order_events (order_id, actor, from_status, to_status, message) VALUES ($1,'綠界','pending_payment','paid',$2)", [o.id, `綠界交易 ${String(form.TradeNo ?? "")}`]);
@@ -612,20 +614,20 @@ export function mountShop(web: Hono<any>, app: App) {
     const st = o.status as OrderStatus;
     return shopPage(c, {
       title: `訂單 ${o.order_no}`,
-      crumbs: [{ label: "查訂單", href: "/orders/lookup" }, { label: o.order_no }],
+      crumbs: [{ label: "訂單查詢", href: "/orders/lookup" }, { label: o.order_no }],
       body: `${
         code
-          ? `<div class="alert alert-success"><div class="fw-semibold">訂單已送出！</div>訂單編號 <strong>${esc(o.order_no)}</strong>，查詢碼 <strong class="ds-code">${esc(code)}</strong>。<br>
-          <span class="small">查詢碼只會顯示這一次，請截圖或記下來；換手機或清除瀏覽紀錄後，要用「訂單編號＋查詢碼＋手機末四碼」查訂單。</span></div>`
+          ? `<div class="alert alert-success"><div class="fw-semibold">訂單已送出，謝謝您。</div>訂單編號 <strong>${esc(o.order_no)}</strong>，查詢碼 <strong class="ds-code">${esc(code)}</strong>。<br>
+          <span class="small">查詢碼僅顯示這一次，請截圖或抄錄。更換裝置或清除瀏覽紀錄後，須以「訂單編號、查詢碼、手機末四碼」查詢訂單。</span></div>`
           : ""
       }
       <div class="row g-4"><div class="col-lg-8"><div class="ds-panel">
-        <div class="d-flex justify-content-between align-items-center mb-2"><h1 class="h5 mb-0">訂單 ${esc(o.order_no)}</h1>${badge(STATUS_TONE[st], STATUS_LABEL[st])}</div>
+        <div class="d-flex justify-content-between align-items-center mb-2"><h1 class="ds-h1 mb-0">訂單 ${esc(o.order_no)}</h1>${badge(STATUS_TONE[st], STATUS_LABEL[st])}</div>
         ${
           st === "pending_payment"
             ? app.ecpay
-              ? `<p>還沒付款。<a class="btn btn-primary btn-sm" href="/pay/${esc(o.order_no)}">去付款</a> 付款期限 ${fmtTime(o.pay_deadline)}</p>`
-              : `<p class="text-muted">測試期間還沒接綠界：店家會在後台確認付款。</p>`
+              ? `<p>尚未付款，付款期限 ${fmtTime(o.pay_deadline)}。<a class="btn btn-primary btn-sm ms-2" href="/pay/${esc(o.order_no)}">前往付款</a></p>`
+              : `<p class="text-muted">測試期間尚未串接綠界，將由店家確認付款。</p>`
             : ""
         }
         ${payInfo?.PaymentNo ? `<p>超商繳費代碼：<strong>${esc(payInfo.PaymentNo)}</strong>（期限 ${esc(payInfo.ExpireDate ?? "")}）</p>` : ""}
@@ -641,13 +643,14 @@ export function mountShop(web: Hono<any>, app: App) {
         <div class="d-flex justify-content-between"><span>運費（${SHIP_LABEL[o.ship_method as ShipMethod]}）</span><span>${money(o.ship_fee)}</span></div>
         <div class="d-flex justify-content-between fw-semibold"><span>合計</span><span>${money(o.total)}</span></div>
       </div></div>
-      <div class="col-lg-4"><div class="ds-panel"><h2 class="h6">進度</h2><ol class="ds-timeline">${ev.rows
+      <div class="col-lg-4"><div class="ds-panel"><h2 class="ds-h2">訂單進度</h2><ol class="ds-timeline">${ev.rows
         .map((e) => `<li><span class="text-muted small">${fmtTime(e.at)}</span> ${e.to_status ? esc(STATUS_LABEL[e.to_status as OrderStatus] ?? e.to_status) : ""} <span class="small">${esc(e.message)}</span></li>`)
         .join("")}</ol></div></div></div>`,
     });
   }
 
-  web.get("/orders/:no", async (c) => {
+  web.get("/orders/:no", async (c, next) => {
+    if (c.req.param("no") === "lookup") return next(); // 「訂單查詢」頁在下面，別被當成訂單編號
     const r = await app.db.query("SELECT * FROM ds_orders o WHERE order_no = $1 AND (owner = $2 OR EXISTS (SELECT 1 FROM ds_order_devices d WHERE d.order_id = o.id AND d.device = $2))", [c.req.param("no"), guestId(c)]);
     const o = r.rows[0];
     if (!o) return c.redirect("/orders/lookup", 303);
@@ -663,21 +666,21 @@ export function mountShop(web: Hono<any>, app: App) {
   web.get("/orders/lookup", async (c) => {
     const mine = await app.db.query("SELECT order_no, status, total, created_at FROM ds_orders o WHERE owner = $1 OR EXISTS (SELECT 1 FROM ds_order_devices d WHERE d.order_id = o.id AND d.device = $1) ORDER BY created_at DESC LIMIT 20", [guestId(c)]);
     return shopPage(c, {
-      title: "查訂單",
-      crumbs: [{ label: "查訂單" }],
-      error: c.req.query("e") ? "找不到這筆訂單，請確認訂單編號、查詢碼和手機末四碼" : null,
-      body: `<div class="row g-4"><div class="col-lg-5"><div class="ds-panel"><h2 class="h6">用訂單編號查</h2>
+      title: "訂單查詢",
+      crumbs: [{ label: "訂單查詢" }],
+      error: c.req.query("e") ? "查無此訂單，請確認訂單編號、查詢碼與手機末四碼。" : null,
+      body: `${pageHead("訂單查詢")}<div class="row g-4"><div class="col-lg-5"><div class="ds-panel"><h2 class="ds-h2">以訂單編號查詢</h2>
         <form method="post" action="/orders/lookup" class="vstack gap-2">
-          <input class="form-control" name="no" placeholder="訂單編號（DS 開頭）" required maxlength="20">
-          <input class="form-control" name="code" placeholder="查詢碼" required maxlength="12">
-          <input class="form-control" name="phone4" placeholder="手機末四碼" required pattern="[0-9]{4}" inputmode="numeric">
+          <div><label class="form-label" for="lk-no">訂單編號</label><input class="form-control" id="lk-no" name="no" placeholder="例如：DS261221ABCDEF" required maxlength="20"></div>
+          <div><label class="form-label" for="lk-code">查詢碼</label><input class="form-control" id="lk-code" name="code" required maxlength="12"></div>
+          <div><label class="form-label" for="lk-p4">手機末四碼</label><input class="form-control" id="lk-p4" name="phone4" required pattern="[0-9]{4}" inputmode="numeric"></div>
           <button class="btn btn-primary">查詢</button></form></div></div>
-        <div class="col-lg-7"><div class="ds-panel"><h2 class="h6">這台裝置下過的訂單</h2>${
+        <div class="col-lg-7"><div class="ds-panel"><h2 class="ds-h2">本裝置的訂單</h2>${
           mine.rows.length
             ? `<div class="ds-list">${mine.rows
                 .map((o) => `<a class="ds-line" href="/orders/${esc(o.order_no)}"><div class="flex-grow-1">${esc(o.order_no)}<div class="small text-muted">${fmtTime(o.created_at)}・${money(o.total)}</div></div>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</a>`)
                 .join("")}</div>`
-            : `<div class="text-muted">還沒有。</div>`
+            : `<div class="text-muted">目前沒有訂單。</div>`
         }</div></div></div>`,
     });
   });
@@ -701,24 +704,24 @@ export function mountShop(web: Hono<any>, app: App) {
     return shopPage(c, {
       title: "購物須知",
       crumbs: [{ label: "購物須知" }],
-      body: `<div class="ds-panel ds-prose"><h1 class="h5">購物須知</h1>
-      <div class="alert alert-warning small">這份是測試版草稿，正式開賣前要請律師確認（客製商品鑑賞期、退換貨、上傳內容的責任）。</div>
-      <h2 class="h6">客製商品與鑑賞期</h2><p>${esc(info.customNotice)}</p>
-      <h2 class="h6">上傳的圖片與文字</h2><p>${esc(info.contentNotice)}</p>
-      <h2 class="h6">付款與出貨</h2><p>付款後開始製作，由合作工廠製作並寄出；每筆訂單的進度可以在「查訂單」看。超商代碼與 ATM 要在期限內付款，逾期訂單會自動取消。</p>
-      <h2 class="h6">聯絡客服</h2><p>${info.serviceEmail ? `Email：${esc(info.serviceEmail)}` : "（客服資訊待店家設定）"}${info.servicePhone ? `　電話：${esc(info.servicePhone)}` : ""}</p></div>`,
+      body: `<div class="ds-panel ds-prose"><h1 class="ds-h1">購物須知</h1>
+      <div class="alert alert-warning small">本頁為測試版草稿，正式販售前須經律師確認（客製商品鑑賞期、退換貨、上傳內容之責任）。</div>
+      <h2 class="ds-h2">客製商品與鑑賞期</h2><p>${esc(info.customNotice)}</p>
+      <h2 class="ds-h2">上傳的圖片與文字</h2><p>${esc(info.contentNotice)}</p>
+      <h2 class="ds-h2">付款與出貨</h2><p>付款完成後開始製作，由合作工廠製作並寄出；訂單進度可於「訂單查詢」檢視。超商代碼與 ATM 轉帳須於期限內完成付款，逾期訂單將自動取消。</p>
+      <h2 class="ds-h2">聯絡客服</h2><p>${info.serviceEmail ? `Email：${esc(info.serviceEmail)}` : "（客服資訊尚未設定）"}${info.servicePhone ? `　電話：${esc(info.servicePhone)}` : ""}</p></div>`,
     });
   });
   web.get("/privacy", (c) =>
     shopPage(c, {
       title: "隱私權政策",
       crumbs: [{ label: "隱私權政策" }],
-      body: `<div class="ds-panel ds-prose"><h1 class="h5">隱私權政策</h1>
-      <div class="alert alert-warning small">測試版草稿，正式開賣前要請律師確認。</div>
-      <p>我們只收寄送與聯絡需要的資料：收件人姓名、手機、Email、取貨門市或地址。不需要註冊帳號，也不存密碼。</p>
-      <p>你上傳的圖片只用來製作你的訂單；收件資料只給負責製作與出貨的工廠出貨需要的部分。付款由綠界處理，我們不會拿到你的信用卡號。</p>
-      <p>這台裝置會存一個隨機代號（cookie），用來記住你的設計、購物車和訂單。沒下單的草稿和上傳圖片會定期清除。</p>
-      <p>想查詢、更正或刪除你的資料，請聯絡客服。</p></div>`,
+      body: `<div class="ds-panel ds-prose"><h1 class="ds-h1">隱私權政策</h1>
+      <div class="alert alert-warning small">本頁為測試版草稿，正式販售前須經律師確認。</div>
+      <p>本站僅蒐集寄送與聯絡所需之資料：收件人姓名、手機號碼、Email、取貨門市或地址。無須註冊帳號，亦不儲存密碼。</p>
+      <p>您上傳的圖片僅用於製作您的訂單；收件資料僅提供出貨所需之部分予負責製作與出貨的工廠。付款由綠界處理，本站不會取得您的信用卡號。</p>
+      <p>本裝置將儲存一組隨機代號（cookie），用於保存您的設計、購物車與訂單。未下單的草稿與上傳圖片將定期清除。</p>
+      <p>如需查詢、更正或刪除您的資料，請聯絡客服。</p></div>`,
     }),
   );
 }
@@ -727,5 +730,5 @@ export function autoPost(action: string, params: Record<string, string>, text: s
   return `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>${esc(text)}</title><body style="font-family:system-ui;padding:2rem">
   <p>${esc(text)}</p><form id="f" method="post" action="${esc(action)}">${Object.entries(params)
     .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`)
-    .join("")}<button>如果沒有自動跳轉，請按這裡</button></form><script src="/autopost.js"></script></body></html>`;
+    .join("")}<button>若未自動前往，請點選此處</button></form><script src="/autopost.js"></script></body></html>`;
 }

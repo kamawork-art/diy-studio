@@ -33,33 +33,35 @@ window.__dsMountPrint = () => {
   // ───────── 畫面 ─────────
   root.innerHTML = `
   <div class="ds-ed">
-    <div class="ds-ed-stage">
+    <div class="ds-ed-stage ds-ed-pin">
       <div class="ds-ed-views kama-chips" role="tablist"></div>
       <div class="ds-ed-canvas-wrap"><canvas class="ds-ed-canvas" aria-label="設計畫面"></canvas></div>
-      <div class="ds-ed-hint small text-muted">拖曳移動；拉四個角縮放；拉上面的圓點旋轉；手機可以兩指縮放旋轉。</div>
+      <div class="ds-ed-hint small text-muted">拖曳可移動，拖曳四角可縮放，拖曳上方圓點可旋轉；觸控裝置可用兩指縮放與旋轉。</div>
     </div>
     <div class="ds-ed-side">
       <div class="ds-panel">
         <div class="d-flex gap-2 flex-wrap">
-          ${cfg.editor.allowUpload ? `<label class="btn btn-primary mb-0">上傳圖片<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>` : ""}
-          ${stickers.length ? `<button class="btn btn-outline-primary ds-add-sticker" type="button">貼圖</button>` : ""}
-          <button class="btn btn-outline-primary ds-add-text" type="button">加文字</button>
-          <button class="btn btn-outline-secondary ds-undo" type="button" title="復原">↶</button>
-          <button class="btn btn-outline-secondary ds-redo" type="button" title="重做">↷</button>
+          ${cfg.editor.allowUpload ? `<label class="btn btn-outline-primary mb-0">上傳圖片<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>` : ""}
+          ${stickers.length ? `<button class="btn btn-outline-primary ds-add-sticker" type="button">加入貼圖</button>` : ""}
+          <button class="btn btn-outline-primary ds-add-text" type="button">加入文字</button>
+          <button class="btn btn-outline-secondary ds-undo" type="button">復原</button>
+          <button class="btn btn-outline-secondary ds-redo" type="button">重做</button>
         </div>
         <div class="ds-up-status small text-muted mt-2" aria-live="polite"></div>
       </div>
       <div class="ds-panel ds-props"></div>
-      <div class="ds-panel"><h2 class="h6">圖層</h2><div class="ds-layers"></div></div>
+      <div class="ds-panel"><h2 class="ds-h3">圖層</h2><div class="ds-layers"></div></div>
       <div class="ds-panel ds-buy">
-        ${boot.variants.length ? `<label class="form-label">款式</label><select class="form-select ds-variant mb-2">${boot.variants.map((v) => `<option value="${v.id}" ${v.soldOut ? "disabled" : ""}>${esc(v.name)}${v.delta ? `（${v.delta > 0 ? "+" : ""}${v.delta}）` : ""}${v.soldOut ? "（售完）" : ""}</option>`).join("")}</select>` : ""}
+        ${boot.variants.length ? `<label class="form-label" for="ds-variant">款式</label><select class="form-select ds-variant mb-2" id="ds-variant">${boot.variants.map((v) => `<option value="${v.id}" ${v.soldOut ? "disabled" : ""}>${esc(v.name)}${v.delta ? `（${v.delta > 0 ? "+" : ""}${v.delta}）` : ""}${v.soldOut ? "（售完）" : ""}</option>`).join("")}</select>` : ""}
         <div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
         <div class="ds-issues small mt-2" aria-live="polite"></div>
-        <div class="d-flex gap-2 mt-2"><input class="form-control ds-qty" type="number" min="1" max="99" value="1" aria-label="數量"><button class="btn btn-primary flex-grow-1 ds-cart" type="button">加入購物車</button></div>
-        <div class="small text-muted mt-2 ds-saved">會自動存草稿</div>
+        <label class="form-label mt-2" for="ds-qty">數量</label><div class="d-flex gap-2"><input class="form-control ds-qty" id="ds-qty" type="number" min="1" max="99" value="1"><button class="btn btn-primary flex-grow-1 ds-cart ds-buy-inline" type="button">加入購物車</button></div>
+        <div class="small text-muted mt-2 ds-saved" aria-live="polite">設計將自動儲存為草稿。</div>
       </div>
     </div>
-  </div>`;
+  </div>
+  <div class="ds-buybar"><div><div class="small text-muted">單價</div><div class="ds-price ds-unit2">—</div></div><button class="btn btn-primary ds-cart2" type="button">加入購物車</button></div>`;
+  root.classList.add("ds-has-buybar");
   const $ = (s) => root.querySelector(s);
   const canvas = $(".ds-ed-canvas");
   const ctx = canvas.getContext("2d");
@@ -94,7 +96,9 @@ window.__dsMountPrint = () => {
     const wrap = $(".ds-ed-canvas-wrap");
     const v = curView();
     const w = Math.max(240, wrap.clientWidth);
-    const maxH = Math.max(320, window.innerHeight * 0.72);
+    // 手機：畫面固定在上方（調整時一直看得到），所以高度只用螢幕的三分之一多一點
+    const narrow = window.innerWidth < 992;
+    const maxH = narrow ? Math.max(200, window.innerHeight * 0.36) : Math.max(320, window.innerHeight * 0.72);
     scale = Math.min(w / v.blankWidthMm, maxH / v.blankHeightMm);
     const dpr = window.devicePixelRatio || 1;
     canvas.style.width = `${v.blankWidthMm * scale}px`;
@@ -473,19 +477,19 @@ window.__dsMountPrint = () => {
     try {
       const r = await fetch(`/api/designs/${boot.designId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId }) });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "儲存失敗");
-      $(".ds-unit").textContent = `NT$ ${j.price.toLocaleString("zh-TW")}`;
+      if (!r.ok) throw new Error(j.error || "儲存失敗，請稍後再試。");
+      $(".ds-unit").textContent = $(".ds-unit2").textContent = `NT$ ${j.price.toLocaleString("zh-TW")}`;
       lastIssues = j.issues;
       renderIssues();
-      $(".ds-saved").textContent = "草稿已存（在這台裝置上）";
+      $(".ds-saved").textContent = "草稿已儲存於此裝置。";
     } catch (e) {
-      $(".ds-saved").textContent = "存草稿失敗，請檢查網路";
+      $(".ds-saved").textContent = "草稿儲存失敗，請確認網路連線。";
     }
   }
   function renderIssues() {
     $(".ds-issues").innerHTML = lastIssues
       .filter((i) => i.code !== "empty" || curLayers().length === 0)
-      .map((i) => `<div class="${i.level === "error" ? "text-danger" : "text-warning-emphasis"}">${i.level === "error" ? "⛔" : "⚠️"} ${esc(i.message)}</div>`)
+      .map((i) => (i.code === "empty" ? `<div class="text-muted">${esc(i.message)}</div>` : `<div class="${i.level === "error" ? "text-danger" : "text-warning-emphasis"}"><b>${i.level === "error" ? "須修正：" : "提醒："}</b>${esc(i.message)}</div>`))
       .join("");
   }
 
@@ -519,7 +523,7 @@ window.__dsMountPrint = () => {
     e.target.value = "";
     if (!file) return;
     const status = $(".ds-up-status");
-    status.textContent = "處理圖片中…";
+    status.textContent = "圖片處理中…";
     try {
       const img = await loadFileImage(file);
       const keepPng = file.type === "image/png" || file.type === "image/webp";
@@ -530,12 +534,12 @@ window.__dsMountPrint = () => {
       fd.append("kind", "upload");
       const r = await fetch("/api/uploads", { method: "POST", body: fd });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "上傳失敗");
+      if (!r.ok) throw new Error(j.error || "上傳失敗，請稍後再試。");
       await cacheImage(j.id);
       addLayer({ id: uid(), type: "image", assetId: j.id, pixelWidth: j.width, pixelHeight: j.height, filters: [], rotationDeg: 0, flipX: false, flipY: false, opacity: 1, ...fitBox(j.width / j.height) });
       status.textContent = `已加入（${j.width} × ${j.height} 像素）`;
     } catch (err) {
-      status.textContent = err.message || "上傳失敗";
+      status.textContent = err.message || "上傳失敗，請稍後再試。";
     }
   });
   function loadFileImage(file) {
@@ -543,7 +547,7 @@ window.__dsMountPrint = () => {
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("這張圖片打不開；iPhone 的 HEIC 請先在相簿分享成 JPG 再上傳"));
+      img.onerror = () => reject(new Error("無法開啟此圖片；iPhone 的 HEIC 檔請先於相簿轉存為 JPG 後再上傳。"));
       img.src = url;
     });
   }
@@ -559,7 +563,7 @@ window.__dsMountPrint = () => {
       if (blob.size <= maxBytes) return blob;
       side = Math.round(side * 0.8);
     }
-    throw new Error("圖片太大了，請換一張小一點的");
+    throw new Error("圖片檔案過大，請改用較小的圖片。");
   }
   const pending = new Map();
   function cacheImage(id) {
@@ -583,7 +587,7 @@ window.__dsMountPrint = () => {
     fd.append("kind", "upload");
     const r = await fetch("/api/uploads", { method: "POST", body: fd });
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "上傳失敗");
+    if (!r.ok) throw new Error(j.error || "上傳失敗，請稍後再試。");
     return j;
   }
 
@@ -594,19 +598,30 @@ window.__dsMountPrint = () => {
     dlg.className = "ds-stk";
     dlg.setAttribute("aria-label", "貼圖");
     let cat = "";
+    let pg = 0;
+    const per = window.innerWidth < 576 ? 9 : 14;
     const render = () => {
-      dlg.innerHTML = `<div class="ds-stk-head"><b>貼圖</b><button type="button" class="btn btn-sm btn-outline-secondary" data-close>關閉</button></div>
+      const list = stickers.filter((x) => !cat || x.category === cat);
+      const pages = Math.max(1, Math.ceil(list.length / per));
+      pg = Math.min(pg, pages - 1);
+      dlg.innerHTML = `<div class="ds-stk-head"><h2 class="ds-h2 mb-0">加入貼圖</h2><button type="button" class="btn btn-sm btn-outline-secondary" data-close>關閉</button></div>
         <div class="ds-stk-body">${cats.length > 1 ? `<div class="kama-chips mb-2"><button type="button" class="ds-chip-link ${cat ? "" : "on"}" data-cat="">全部</button>${cats.map((c) => `<button type="button" class="ds-chip-link ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}
-        <div class="ds-stk-grid">${stickers
-          .filter((x) => !cat || x.category === cat)
+        <div class="ds-stk-grid">${list
+          .slice(pg * per, pg * per + per)
           .map((x) => `<button type="button" class="ds-stk-item" data-stk="${esc(x.id)}"><img src="${esc(fileUrl(x.fileId))}" alt="" loading="lazy"><span class="small">${esc(x.name)}</span></button>`)
-          .join("")}</div><div class="small text-muted mt-2">點一張就會放到袋子上，再拖曳、縮放、旋轉。</div></div>`;
+          .join("")}</div>${pages > 1 ? `<div class="ds-stk-pager"><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="-1" ${pg ? "" : "disabled"}>上一頁</button><span class="small">第 ${pg + 1}／${pages} 頁</span><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="1" ${pg < pages - 1 ? "" : "disabled"}>下一頁</button></div>` : ""}<div class="small text-muted mt-2">點選貼圖即可加入，之後可拖曳、縮放與旋轉。</div></div>`;
     };
     dlg.addEventListener("click", async (e) => {
       if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
       const c = e.target.closest("[data-cat]");
       if (c) {
         cat = c.dataset.cat;
+        pg = 0;
+        return render();
+      }
+      const p = e.target.closest("[data-pg]");
+      if (p) {
+        pg += Number(p.dataset.pg);
         return render();
       }
       const b = e.target.closest("[data-stk]");
@@ -626,12 +641,12 @@ window.__dsMountPrint = () => {
   // ───────── 去背 ─────────
   async function startCutout(l) {
     const status = $(".ds-up-status");
-    if (!window.DSCutout) return (status.textContent = "去背工具沒有載入，請重新整理頁面");
-    status.textContent = "準備去背…";
+    if (!window.DSCutout) return (status.textContent = "去背工具尚未載入，請重新整理頁面。");
+    status.textContent = "正在準備去背…";
     const cur = await cacheImage(l.assetId);
     const orig = l.origAssetId ? await cacheImage(l.origAssetId) : cur;
     status.textContent = "";
-    if (!cur) return (status.textContent = "這張圖片打不開，請重新上傳");
+    if (!cur) return (status.textContent = "無法開啟此圖片，請重新上傳。");
     const layerId = l.id;
     try {
       window.DSCutout.open({
@@ -648,12 +663,12 @@ window.__dsMountPrint = () => {
           t.pixelWidth = j.width;
           t.pixelHeight = j.height;
           selected = t.id;
-          status.textContent = "去背完成";
+          status.textContent = "已完成去背。";
           commit(s);
         },
       });
     } catch (err) {
-      status.textContent = "這張圖片沒辦法去背，請換一張試試";
+      status.textContent = "此圖片無法去背，請改用其他圖片。";
     }
   }
   async function undoCutout(l) {
@@ -668,7 +683,7 @@ window.__dsMountPrint = () => {
   }
 
   $(".ds-add-text").addEventListener("click", () => {
-    const l = { id: uid(), type: "text", text: "我的文字", fontId: "sans", color: "#1f2937", strokeColor: null, strokeWidthMm: 0, arrange: "horizontal", arcBend: 0, rotationDeg: 0, flipX: false, flipY: false, opacity: 1 };
+    const l = { id: uid(), type: "text", text: "輸入文字", fontId: "sans", color: "#1f2937", strokeColor: null, strokeWidthMm: 0, arrange: "horizontal", arcBend: 0, rotationDeg: 0, flipX: false, flipY: false, opacity: 1 };
     Object.assign(l, fitBox(textAspect(l), 0.5));
     addLayer(l);
   });
@@ -678,7 +693,7 @@ window.__dsMountPrint = () => {
     const l = selected && findLayer(selected);
     const el = $(".ds-props");
     if (!l) {
-      el.innerHTML = `<div class="text-muted small">點畫面上的圖片或文字來調整。</div>`;
+      el.innerHTML = `<div class="text-muted small">請點選畫面上的圖片或文字以進行調整。</div>`;
       return;
     }
     if (el.dataset.for === l.id && el.contains(document.activeElement)) {
@@ -689,7 +704,7 @@ window.__dsMountPrint = () => {
     el.dataset.for = l.id;
     const filters = cfg.editor.filters;
     const has = (k) => l.filters?.find((f) => f.kind === k);
-    el.innerHTML = `<h2 class="h6">${l.type === "image" ? "圖片" : "文字"}</h2>
+    el.innerHTML = `<h2 class="ds-h3">${l.type === "image" ? "圖片" : "文字"}</h2>
       ${
         l.type === "text"
           ? `<textarea class="form-control mb-2" data-k="text" rows="2" maxlength="60">${esc(l.text)}</textarea>
@@ -699,7 +714,7 @@ window.__dsMountPrint = () => {
         <div class="col-4"><label class="small">描邊</label><input type="color" class="form-control form-control-color w-100" data-k="strokeColor" value="${l.strokeColor || "#ffffff"}"></div>
         <div class="col-4"><label class="small">描邊粗細</label><input type="range" class="form-range" min="0" max="3" step="0.1" data-k="strokeWidthMm" value="${l.strokeWidthMm}"></div>
         ${l.arrange === "arc" ? `<div class="col-12"><label class="small">彎曲</label><input type="range" class="form-range" min="-1" max="1" step="0.05" data-k="arcBend" value="${l.arcBend}"></div>` : ""}</div>`
-          : `<div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm btn-primary" data-act="cutout">去背</button>${l.origAssetId ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-act="uncut">還原成沒去背</button>` : ""}</div>
+          : `<div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-act="cutout">去背</button>${l.origAssetId ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-act="uncut">還原為原圖</button>` : ""}</div>
         <div class="small text-muted mb-2">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>
         ${filters.length ? `<div class="kama-chips mb-2">${filters.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}</div>` : ""}
         ${filters.filter((f) => ["brightness", "contrast", "saturation"].includes(f)).map((f) => `<label class="small">${FILTER_LABEL[f]}</label><input type="range" class="form-range" min="0.3" max="1.7" step="0.05" data-filter="${f}" value="${has(f)?.value ?? 1}">`).join("")}`
@@ -708,12 +723,12 @@ window.__dsMountPrint = () => {
       <div class="small text-muted mb-2">大小 <span data-live="size">${live(l, "size")}</span>・角度 <span data-live="rot">${live(l, "rot")}</span></div>
       <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-sm btn-outline-secondary" data-act="center">置中</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="fit">撐滿印刷區</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="rot0">轉正</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="flipX">左右翻</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="flipY">上下翻</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="up">往上一層</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="down">往下一層</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="fit">填滿印刷區</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="rot0">角度歸零</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="flipX">左右翻轉</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="flipY">上下翻轉</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="up">上移一層</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="down">下移一層</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-act="dup">複製</button>
         <button type="button" class="btn btn-sm btn-outline-danger" data-act="del">刪除</button>
       </div>`;
@@ -797,9 +812,9 @@ window.__dsMountPrint = () => {
     $(".ds-layers").innerHTML = arr.length
       ? [...arr]
           .reverse()
-          .map((l) => `<button type="button" class="ds-line w-100 text-start ${l.id === selected ? "on" : ""}" data-id="${l.id}">${l.type === "image" ? "🖼️ 圖片" : `🔤 ${esc(l.text.slice(0, 12))}`}</button>`)
+          .map((l) => `<button type="button" class="ds-line w-100 text-start ${l.id === selected ? "on" : ""}" data-id="${l.id}">${l.type === "image" ? "圖片" : `文字：${esc(l.text.slice(0, 12))}`}</button>`)
           .join("")
-      : `<div class="text-muted small">這一面還是空的。</div>`;
+      : `<div class="text-muted small">此面尚未加入任何內容。</div>`;
   }
   $(".ds-layers").addEventListener("click", (e) => {
     const b = e.target.closest("[data-id]");
@@ -851,24 +866,26 @@ window.__dsMountPrint = () => {
           fd.append("kind", "text_raster");
           const r = await fetch("/api/uploads", { method: "POST", body: fd });
           const j = await r.json();
-          if (!r.ok) throw new Error(j.error || "文字處理失敗");
+          if (!r.ok) throw new Error(j.error || "文字處理失敗，請稍後再試。");
           l.rasterAssetId = j.id;
         }
       }
       const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId, qty: Number($(".ds-qty").value) || 1 }) });
       const j = await r.json();
       if (!r.ok) {
-        lastIssues = j.issues || [{ level: "error", message: j.error || "加入失敗" }];
+        lastIssues = j.issues || [{ level: "error", message: j.error || "無法加入購物車" }];
         renderIssues();
-        throw new Error("請先處理紅字的問題");
+        throw new Error("請先修正上方標示「須修正」的項目。");
       }
       location.href = j.next;
     } catch (e) {
       $(".ds-saved").textContent = e.message;
       btn.disabled = false;
       btn.textContent = old;
+      if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" });
     }
   });
+  $(".ds-cart2").addEventListener("click", () => $(".ds-cart").click());
 
   // ───────── 開始 ─────────
   for (const vd of doc.views) for (const l of vd.layers) if (l.type === "image") cacheImage(l.assetId);

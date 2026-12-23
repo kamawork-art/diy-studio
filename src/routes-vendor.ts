@@ -1,6 +1,6 @@
 import type { Hono, Context } from "hono";
 import type { App } from "./app.js";
-import { badge, esc, fmtTime, L } from "./web.js";
+import { badge, esc, fmtTime, L, pageHead } from "./web.js";
 import { passwordActor } from "./vendor/kama-audit/index.js";
 import { SHIP_LABEL, STATUS_LABEL, STATUS_TONE, VENDOR_MOVES, type OrderStatus, type ShipMethod } from "../shared/shop-core/src/index.js";
 import { assemblyFor, generatePrintFiles } from "./fulfil.js";
@@ -13,11 +13,11 @@ import { restock } from "./routes-admin.js";
 function vendorPage(c: Context, vendor: { id: string; name: string } | null, o: { title: string; body: string; flash?: string | null; error?: string | null; crumbs?: { label: string; href?: string }[] }) {
   return L.render(c, {
     area: "admin",
-    path: c.req.path,
+    path: vendor && c.req.query("done") === "1" ? `/vendor/${vendor.id}?done=1` : c.req.path,
     title: o.title,
-    tabs: vendor ? [{ href: `/vendor/${vendor.id}`, label: "待處理訂單", icon: "📦", match: "exact" }, { href: `/vendor/${vendor.id}?done=1`, label: "已出貨", icon: "🚚" }] : [],
+    tabs: vendor ? [{ href: `/vendor/${vendor.id}`, label: "待處理訂單", icon: "i:file", match: "exact" }, { href: `/vendor/${vendor.id}?done=1`, label: "已出貨", icon: "i:box" }] : [],
     user: { name: vendor?.name ?? "廠商", role: "廠商（測試）" },
-    switch: { tab: null, menu: { title: "🔒 管理員", links: [{ href: "/admin", label: "回系統管理" }, { href: "/vendor", label: "換一家廠商" }] }, footer: null },
+    switch: { tab: null, menu: { title: "🔒 管理員", links: [{ href: "/admin", label: "返回系統管理" }, { href: "/vendor", label: "切換廠商" }] }, footer: null },
     logout: { action: "/admin/logout", field: "_csrf", value: "1" },
     crumbs: [{ label: "廠商後台", href: "/vendor" }, ...(o.crumbs ?? [])],
     crumbRoot: "home",
@@ -37,8 +37,8 @@ export function mountVendor(web: Hono<any>, app: App) {
     const vs = (await app.db.query("SELECT v.id, v.name, (SELECT count(*)::int FROM ds_orders o WHERE o.vendor_id = v.id AND o.status IN ('paid','in_production')) AS open FROM ds_vendors v WHERE v.active ORDER BY name")).rows;
     return vendorPage(c, null, {
       title: "廠商後台",
-      body: `<div class="alert alert-info small">測試期間：用管理密碼進來，選一家廠商看它的畫面。之後接登入後，每家廠商用自己的帳號登入，只看得到自己的訂單。</div>
-      <div class="ds-list">${vs.map((v) => `<a class="ds-line" href="/vendor/${esc(v.id)}"><div class="flex-grow-1">${esc(v.name)}</div><span>待處理 ${v.open} 筆</span></a>`).join("") || `<div class="ds-empty">還沒有合作中的廠商。<a href="/admin/vendors">新增廠商</a></div>`}</div>`,
+      body: `${pageHead("廠商後台", { sub: "測試期間以管理密碼登入後選擇廠商；正式啟用後，各廠商以自己的帳號登入，僅能檢視自己的訂單。" })}
+      <div class="ds-list">${vs.map((v) => `<a class="ds-line" href="/vendor/${esc(v.id)}"><div class="flex-grow-1 ds-line-t">${esc(v.name)}</div><span>待處理 ${v.open} 筆</span></a>`).join("") || `<div class="ds-empty">尚無合作中的廠商。<a href="/admin/vendors">新增廠商</a></div>`}</div>`,
     });
   });
 
@@ -61,40 +61,40 @@ export function mountVendor(web: Hono<any>, app: App) {
     const left = `<div class="ds-list">${
       list.rows
         .map(
-          (o) => `<a class="ds-line ${o.id === id ? "on" : ""}" href="/vendor/${esc(v.id)}?${done ? "done=1&" : ""}id=${esc(o.id)}"><div class="flex-grow-1"><div class="fw-semibold">${esc(o.order_no)}</div><div class="small text-muted">付款 ${fmtTime(o.paid_at ?? o.created_at)}</div></div>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</a>`,
+          (o) => `<a class="ds-line ${o.id === id ? "on" : ""}" href="/vendor/${esc(v.id)}?${done ? "done=1&" : ""}id=${esc(o.id)}"${o.id === id ? ' aria-current="true"' : ""}><div class="flex-grow-1"><div class="ds-line-t">${esc(o.order_no)}</div><div class="small text-muted">付款時間 ${fmtTime(o.paid_at ?? o.created_at)}</div></div>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</a>`,
         )
-        .join("") || `<div class="text-muted p-2">${done ? "還沒有出貨的訂單" : "目前沒有待處理的訂單"}</div>`
+        .join("") || `<div class="ds-empty">${done ? "尚無已出貨的訂單。" : "目前沒有待處理的訂單。"}</div>`
     }</div>`;
-    let right = `<div class="ds-empty">從左邊選一筆訂單。</div>`;
+    let right = `<div class="ds-empty">請由左側選擇訂單。</div>`;
     const o = id ? await vendorOrder(v.id, id) : null;
     if (o) {
       const items = (await app.db.query("SELECT * FROM ds_order_items WHERE order_id = $1", [o.id])).rows;
       const store = o.ship_store;
       const moves = VENDOR_MOVES.filter(([from]) => from === o.status);
-      right = `<div class="ds-panel"><div class="d-flex justify-content-between"><h2 class="h5">${esc(o.order_no)}</h2>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</div>
-        <div class="small"><div class="text-muted">出貨資料</div>${esc(o.buyer_name)}・${esc(o.buyer_phone)}<br>${SHIP_LABEL[o.ship_method as ShipMethod]}：${store ? `${esc(store.name)}（店號 ${esc(store.id)}）` : esc(o.ship_address ?? "")}</div></div>
-        <div class="ds-panel mt-3"><h3 class="h6">要做的東西</h3>${items
+      right = `<div class="ds-panel"><div class="ds-panel-head"><h2 class="ds-h2 mb-0">訂單 ${esc(o.order_no)}</h2>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</div>
+        <div><div class="small text-muted">出貨資料</div>${esc(o.buyer_name)}・${esc(o.buyer_phone)}<br>${SHIP_LABEL[o.ship_method as ShipMethod]}：${store ? `${esc(store.name)}（店號 ${esc(store.id)}）` : esc(o.ship_address ?? "")}</div></div>
+        <div class="ds-panel mt-3"><h3 class="ds-h3">製作項目</h3>${items
           .map((i) => {
             const files = (i.print_spec?.files ?? []) as { label: string; id: string }[];
             return `<div class="ds-line align-items-start"><img class="ds-line-img" src="/admin/orders/${esc(o.id)}/items/${esc(i.id)}/preview.png" alt=""><div class="flex-grow-1">
-            <div class="fw-semibold">${esc(i.product_snapshot.name)} × ${i.qty}</div><div class="small text-muted">${esc(i.variant_name ?? "")}</div>
+            <div class="ds-line-t">${esc(i.product_snapshot.name)} × ${i.qty}</div><div class="small text-muted">${esc(i.variant_name ?? "")}</div>
             <div class="d-flex flex-wrap gap-2 mt-2">${files.map((f) => `<a class="btn btn-sm btn-outline-primary" href="/files/${esc(f.id)}?download=${esc(o.order_no)}">下載 ${esc(f.label)}</a>`).join("")}
             <form method="post" action="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/print"><button class="btn btn-sm btn-outline-secondary" data-busy="產生中…">${files.length ? "重新產生印刷檔" : "產生印刷檔"}</button></form>
-            ${i.product_snapshot.mode === "beads" ? `<a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly" target="_blank" rel="noopener noreferrer">組裝單</a><a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly?format=csv">CSV</a>` : ""}
+            ${i.product_snapshot.mode === "beads" ? `<a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly" target="_blank" rel="noopener noreferrer">檢視組裝單</a><a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly?format=csv">下載組裝單 CSV</a>` : ""}
             </div></div></div>`;
           })
           .join("")}</div>
         ${
           moves.length
-            ? `<form method="post" action="/vendor/${esc(v.id)}/orders/${esc(o.id)}/status" class="ds-panel mt-3 vstack gap-2"><h3 class="h6">回報進度</h3>
-          ${moves[0]![1] === "shipped" ? `<input class="form-control" name="tracking_no" required maxlength="40" placeholder="物流單號（必填）">` : ""}
+            ? `<form method="post" action="/vendor/${esc(v.id)}/orders/${esc(o.id)}/status" class="ds-panel mt-3 vstack gap-2"><h3 class="ds-h3">回報進度</h3>
+          ${moves[0]![1] === "shipped" ? `<label class="form-label mb-0" for="vd-trk">物流單號</label><input class="form-control" id="vd-trk" name="tracking_no" required maxlength="40">` : ""}
           <input type="hidden" name="to" value="${moves[0]![1]}">
-          <button class="btn btn-primary" data-busy="送出中…">${moves[0]![1] === "in_production" ? "開始製作" : "已出貨"}</button>
-          <div class="small text-muted">做錯或有問題請聯絡店家，店家可以在後台調整。</div></form>`
+          <div><button class="btn btn-primary" data-busy="送出中…" data-ask="${moves[0]![1] === "in_production" ? "確定要將此訂單回報為「製作中」嗎？買家將於訂單頁看到此狀態。" : "確定要將此訂單回報為「已出貨」嗎？買家將於訂單頁看到物流單號。"}" data-ask-ok="${moves[0]![1] === "in_production" ? "回報製作中" : "回報已出貨"}">${moves[0]![1] === "in_production" ? "回報開始製作" : "回報已出貨"}</button></div>
+          <div class="form-text mt-0">回報後如需更正，請聯絡店家由後台調整。</div></form>`
             : ""
         }`;
     }
-    return vendorPage(c, v, { title: `${v.name}｜廠商後台`, crumbs: [{ label: v.name }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: `<div class="ds-split"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${right}</section></div>` });
+    return vendorPage(c, v, { title: `${v.name}｜廠商後台`, crumbs: [{ label: v.name }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: `${pageHead(done ? "已出貨" : "待處理訂單", { sub: `${v.name}，共 ${list.rows.length} 筆。` })}<div class="ds-split"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${right}</section></div>` });
   });
 
   web.post("/vendor/:vid/orders/:oid/items/:item/print", async (c) => {
@@ -105,7 +105,7 @@ export function mountVendor(web: Hono<any>, app: App) {
     const r = await generatePrintFiles(app, o, it);
     const v = await getVendor(vid);
     await app.audit.record({ actor: passwordActor(), action: `廠商後台產生印刷檔（${v?.name ?? ""}）`, entity: { type: "order", id: oid, label: o.order_no } });
-    return c.redirect(`/vendor/${vid}?id=${oid}&ok=${encodeURIComponent(`已產生 ${r.files.length} 個檔`)}`, 303);
+    return c.redirect(`/vendor/${vid}?id=${oid}&ok=${encodeURIComponent(`已產生 ${r.files.length} 個印刷檔`)}`, 303);
   });
 
   web.get("/vendor/:vid/orders/:oid/items/:item/assembly", async (c) => {
@@ -127,15 +127,15 @@ export function mountVendor(web: Hono<any>, app: App) {
     const form = await c.req.parseBody();
     const to = String(form.to) as OrderStatus;
     const move = VENDOR_MOVES.find(([f, t]) => f === o.status && t === to);
-    if (!move) return c.redirect(`/vendor/${vid}?id=${oid}&e=${encodeURIComponent("這筆訂單的狀態剛變了，請重新整理")}`, 303);
+    if (!move) return c.redirect(`/vendor/${vid}?id=${oid}&e=${encodeURIComponent("此訂單的狀態已變更，請重新整理。")}`, 303);
     const tracking = String(form.tracking_no ?? "").trim().slice(0, 40);
-    if (to === "shipped" && !tracking) return c.redirect(`/vendor/${vid}?id=${oid}&e=${encodeURIComponent("請填物流單號")}`, 303);
+    if (to === "shipped" && !tracking) return c.redirect(`/vendor/${vid}?id=${oid}&e=${encodeURIComponent("請填寫物流單號。")}`, 303);
     const u = await app.db.query(`UPDATE ds_orders SET status = $3, ${to === "shipped" ? "tracking_no = $4," : ""} updated_at = now() WHERE id = $1 AND status = $2`, to === "shipped" ? [oid, o.status, to, tracking] : [oid, o.status, to]);
-    if (!u.rowCount) return c.redirect(`/vendor/${vid}?id=${oid}&e=${encodeURIComponent("這筆訂單的狀態剛變了，請重新整理")}`, 303);
+    if (!u.rowCount) return c.redirect(`/vendor/${vid}?id=${oid}&e=${encodeURIComponent("此訂單的狀態已變更，請重新整理。")}`, 303);
     const v = await getVendor(vid);
     await app.db.query("INSERT INTO ds_order_events (order_id, actor, from_status, to_status, message) VALUES ($1,$2,$3,$4,$5)", [oid, `廠商 ${v?.name ?? ""}`, o.status, to, tracking ? `物流單號 ${tracking}` : ""]);
     await app.audit.record({ actor: passwordActor(), action: `廠商回報進度（${v?.name ?? ""}）`, entity: { type: "order", id: oid, label: o.order_no }, before: { status: STATUS_LABEL[o.status as OrderStatus] }, after: { status: STATUS_LABEL[to] } });
-    return c.redirect(`/vendor/${vid}?id=${oid}&ok=${encodeURIComponent(`已改成「${STATUS_LABEL[to]}」`)}`, 303);
+    return c.redirect(`/vendor/${vid}?id=${oid}&ok=${encodeURIComponent(`已回報為「${STATUS_LABEL[to]}」`)}`, 303);
   });
 
   // 排程：付款期限過了自動取消並加回庫存（Vercel Cron 帶 CRON_SECRET）
@@ -145,7 +145,7 @@ export function mountVendor(web: Hono<any>, app: App) {
     const r = await app.db.query("UPDATE ds_orders SET status = 'payment_expired', updated_at = now() WHERE status = 'pending_payment' AND pay_deadline < now() RETURNING id");
     for (const row of r.rows) {
       await restock(app, row.id);
-      await app.db.query("INSERT INTO ds_order_events (order_id, actor, from_status, to_status, message) VALUES ($1,'系統','pending_payment','payment_expired','付款期限已過，自動取消')", [row.id]);
+      await app.db.query("INSERT INTO ds_order_events (order_id, actor, from_status, to_status, message) VALUES ($1,'系統','pending_payment','payment_expired','付款期限已過，系統自動取消')", [row.id]);
     }
     return c.json({ expired: r.rows.length });
   });

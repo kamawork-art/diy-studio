@@ -1,11 +1,11 @@
-// 頁面外框共用模組 layout 1.6.0（規範第十節第 28、41、42 點；正本規則在專案文件「共用介面模式」第一～三、八、九、十二節）。
+// 頁面外框共用模組 layout 1.9.0（規範第十節第 28、41、42 點；正本規則在專案文件「共用介面模式」第一～三、八、九、十二節）。
 // 純函式產生 HTML 字串：不用 Node 專用功能、不綁框架。各系統傳自己的設定（名稱、分頁、選單、底部連結），版面結構大家一樣。
-// 樣式在共用主題 kama-theme.css 1.9.0（第 8～12、15、16 節）；外觀各系統在共用主題後面再載入自己的樣式檔（第八節）。
+// 樣式在共用主題 kama-theme.css 1.11.0（第 8～12、15～18 節）；外觀各系統在共用主題後面再載入自己的樣式檔（第八節）。
 
 import { DEFAULT_LANG, HTML_LANG, STRINGS, isLang, stringsFor, type Lang, type LanguageLink, type Strings } from './strings.js';
 export * from './strings.js';
 
-export const LAYOUT_VERSION = '1.6.0';
+export const LAYOUT_VERSION = '1.10.0';
 /** 頁內分頁（1.5.0，第十二節）：超過 SUBTAB_LIMIT＋1 個時，前 SUBTAB_LIMIT 個直接顯示，其餘收進「更多 ▾」 */
 export const SUBTAB_LIMIT = 5;
 /** 一套線條圖示的名稱（1.5.0；樣式在共用主題 1.9.0 第 16 節）。NavLink 的 icon 寫 'i:名稱' 就會用這套。 */
@@ -69,6 +69,80 @@ export interface SwitchEntries {
   footer: LinkGroup | null;
 }
 
+/**
+ * 1.7.0 結構外觀（規範第十節第 49 點）：最高管理者在後台「外觀」頁選的結構設定，只給固定選項、只影響前台。
+ * 做法：外觀模組存設定值，每頁交給 `PageOptions.look`；layout 檢查過（白名單＋系統登記）才寫成 `<body data-kama-*>`，樣式在共用主題 1.10.0 第 17 節。
+ * 系統管理畫面（area: 'admin'）和 `base: true` 的頁一律基準外觀，不吃 look、不載外觀樣式。
+ */
+export const LOOK_OPTIONS = {
+  /** 內容最大寬度：1200px、1440px、貼滿 */
+  width: ['1200', '1440', 'full'],
+  /** 間距密度：緊湊、標準、寬鬆、很寬 */
+  density: ['compact', 'standard', 'roomy', 'wide'],
+  /** 選單「選中」的樣子：顏色變、前面加色塊、和內容頁相連、只變文字顏色、加符號、加底線 */
+  nav: ['bg', 'bar', 'join', 'text', 'mark', 'line'],
+  /** 選單項目圖示：on＝照連結有沒有給 icon、off＝不顯示 */
+  navIcons: ['on', 'off'],
+  /** 1.8.0 版式（只在電腦寬度 ≥992px）：選單在上、在左（接在頂列下面）、左整欄、右整欄。不做「左右都有」 */
+  frame: ['top', 'left', 'left-full', 'right-full'],
+  /** 1.10.0 四周留白（使用者 12-22：外層淺灰底、內容收在圓角面板、留多少可調；同意用滑桿）：0～64px，每 4px 一格 */
+  inset: ['0', '4', '8', '12', '16', '20', '24', '28', '32', '36', '40', '44', '48', '52', '56', '60', '64'],
+  /** 1.10.0 三欄式：on＝頁面有給右欄（PageOptions.aside）時，畫成「內容＋右欄」（≥1280px 並排，以下放到內容下面） */
+  aside: ['on', 'off'],
+} as const;
+
+/** 1.8.0：主要位置上限（給 arrange 1.3.0 的 view(…, { topLimit })）：選單在上 6 個、側欄 10 個（暫定，#A-72） */
+export const NAV_LIMIT = { top: 6, side: 10 } as const;
+/** 1.8.0：這個 look 的選單是在上（'top'）還是側欄（'side'）。給 arrange 1.3.0 的 frame */
+export const navFrame = (look?: Look | null): 'top' | 'side' => (look?.frame && look.frame !== 'top' ? 'side' : 'top');
+export const navLimit = (look?: Look | null) => NAV_LIMIT[navFrame(look)];
+export type LookKey = keyof typeof LOOK_OPTIONS;
+export type Look = { [K in LookKey]?: (typeof LOOK_OPTIONS)[K][number] };
+/** 系統登記自己支援哪些結構選項（沒登記的選項、沒登記的系統，一律不套用） */
+export type LookSupport = { [K in LookKey]?: readonly (typeof LOOK_OPTIONS)[K][number][] };
+
+/** 檢查結構設定：只收白名單裡的值、又有被系統登記的；其他一律丟掉（不丟錯） */
+export function parseLook(input: unknown, support?: LookSupport | null): Look {
+  const out: Record<string, string> = {};
+  if (!input || typeof input !== 'object' || !support) return {};
+  for (const k of Object.keys(LOOK_OPTIONS) as LookKey[]) {
+    const v = (input as Record<string, unknown>)[k];
+    const ok = (LOOK_OPTIONS[k] as readonly string[]).includes(String(v)) && (support[k] as readonly string[] | undefined)?.includes(String(v));
+    if (typeof v === 'string' && ok) out[k] = v;
+  }
+  return out as Look;
+}
+
+/** 這個系統登記過、後台「外觀」頁可以顯示的結構選項（白名單 ∩ 登記） */
+export function lookSupportOf(cfg: Pick<LayoutConfig, 'lookSupport'>): Required<{ [K in LookKey]: string[] }> {
+  const r: Record<string, string[]> = {};
+  for (const k of Object.keys(LOOK_OPTIONS) as LookKey[]) r[k] = (LOOK_OPTIONS[k] as readonly string[]).filter((v) => (cfg.lookSupport?.[k] as readonly string[] | undefined)?.includes(v));
+  return r as Required<{ [K in LookKey]: string[] }>;
+}
+
+/** 1.8.0：這頁會不會畫版式（頂列分頁型、登入了、有分頁、不是後台） */
+const hasFrame = (o: PageOptions) => !isBase(o) && o.shell !== 'workspace' && (o.area === 'user' || o.area === 'public') && !!o.user && (o.tabs ?? []).length > 0;
+/** 1.8.0：這頁實際畫出來是不是側欄版式 */
+const sideFrame = (cfg: LayoutConfig, o: PageOptions) => hasFrame(o) && navFrame(parseLook(o.look, cfg.lookSupport)) === 'side';
+
+/** 前台頁才套結構設定：系統管理畫面與 base 頁一律基準 */
+const isBase = (o: Pick<PageOptions, 'area' | 'base'>) => o.area === 'admin' || !!o.base;
+const lookAttrs = (cfg: LayoutConfig, o: PageOptions) => {
+  if (isBase(o)) return '';
+  const l: Record<string, string> = { ...parseLook(o.look, cfg.lookSupport) };
+  // 版式只給頂列分頁型、有分頁的前台頁（工作區型、登入頁、全螢幕頁、沒登入的公開頁不吃）
+  if (l.frame && !hasFrame(o)) delete l.frame;
+  // 1.10.0：右欄只在頁面真的有給、又選了三欄式時才寫（沒給右欄的頁跟以前一樣）
+  if (l.aside && !(l.aside === 'on' && o.aside)) delete l.aside;
+  const style = l.inset !== undefined ? ` style="--kama-inset:${l.inset}px"` : '';
+  return Object.entries(l).map(([k, v]) => ` data-kama-${k === 'navIcons' ? 'navicons' : k}="${v}"`).join('') + style;
+};
+/** 1.10.0：三欄式的右欄（選了 aside: on、頁面有給 aside 才畫）；不然照舊只有內容 */
+const withAside = (cfg: LayoutConfig, o: PageOptions, inner: string) =>
+  !isBase(o) && o.aside && parseLook(o.look, cfg.lookSupport).aside === 'on'
+    ? `<div class="kama-cols"><div class="kama-col-main">${inner}</div><aside class="kama-aside" aria-label="${esc(o.asideLabel ?? '輔助資訊')}">${o.aside}</aside></div>`
+    : inner;
+
 /** 整個系統固定的設定（每頁一樣） */
 export interface LayoutConfig {
   /** 系統名（頂列大字、網頁標題後綴、底部最下一行） */
@@ -86,7 +160,13 @@ export interface LayoutConfig {
    */
   homeSection?: string;
   /** 載入的樣式（順序：Bootstrap → 共用主題 → 系統自己的樣式檔）與小腳本 */
-  assets?: { bootstrap?: string; theme?: string; css?: string[]; js?: string[] };
+  assets?: {
+    bootstrap?: string; theme?: string; css?: string[]; js?: string[];
+    /** 1.7.0：外觀模組的樣式檔（網址或多個）。放在 css 後面；系統管理畫面與 base 頁不載。舊的做法（把外觀樣式放進 css）照舊能用，但系統管理畫面也會載到 */
+    appearanceCss?: string | string[];
+  };
+  /** 1.7.0：這個系統支援哪些結構選項（登記）；沒登記的選項、沒登記的系統，PageOptions.look 一律不套用。例：{ width: ['1200', '1440', 'full'], nav: ['bg', 'line'] } */
+  lookSupport?: LookSupport;
   /** 底部最下一行右邊的小連結（預設隱私權政策 /privacy） */
   footLinks?: NavLink[];
   /** 登入頁網址（沒登入時頂列放「登入」） */
@@ -176,6 +256,20 @@ export interface PageOptions {
    * 每一項是同一頁在那個語言的網址；也會在 <head> 放 hreflang 連結。
    */
   languages?: LanguageLink[] | null;
+  /** 1.10.0：三欄式的右欄 HTML（已處理好的；放今天摘要、通知、快速動作這類輔助內容，不放主要內容）。外觀選了三欄式才會畫 */
+  aside?: string;
+  /** 1.10.0：右欄的名稱（給報讀軟體），預設「輔助資訊」 */
+  asideLabel?: string;
+  /** 1.7.0：結構外觀（外觀模組存的設定值）。只有前台頁、而且系統在 LayoutConfig.lookSupport 登記過的選項才會套用 */
+  look?: Look | null;
+  /** 1.7.0：基準頁，一律基準外觀（不載外觀樣式、不吃 look）。管理密碼救急登入頁（`/admin/login`）要給，前台被調壞時才進得去後台 */
+  base?: boolean;
+  /**
+   * 1.9.0：這一頁額外放進 `<head>` 的 HTML（已處理好、原樣插入），例如 seo 1.0.0 的 `seoHead(site, …) + jsonLd(site, …)`。
+   * 位置：`<meta charset>`／`viewport` 後面、樣式檔前面。裡面有 `<title>` 時 layout 不再輸出自己的 `<title>`；
+   * 裡面有 `hreflang` 連結時 layout 不再依 `languages` 輸出 hreflang（避免重複）。`LayoutConfig.head`（全系統）照舊放在最後。
+   */
+  head?: string;
 }
 
 /** 1.6.0：這一頁用的固定字（語言＋系統改的字） */
@@ -233,15 +327,25 @@ export function activeHref(tabs: NavLink[], path: string): string | null {
 }
 
 /** 頂列分頁。phoneMore(第幾個)：回 true 的手機不顯示（加 kama-tab-more，改放進帳號選單；1.3.0） */
-export function tabsHtml(tabs: NavLink[], path: string, cls = 'kama-tabs', phoneMore: (i: number) => boolean = () => false, s: Strings = ZH): string {
+export function tabsHtml(tabs: NavLink[], path: string, cls = 'kama-tabs', phoneMore: (i: number) => boolean = () => false, s: Strings = ZH, side?: { features: NavLink[] } | null): string {
   if (!tabs.length) return '';
-  const on = activeHref(tabs, path);
+  // 1.8.0 側欄版式：選中那項在分頁和「更多」裡一起找；平板寬度第 7 個起收進帳號選單（kama-tab-mid）
+  const more = side ? side.features.filter((f) => !tabs.some((t) => t.href === f.href)) : [];
+  const on = activeHref([...tabs, ...more], path);
+  const moreHtml = more.length
+    ? `<details class="kama-tabs-more"${more.some((f) => f.href.split(/[?#]/)[0] === on) ? ' open' : ''}><summary class="kama-tab">${esc(s.more)}</summary><div class="kama-tabs-more-list">${more
+        .map((t) => {
+          const act = on !== null && t.href.split(/[?#]/)[0] === on;
+          return `<a class="kama-tab${act ? ' active' : ''}" href="${esc(t.href)}"${act ? ' aria-current="page"' : ''}${linkAttrs(t)}>${t.icon ? `<span class="kama-tab-icon" aria-hidden="true">${icon(t)}</span>` : ''}<span>${label(t)}</span></a>`;
+        })
+        .join('')}</div></details>`
+    : '';
   return `<nav class="${cls}" aria-label="${esc(s.mainTabs)}">${tabs
     .map((t, i) => {
       const act = on !== null && t.href.split(/[?#]/)[0] === on;
-      return `<a class="kama-tab${act ? ' active' : ''}${phoneMore(i) ? ' kama-tab-more' : ''}" href="${esc(t.href)}"${act ? ' aria-current="page"' : ''}${linkAttrs(t)}>${t.icon ? `<span class="kama-tab-icon" aria-hidden="true">${icon(t)}</span>` : ''}<span>${label(t)}</span>${t.dot ? `<span class="kama-tab-dot">${t.dot > 99 ? '99+' : t.dot}</span>` : ''}</a>`;
+      return `<a class="kama-tab${act ? ' active' : ''}${phoneMore(i) ? ' kama-tab-more' : ''}${side && i >= NAV_LIMIT.top ? ' kama-tab-mid' : ''}" href="${esc(t.href)}"${act ? ' aria-current="page"' : ''}${linkAttrs(t)}>${t.icon ? `<span class="kama-tab-icon" aria-hidden="true">${icon(t)}</span>` : ''}<span>${label(t)}</span>${t.dot ? `<span class="kama-tab-dot">${t.dot > 99 ? '99+' : t.dot}</span>` : ''}</a>`;
     })
-    .join('')}</nav>`;
+    .join('')}${moreHtml}</nav>`;
 }
 
 export function avatarHtml(u: LayoutUser, s: Strings = ZH): string {
@@ -300,14 +404,19 @@ const moreAt = (o: PageOptions, admin: boolean) => {
   return (i: number) => i >= lim && i < n;
 };
 /** 帳號選單的「我的功能」區（1.3.0）：features ＋ 手機放不下的分頁（只在手機顯示，kama-acct-phone） */
-function featuresHtml(o: PageOptions, s: Strings = ZH): string {
+function featuresHtml(o: PageOptions, s: Strings = ZH, side = false): string {
   const f = o.features ?? [];
   const more = phoneOverflow(o).more.filter((t) => !f.some((x) => x.href === t.href));
+  // 1.8.0 側欄版式：平板寬度頂列放不下的分頁（第 7 個起）只在平板出現；我的功能在電腦寬度改放側欄「更多」，這裡不重複
+  const mid = side ? (o.tabs ?? []).slice(NAV_LIMIT.top).filter((t) => !f.some((x) => x.href === t.href)) : [];
   if (!f.length && !more.length) return '';
   const title = esc(o.featuresTitle ?? s.myFeatures);
-  const onlyPhone = !f.length ? ' kama-acct-phone' : '';
-  const phoneLinks = more.map((l) => `<a class="kama-acct-phone" href="${esc(l.href)}" role="menuitem"${linkAttrs(l)}>${icon(l) ? icon(l) + ' ' : ''}${label(l)}</a>`).join('');
-  return `<div class="kama-acct-sub kama-acct-feat${onlyPhone}" role="presentation">${title}</div>${menuLinks(f)}${phoneLinks}`;
+  const head = !f.length && !mid.length ? ' kama-acct-phone' : side ? ' kama-acct-f' : '';
+  const one = (l: NavLink, cls: string) => `<a class="${cls}" href="${esc(l.href)}" role="menuitem"${linkAttrs(l)}>${icon(l) ? icon(l) + ' ' : ''}${label(l)}</a>`;
+  const phoneLinks = more.map((l) => one(l, 'kama-acct-phone')).join('');
+  const midLinks = mid.map((l) => one(l, 'kama-acct-mid')).join('');
+  const feats = side ? f.map((l) => one(l, 'kama-acct-f')).join('') : menuLinks(f);
+  return `<div class="kama-acct-sub kama-acct-feat${head}" role="presentation">${title}</div>${feats}${phoneLinks}${midLinks}`;
 }
 
 /** 頂列右邊帳號區：鈴鐺（有才放）＋頭像名字身分＋下拉選單；選單最上面名字身分、個人頁、「🔒 管理員」區、最下面紅字登出。沒登入放「登入」。 */
@@ -334,7 +443,7 @@ export function accountHtml(cfg: LayoutConfig, o: PageOptions): string {
   const bellLabel = b ? b.label ?? (b.count ? s.pending(b.count) : s.noPending) : '';
   const bell = b ? `<a class="kama-acct-bell${b.count ? ' on' : ''}" href="${esc(b.href)}" title="${esc(bellLabel)}" aria-label="${esc(bellLabel)}">${o.shell === 'workspace' ? kamaIcon('bell') : '🔔'}${b.count ? `<span class="kama-acct-dot">${b.count > 99 ? '99+' : b.count}</span>` : ''}</a>` : '';
   const sec = menuSections(cfg, o);
-  const items = featuresHtml(o, s) + switchSectionsHtml(cfg, o, sec) + languagesMenuHtml(cfg, o, s);
+  const items = featuresHtml(o, s, sideFrame(cfg, o)) + switchSectionsHtml(cfg, o, sec) + languagesMenuHtml(cfg, o, s);
   const out = o.logout
     ? `<form method="post" action="${esc(o.logout.action)}">${o.logout.field ? `<input type="hidden" name="${esc(o.logout.field)}" value="${esc(o.logout.value ?? '')}">` : ''}<button class="kama-acct-out" role="menuitem">${esc(s.logout)}</button></form>`
     : '';
@@ -351,7 +460,7 @@ export function topbarHtml(cfg: LayoutConfig, o: PageOptions): string {
   const home = admin ? cfg.adminHome ?? cfg.home : cfg.home;
   const s = stringsOf(cfg, o);
   const burger = admin && tabs.length ? `<button class="kama-burger" type="button" aria-label="${esc(s.openMenu)}" aria-expanded="false" data-kama-burger>☰</button>` : '';
-  return `<header class="kama-topbar${admin ? ' kama-topbar-admin' : ''}">${burger}<a class="kama-brand" href="${esc(home)}"><span class="kama-brand-logo" aria-hidden="true">${esc(cfg.logo)}</span><span class="kama-brand-name"><small>${esc(admin ? s.sysAdmin : cfg.unit)}</small>${esc(cfg.name)}</span></a>${o.badge ? `<span class="badge kama-badge">${esc(o.badge)}</span>` : ''}${tabsHtml(tabs, o.path ?? '', admin ? 'kama-tabs kama-tabs-admin' : 'kama-tabs', moreAt(o, admin), s)}${accountHtml(cfg, o)}</header>`;
+  return `<header class="kama-topbar${admin ? ' kama-topbar-admin' : ''}">${burger}<a class="kama-brand" href="${esc(home)}"><span class="kama-brand-logo" aria-hidden="true">${esc(cfg.logo)}</span><span class="kama-brand-name"><small>${esc(admin ? s.sysAdmin : cfg.unit)}</small>${esc(cfg.name)}</span></a>${o.badge ? `<span class="badge kama-badge">${esc(o.badge)}</span>` : ''}${tabsHtml(tabs, o.path ?? '', admin ? 'kama-tabs kama-tabs-admin' : 'kama-tabs', moreAt(o, admin), s, sideFrame(cfg, o) ? { features: o.features ?? [] } : null)}${accountHtml(cfg, o)}</header>`;
 }
 
 /** 底部連結區：依身分給的欄＋切換欄；最下一行單位＋系統名、隱私權等小連結。全螢幕頁、登入頁不放。 */
@@ -372,11 +481,19 @@ const alertsHtml = (o: PageOptions) =>
 
 function headHtml(cfg: LayoutConfig, title: string, o: PageOptions = { title, area: 'user', body: '' }): string {
   const a = cfg.assets ?? {};
-  const alt = (o.languages ?? []).length > 1 ? (o.languages ?? []).map((l) => `<link rel="alternate" hreflang="${esc(l.code)}" href="${esc(l.href)}">`).join('') : '';
-  const css = [a.bootstrap ?? '/vendor/bootstrap/5.3.8/bootstrap.min.css', a.theme ?? '/kama-theme.css?v=1.9.0', ...(a.css ?? [])];
-  return `<!doctype html><html lang="${HTML_LANG[langOf(cfg, o)]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(title)}｜${esc(cfg.name)}</title>${css.map((h) => `<link rel="stylesheet" href="${esc(h)}">`).join('')}${alt}${cfg.head ?? ''}</head>`;
+  const extra = o.head ?? '';
+  // 1.9.0：head 自己給了 <title>、hreflang（seo 模組）時，layout 不重複輸出
+  const ownTitle = /<title[\s>]/i.test(extra);
+  const ownAlt = /<link\b[^>]*\bhreflang\s*=/i.test(extra);
+  const alt = !ownAlt && (o.languages ?? []).length > 1 ? (o.languages ?? []).map((l) => `<link rel="alternate" hreflang="${esc(l.code)}" href="${esc(l.href)}">`).join('') : '';
+  // 全系統的 cfg.head 裡若也寫了 description、robots，這頁 head 有給就以這頁為準（不重複）
+  const metaRe = (n: string) => new RegExp(`<meta\\b[^>]*\\bname\\s*=\\s*["']?${n}(?=["'\\s>])[^>]*>`, 'gi');
+  let sysHead = cfg.head ?? '';
+  for (const n of ['description', 'robots']) if (metaRe(n).test(extra)) sysHead = sysHead.replace(metaRe(n), '');
+  const css = [a.bootstrap ?? '/vendor/bootstrap/5.3.8/bootstrap.min.css', a.theme ?? '/kama-theme.css?v=1.12.0', ...(a.css ?? []), ...(isBase(o) ? [] : [a.appearanceCss ?? []].flat())];
+  return `<!doctype html><html lang="${HTML_LANG[langOf(cfg, o)]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer">${ownTitle ? '' : `<title>${esc(title)}｜${esc(cfg.name)}</title>`}${extra}${css.map((h) => `<link rel="stylesheet" href="${esc(h)}">`).join('')}${alt}${sysHead}</head>`;
 }
-const scripts = (cfg: LayoutConfig) => (cfg.assets?.js ?? ['/kama-layout.js?v=1.6.0']).map((s) => `<script src="${esc(s)}" defer></script>`).join('');
+const scripts = (cfg: LayoutConfig) => (cfg.assets?.js ?? ['/kama-layout.js?v=1.10.0']).map((s) => `<script src="${esc(s)}" defer></script>`).join('');
 
 /**
  * 頂列下面的路徑列（1.2.0）：第一段一般畫面是「🏠 首頁」、系統管理是「🔒 管理員」（連到各自的首頁），接著各段，最後一段是目前這頁。
@@ -471,13 +588,13 @@ export function page(cfg: LayoutConfig, o: PageOptions): string {
   const s = stringsOf(cfg, o);
   if (o.area === 'auth') {
     const links = cfg.footLinks ?? [{ href: '/privacy', label: s.privacy }];
-    return `${headHtml(cfg, o.title, o)}<body class="kama-auth${cls}"><main class="card kama-auth-card"><div class="kama-logo" aria-hidden="true">${esc(cfg.logo)}</div>${alertsHtml(o)}${o.body}${o.rescue ? rescueLogin({ lang: o.lang ?? cfg.lang, strings: { ...cfg.strings, ...o.strings }, ...o.rescue }) : ''}<p class="kama-auth-foot"><span>${esc(cfg.name)}</span>${links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l)}>${esc(l.label)}</a>`).join('')}</p>${languagesFootHtml(cfg, o, s)}</main>${scripts(cfg)}</body></html>`;
+    return `${headHtml(cfg, o.title, o)}<body class="kama-auth${cls}"${lookAttrs(cfg, o)}><main class="card kama-auth-card"><div class="kama-logo" aria-hidden="true">${esc(cfg.logo)}</div>${alertsHtml(o)}${o.body}${o.rescue ? rescueLogin({ lang: o.lang ?? cfg.lang, strings: { ...cfg.strings, ...o.strings }, ...o.rescue }) : ''}<p class="kama-auth-foot"><span>${esc(cfg.name)}</span>${links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l)}>${esc(l.label)}</a>`).join('')}</p>${languagesFootHtml(cfg, o, s)}</main>${scripts(cfg)}</body></html>`;
   }
-  if (o.area === 'full') return `${headHtml(cfg, o.title, o)}<body class="kama-app kama-full${cls}">${alertsHtml(o)}${o.body}${scripts(cfg)}</body></html>`;
+  if (o.area === 'full') return `${headHtml(cfg, o.title, o)}<body class="kama-app kama-full${cls}"${lookAttrs(cfg, o)}>${alertsHtml(o)}${o.body}${scripts(cfg)}</body></html>`;
   // 1.5.0 工作區型：左側欄＋（頂列路徑、內容、底部連結區）；登入了才有側欄
   if (o.shell === 'workspace' && o.user && o.area !== 'public')
-    return `${headHtml(cfg, o.title, o)}<body class="kama-app kama-ws${o.area === 'admin' ? ' kama-admin' : ''}${cls}"><div class="kama-shell">${sideHtml(cfg, o)}<div class="kama-main">${wsTopbarHtml(cfg, o)}<main class="kama-content">${alertsHtml(o)}${o.body}</main>${footerHtml(cfg, o)}</div></div>${scripts(cfg)}</body></html>`;
-  return `${headHtml(cfg, o.title, o)}<body class="kama-app${o.area === 'admin' ? ' kama-admin' : ''}${cls}">${topbarHtml(cfg, o)}${o.area === 'public' ? '' : crumbsHtml(cfg, o)}<main class="kama-content">${alertsHtml(o)}${o.body}</main>${footerHtml(cfg, o)}${scripts(cfg)}</body></html>`;
+    return `${headHtml(cfg, o.title, o)}<body class="kama-app kama-ws${o.area === 'admin' ? ' kama-admin' : ''}${cls}"${lookAttrs(cfg, o)}><div class="kama-shell">${sideHtml(cfg, o)}<div class="kama-main">${wsTopbarHtml(cfg, o)}<main class="kama-content">${withAside(cfg, o, alertsHtml(o) + o.body)}</main>${footerHtml(cfg, o)}</div></div>${scripts(cfg)}</body></html>`;
+  return `${headHtml(cfg, o.title, o)}<body class="kama-app${o.area === 'admin' ? ' kama-admin' : ''}${cls}"${lookAttrs(cfg, o)}>${topbarHtml(cfg, o)}${o.area === 'public' ? '' : crumbsHtml(cfg, o)}<main class="kama-content">${withAside(cfg, o, alertsHtml(o) + o.body)}</main>${footerHtml(cfg, o)}${scripts(cfg)}</body></html>`;
 }
 
 // ---------- 頁面內容的共用元件 ----------

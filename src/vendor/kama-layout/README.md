@@ -1,4 +1,10 @@
-# 頁面外框模組 layout 1.6.0
+# 頁面外框模組 layout 1.10.0
+
+## 1.10.0：四周留白、三欄式（使用者 12-22 13:06「我同意」用滑桿、「改」做三欄式；要搭配共用主題 1.12.0）
+- `look.inset`：`'0'`～`'64'`（每 4px 一格，後台用滑桿）。前台頁 `<body data-kama-inset="24" style="--kama-inset:24px">`，主題第 19 節把內容區畫成圓角白面板、四周淺灰；手機最多 12px。系統要在 `lookSupport.inset` 登記（可以直接給 `LOOK_OPTIONS.inset`）。
+- `look.aside`：`'on'`／`'off'`。**頁面要自己給右欄**：`page(cfg, { …, aside: '<div class="card">…</div>', asideLabel: '今天' })`；選了 on 又有給才畫成「內容＋右欄」（主題第 20 節：內容區 ≥900px 並排 300px、以下放到內容下面），沒給的頁跟以前一樣。右欄放今天摘要、通知、快速動作這類輔助內容，不放主要內容。
+- 系統管理畫面、`base: true` 的頁一律基準（不吃這兩個）。其他和 1.9.0 一樣，直接換檔；`assets.theme` 預設改成 `/kama-theme.css?v=1.12.0`、小腳本 `/kama-layout.js?v=1.10.0`（腳本內容沒變）。
+
 
 各系統的**版面結構**（頂列、帳號選單、底部連結區、手機底部分頁列、管理清單、📘 教學、LINE 加好友）由這個模組產生，大家一樣；**外觀**各系統在共用主題後面載入自己的樣式檔來改（共用介面模式第八節）。
 
@@ -100,3 +106,52 @@ return L.render(c, { ...,
 - 頁面元件也可以帶 `lang`：`subTabsHtml(tabs, path, { lang })`、`rescueLogin({ ..., lang })`、`lineAddFriend({ ..., lang })`、`splitList({ ..., lang })`、`saveButtons({ ..., lang })`。
 - 四種語言的字在 `strings.ts`（`STRINGS`）；想看哪幾個字、或要補別的語言，改那個檔案出新版。
 
+
+## 結構外觀（1.7.0；規範第十節第 49 點）
+
+最高管理者在後台「外觀」頁選的結構設定（內容寬度、間距密度、選單選中的樣子、選單圖示），由外觀模組存、layout 檢查後寫成 `<body data-kama-*>`，樣式在共用主題 1.10.0 第 17 節。**只影響前台**。
+
+```ts
+const cfg: LayoutConfig = {
+  /* …原本的… */
+  assets: { css: ['/system.css'], appearanceCss: ['/appearance.css?v=' + version] },   // 外觀樣式搬到這裡，後台才不會載到
+  lookSupport: { width: ['1200', '1440', 'full'], density: ['compact', 'standard', 'roomy', 'wide'], nav: ['bg', 'line'], navIcons: ['on', 'off'] }, // 登記：自己頁面在這些選項下的寬度檢查都過了才寫
+};
+page(cfg, { /* …原本的… */, look: await appearance.look() });          // 前台頁：look 是外觀模組存的設定值
+page(cfg, { area: 'auth', base: true, /* … */ });                          // 管理密碼救急登入頁：一律基準
+```
+- 沒給 `look`、或系統沒登記：和 1.6.0 完全一樣。`area: 'admin'` 的頁不吃 `look`、不載 `appearanceCss`。
+- 後台「外觀」頁要列哪些選項：`lookSupportOf(cfg)`（白名單 ∩ 登記）。
+- 每個選項上線前，系統要在那個選項下跑過自己主要頁面的 375、768、1280、1920 寬檢查：沒有左右捲動、頂列和內容切齊、選中那項看得出來。共用範例頁只測得到外框，測不到各系統自己的頁面。
+- 陰影外露 `--kama-shadow-out` 只加在共用主題自己的容器間距；系統自己用的 Bootstrap `gap-2`、`mb-3` 不會自動加（外觀模組選了會往右下露出陰影的造型時，系統這類地方要自己留位置）。
+- 手機（≤575px）底部分頁列不跟著變；右側欄、左右都有等版式在之後的版本。
+
+## 版式（1.8.0；規範第十節第 49 點）
+
+`look.frame`：`top`（選單在上，預設）、`left`（頂列在上、選單在左一欄）、`left-full`、`right-full`（選單一整欄到底）。**只在電腦寬度（≥992px）**，手機、平板照現況。
+
+```ts
+const look = await appearance.look();                                     // 例：{ frame: 'left-full', nav: 'bar' }
+const v = await arrange.view(user, 'nav', { scope, topLimit: navLimit(look) });          // 側欄 10 個、選單在上 6 個
+const n = nav(v, { frame: navFrame(look), topLimit: navLimit(look) });                 // 排版模式的欄名跟著換
+page(cfg, { /* … */, tabs: n.tabs, features: n.features, look });         // 側欄時 features 畫在側欄「更多」
+```
+- 要先登記：`lookSupport.frame: ['top', 'left', 'left-full', 'right-full']`（只登記自己頁面量過的）。
+- 側欄版式時，系統自己 `position: sticky; top: var(--kama-topbar-h)` 的東西在整欄版式會黏在最上面（主題把 `--kama-topbar-h` 設成 0）；`position: fixed` 貼左右邊的東西要自己讓開 `--kama-frame-w`（248px）。
+- 量測（共用範例頁 `frames.html`）：7 種寬度（375～1920）× 3 種側欄版式 × 6 種選中 × 3 種內容寬度 × 2 種密度：沒有左右捲動、側欄位置與寬度、內容不被蓋、9 個分頁都在、帳號選單在畫面內、選中看得出來（對比 ≥4.5）、卡片牆欄數、平板與手機照舊。
+
+## 每頁的 head（1.9.0；搭配 seo 1.0.0）
+
+開放系統的標題、說明、canonical、og、結構化資料由 seo 模組產生，交給 `head`：
+```ts
+import { defineSite, seoHead, jsonLd, ld } from './vendor/kama-seo/index.js';
+const site = defineSite({ name: '人寵舒途', origin: 'https://pet-travel-tau.vercel.app', ogImage: '/og/default.png', logo: '/logo-512.png' });
+return L.render(c, {
+  title: '協仁公園寵物專區', area: 'public', path: c.req.path,
+  head: seoHead(site, { title: '協仁公園寵物專區', description, path: c.req.path }) + jsonLd(site, [ld.breadcrumb(…), ld.localBusiness('Park', …)]),
+  body,
+});
+```
+- `head` 原樣插在 `<head>` 裡、樣式檔前面；**裡面有 `<title>` 時 layout 不再輸出自己的 `<title>`**，有 hreflang 時不重複輸出 `languages` 的 hreflang。
+- `title` 照舊要給（路徑列、沒給 head 的頁用得到）。
+- `head` 是已處理好的 HTML，不會跳脫；裡面用到資料要先跳脫（seo 模組已經做了）。
