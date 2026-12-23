@@ -1,10 +1,10 @@
 {
   "theme": {
-    "version": "1.9.0",
+    "version": "1.12.3",
     "file": "public/kama-theme.css"
   },
   "layout": {
-    "version": "1.6.0",
+    "version": "1.10.0",
     "dir": "src/vendor/kama-layout"
   },
   "core": {

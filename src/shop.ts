@@ -112,10 +112,10 @@ export async function priceDesign(db: Db, product: Product, design: Design, vari
   let unit = product.base_price;
   if (product.variants.some((v) => v.active)) {
     const v = product.variants.find((x) => x.id === variantId && x.active);
-    if (!v) issues.push({ level: "error", code: "variant_required", message: "請先選顏色或尺寸" });
+    if (!v) issues.push({ level: "error", code: "variant_required", message: "請先選擇款式。" });
     else {
       unit += v.price_delta;
-      if (v.stock !== null && v.stock <= 0) issues.push({ level: "error", code: "variant_out", message: `「${v.name}」已經賣完了` });
+      if (v.stock !== null && v.stock <= 0) issues.push({ level: "error", code: "variant_out", message: `「${v.name}」已售完。` });
     }
   }
   if (design.mode === "print" && product.mode === "print") {
@@ -127,7 +127,7 @@ export async function priceDesign(db: Db, product: Product, design: Design, vari
       total += view.layers.length;
       issues.push(...checkLayers(pv.printArea, view.layers).map((i) => ({ ...i, message: `${pv.name}：${i.message}` })));
     }
-    if (total === 0) issues.push({ level: "error", code: "empty", message: "還沒放任何圖片或文字" });
+    if (total === 0) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
     return { unitPrice: unit, issues };
   }
   if (design.mode === "beads" && product.mode === "beads") {
@@ -135,7 +135,7 @@ export async function priceDesign(db: Db, product: Product, design: Design, vari
     const s = summarizeBeads(design as BeadDesign, catalogFrom(parts), { ...(product.config as BeadsConfig), basePriceTwd: 0 });
     return { unitPrice: unit + s.priceTwd, issues: [...issues, ...s.issues], beadSummary: s };
   }
-  return { unitPrice: unit, issues: [{ level: "error", code: "mode_mismatch", message: "設計稿和產品不相符" }] };
+  return { unitPrice: unit, issues: [{ level: "error", code: "mode_mismatch", message: "設計稿與產品不相符。" }] };
 }
 
 export async function getSetting<T>(db: Db, key: string, dflt: T): Promise<T> {
@@ -161,8 +161,8 @@ export const DEFAULT_SHOP: ShopInfo = {
   servicePhone: "",
   payHoursCvs: 72,
   payDaysAtm: 3,
-  customNotice: "這是依你的設計客製製作的商品，製作後不適用七天鑑賞期（解除契約）。商品若有瑕疵或與設計不符，仍可聯絡客服處理。",
-  contentNotice: "我確認上傳的圖片與文字是我自己的作品或已取得授權，沒有侵害他人的著作權、商標或肖像，也不含違法內容；店家可以拒絕製作違規的設計。",
+  customNotice: "本商品依您的設計客製製作，製作後不適用七天鑑賞期（解除契約）。商品如有瑕疵或與設計不符，仍可聯絡客服處理。",
+  contentNotice: "本人確認上傳之圖片與文字為本人創作或已取得授權，未侵害他人之著作權、商標或肖像，且不含違法內容；店家得拒絕製作違規之設計。",
 };
 
 export const shippingRules = (db: Db) => getSetting<ShippingRules>(db, "shipping", DEFAULT_SHIPPING);

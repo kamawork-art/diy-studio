@@ -31,8 +31,8 @@ const S = {
   ],
   products: [
     {
-      id: "tote", slug: "tote", name: "客製帆布袋", mode: "print", price: 390, summary: "正背面都能印，放上你的照片或插畫", active: true, vendors: ["v1", "v2"],
-      desc: "厚磅棉質帆布袋，約 38 × 42 公分。可印範圍約 24 × 26 公分，正面、背面可以各自設計。",
+      id: "tote", slug: "tote", name: "客製帆布袋", mode: "print", price: 390, summary: "正面與背面皆可印製，可放上照片或插畫", active: true, vendors: ["v1", "v2"],
+      desc: "厚磅棉質帆布袋，約 38 × 42 公分。可印範圍約 24 × 26 公分，正面與背面可分別設計。",
       variants: [{ id: "ivory", name: "米白", delta: 0, stock: null }, { id: "black", name: "黑色", delta: 30, stock: 5 }],
       views: [
         { id: "front", name: "正面", blankFileId: "blank-ivory", blankWidthMm: 380, blankHeightMm: 420, printArea: area("front") },
@@ -40,8 +40,8 @@ const S = {
       ],
     },
     {
-      id: "beads", slug: "beads", name: "串珠手鍊", mode: "beads", price: 150, summary: "自己挑珠子、排順序，加上名字字母", active: true, vendors: ["v2"],
-      desc: "選手圍、一顆一顆排珠子，可以加字母珠拼名字，也能把照片印在吊牌上。",
+      id: "beads", slug: "beads", name: "串珠手鍊", mode: "beads", price: 150, summary: "自選珠子與排列順序，可加入姓名字母", active: true, vendors: ["v2"],
+      desc: "選擇手圍後逐顆排列珠子，可加入字母珠拼出姓名，亦可將照片印製於吊牌。",
       variants: [], cfg: { easeMinMm: 10, easeMaxMm: 25, maxSlots: 60, wristMinMm: 130, wristMaxMm: 210 },
     },
   ],
@@ -63,7 +63,14 @@ const STATUS = { pending_payment: ["待付款", "warning"], paid: ["已付款", 
 const NEXT = { pending_payment: ["paid", "cancelled"], paid: ["in_production", "cancelled"], in_production: ["shipped"], shipped: ["arrived"], arrived: ["completed"], completed: [], cancelled: [] };
 const SHIP = { cvs_711: "7-ELEVEN 取貨", cvs_family: "全家取貨", home: "宅配到府" };
 const PAY = { credit: "信用卡", cvs_code: "超商代碼", atm: "ATM 轉帳" };
-const badge = (st) => `<span class="badge text-bg-${STATUS[st][1]}">${STATUS[st][0]}</span>`;
+const TONE_IC = { success: "✓", warning: "!", danger: "×", info: "i", primary: "•", secondary: "–" };
+const tag = (tone, text) => `<span class="ds-badge ds-badge-${tone}"><span class="ds-badge-ic" aria-hidden="true">${TONE_IC[tone] || "•"}</span>${text}</span>`;
+const badge = (st) => tag(STATUS[st][1], STATUS[st][0]);
+const ic = (n) => `<span class="kama-i kama-i-${n}" aria-hidden="true"></span>`;
+const head = (title, sub, actions) => `<div class="ds-head"><div class="ds-head-main"><h1 class="ds-h1">${title}</h1>${sub ? `<p class="ds-sub">${sub}</p>` : ""}</div>${actions ? `<div class="ds-head-actions">${actions}</div>` : ""}</div>`;
+const SET_TABS = [["admin-settings", "運費與付款"], ["admin-vendors", "廠商"], ["admin-services", "外部服務"]];
+const setTabs = (on) => `<nav class="kama-subtabs" aria-label="設定">${SET_TABS.map(([h, t]) => `<a class="kama-subtab ${on === h ? "active" : ""}" href="#${h}" ${on === h ? 'aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+const ask = (text, ok, danger) => window.dsAsk(text, ok, danger);
 const product = (id) => S.products.find((p) => p.id === id);
 const part = (id) => S.parts.find((p) => p.id === id);
 
@@ -93,21 +100,21 @@ function checkLayers(a, layers, viewName) {
   const op = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
   for (const l of layers) {
     const c = corners(l);
-    if (!overlap(c, op)) { out.push({ level: "error", message: `${viewName}：這個圖層完全在可印刷範圍外面` }); continue; }
-    if (!c.every((p) => p.x >= o.x - 1e-6 && p.y >= o.y - 1e-6 && p.x <= o.x + o.w + 1e-6 && p.y <= o.y + o.h + 1e-6)) out.push({ level: "warning", message: `${viewName}：有一部分超出可印刷範圍，超出的部分不會印` });
-    for (const z of a.noPrintZones) if (overlap(c, [{ x: z.x, y: z.y }, { x: z.x + z.width, y: z.y }, { x: z.x + z.width, y: z.y + z.height }, { x: z.x, y: z.y + z.height }])) { out.push({ level: "error", message: `${viewName}：壓到不能印的地方，請移開` }); break; }
-    if (l.type === "image") { const dpi = Math.min(l.pixelWidth / (l.widthMm / 25.4), l.pixelHeight / (l.heightMm / 25.4)); if (dpi < a.minDpi) out.push({ level: "warning", message: `${viewName}：圖片放太大，印出來可能模糊（約 ${Math.floor(dpi)} dpi）` }); }
+    if (!overlap(c, op)) { out.push({ level: "error", message: `${viewName}：此圖層完全位於可印刷範圍之外。` }); continue; }
+    if (!c.every((p) => p.x >= o.x - 1e-6 && p.y >= o.y - 1e-6 && p.x <= o.x + o.w + 1e-6 && p.y <= o.y + o.h + 1e-6)) out.push({ level: "warning", message: `${viewName}：部分內容超出可印刷範圍，超出部分不會印製。` });
+    for (const z of a.noPrintZones) if (overlap(c, [{ x: z.x, y: z.y }, { x: z.x + z.width, y: z.y }, { x: z.x + z.width, y: z.y + z.height }, { x: z.x, y: z.y + z.height }])) { out.push({ level: "error", message: `${viewName}：內容與禁印區重疊，請移開。` }); break; }
+    if (l.type === "image") { const dpi = Math.min(l.pixelWidth / (l.widthMm / 25.4), l.pixelHeight / (l.heightMm / 25.4)); if (dpi < a.minDpi) out.push({ level: "warning", message: `${viewName}：圖片放大後解析度不足，印製後可能模糊（約 ${Math.floor(dpi)} dpi）。` }); }
   }
   return out;
 }
 function priceOf(p, doc, variantId) {
   const issues = [];
   let unit = p.price;
-  if (p.variants.length) { const v = p.variants.find((x) => x.id === variantId); if (!v) issues.push({ level: "error", message: "請先選款式" }); else unit += v.delta; }
+  if (p.variants.length) { const v = p.variants.find((x) => x.id === variantId); if (!v) issues.push({ level: "error", message: "請先選擇款式。" }); else unit += v.delta; }
   if (p.mode === "print") {
     let n = 0;
     for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length; issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
-    if (!n) issues.push({ level: "error", code: "empty", message: "還沒放任何圖片或文字" });
+    if (!n) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
     return { price: unit, issues, beads: null };
   }
   const c = p.cfg; let len = 0;
@@ -115,9 +122,9 @@ function priceOf(p, doc, variantId) {
   if (cord) unit += cord.price; if (clasp) { unit += clasp.price; len += clasp.lengthMm; }
   for (const s of doc.slots) { const b = part(s.beadId); if (b) { len += b.lengthMm; unit += b.price; } }
   const min = doc.wristMm + c.easeMinMm, max = doc.wristMm + c.easeMaxMm;
-  if (!doc.slots.length) issues.push({ level: "error", code: "empty", message: "還沒放任何珠子" });
-  else if (len < min) issues.push({ level: "error", message: `還差約 ${Math.round((min - len) * 10) / 10} mm，請再加幾顆珠子` });
-  else if (len > max) issues.push({ level: "error", message: `多了約 ${Math.round((len - max) * 10) / 10} mm，請拿掉幾顆珠子` });
+  if (!doc.slots.length) issues.push({ level: "error", code: "empty", message: "尚未加入任何珠子。" });
+  else if (len < min) issues.push({ level: "error", message: `長度尚差約 ${Math.round((min - len) * 10) / 10} mm，請再加入珠子。` });
+  else if (len > max) issues.push({ level: "error", message: `長度超出約 ${Math.round((len - max) * 10) / 10} mm，請移除部分珠子。` });
   return { price: unit, issues, beads: { lengthMm: Math.round(len * 10) / 10, targetMinMm: min, targetMaxMm: max } };
 }
 
@@ -178,41 +185,42 @@ async function thumbOf(p, doc, variantId) {
 }
 
 // ───────── 畫面外框 ─────────
-const SHOP_TABS = [["home", "🛍️", "商品"], ["cart", "🛒", "購物車"], ["lookup", "🔎", "查訂單"]];
-const ADMIN_TABS = [["admin", "📊", "總覽"], ["admin-orders", "📦", "訂單"], ["admin-products", "👜", "產品"], ["admin-beads", "📿", "串珠零件"], ["admin-stickers", "🌟", "貼圖"], ["admin-vendors", "🏭", "廠商"], ["admin-settings", "⚙️", "設定"]];
+const SHOP_TABS = [["home", "grid", "商品"], ["cart", "box", "購物車"], ["lookup", "search", "訂單查詢"]];
+const ADMIN_TABS = [["admin", "layout", "總覽"], ["admin-orders", "file", "訂單"], ["admin-products", "box", "產品"], ["admin-beads", "grid", "串珠零件"], ["admin-stickers", "star", "貼圖"], ["admin-settings", "settings", "設定"]];
 function frame(area, active, crumbs, body) {
-  const tabs = area === "admin" ? ADMIN_TABS : area === "vendor" ? [["vendor", "📦", "廠商後台"]] : SHOP_TABS;
+  const tabs = area === "admin" ? ADMIN_TABS : area === "vendor" ? [["vendor", "file", "訂單"]] : SHOP_TABS;
   const cartN = S.cart.reduce((s, i) => s + i.qty, 0);
   return `<header class="pt-top"><div class="pt-wrap pt-top-in">
-    <a class="pt-brand" href="#${area === "shop" ? "home" : area === "vendor" ? "vendor" : "admin"}"><span class="pt-logo">✂️</span><span><small>${area === "admin" ? "系統管理" : area === "vendor" ? "廠商後台" : "客製小物"}</small><b>DIY 工作室</b></span><span class="pt-chip">原型</span></a>
-    <nav class="pt-tabs">${tabs.map(([h, i, t]) => `<a href="#${h}" class="${active === h ? "on" : ""}" ${active === h ? 'aria-current="page"' : ""}>${i} ${t}${h === "cart" && cartN ? ` <span class="badge text-bg-primary">${cartN}</span>` : ""}</a>`).join("")}</nav>
-    <div class="pt-switch">${area === "shop" ? `<a class="btn btn-sm btn-outline-secondary" href="#admin">🔒 看後台</a>` : `<a class="btn btn-sm btn-outline-secondary" href="#home">🏠 購物頁面</a>${area === "admin" ? ` <a class="btn btn-sm btn-outline-secondary" href="#vendor">🏭 廠商後台</a>` : ` <a class="btn btn-sm btn-outline-secondary" href="#admin">🔒 系統管理</a>`}`}</div>
+    <a class="pt-brand" href="#${area === "shop" ? "home" : area === "vendor" ? "vendor" : "admin"}"><span class="pt-logo">DIY</span><span><small>${area === "admin" ? "系統管理" : area === "vendor" ? "廠商後台" : "客製小物"}</small><b>DIY 工作室</b></span><span class="pt-chip">原型</span></a>
+    <nav class="pt-tabs">${tabs.map(([h, i, t]) => `<a href="#${h}" class="${active === h ? "on" : ""}" ${active === h ? 'aria-current="page"' : ""}>${ic(i)} ${t}${h === "cart" && cartN ? ` <span class="badge text-bg-primary">${cartN}</span>` : ""}</a>`).join("")}</nav>
+    <div class="pt-switch">${area === "shop" ? `<a class="btn btn-sm btn-outline-secondary" href="#admin">🔒 系統管理</a>` : `<a class="btn btn-sm btn-outline-secondary" href="#home">購物頁面</a>${area === "admin" ? ` <a class="btn btn-sm btn-outline-secondary" href="#vendor">廠商後台</a>` : ` <a class="btn btn-sm btn-outline-secondary" href="#admin">🔒 系統管理</a>`}`}</div>
   </div></header>
   <main class="pt-wrap pt-main">${crumbs ? `<nav class="pt-crumbs">${crumbs}</nav>` : ""}${body}</main>
-  <footer class="pt-wrap pt-foot small text-muted">原型：資料都是假的，重新整理就會回到一開始；沒有真的付款、寄信或存檔。</footer>`;
+  <footer class="pt-wrap pt-foot small text-muted">本頁為原型：資料皆為範例，重新整理後將恢復初始狀態；不會實際付款、寄信或儲存。</footer>`;
 }
 const view = $("#view");
-function show(html) { view.innerHTML = html; window.scrollTo(0, 0); view.querySelector(".pt-tabs a.on")?.scrollIntoView({ block: "nearest", inline: "center" }); }
+function show(html) { view.innerHTML = html; window.scrollTo(0, 0); }
 const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), 2600); };
 
 // ───────── 買家頁面 ─────────
 const R = {};
-R.home = () => show(frame("shop", "home", "", `<section class="pt-hero"><div><h1>上傳你的圖片，做一個只屬於你的東西</h1><p>選商品，在線上排好圖片和文字，下單後交給工廠做好寄給你。不用登入也能買。</p></div></section>
+R.home = () => show(frame("shop", "home", "", `<section class="pt-hero"><div><h1>上傳圖片，製作專屬於您的客製商品</h1><p>選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div></section>
   <div class="pt-grid">${S.products.filter((p) => p.active).map((p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${p.mode === "print" ? `<img src="${files.get("blank-ivory")}" alt="">` : beadsArt()}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`).join("")}</div>`));
 function beadsArt() { const c = ["#f9c6d0", "#eef2f7", "#9b6dc6", "#eef2f7", "#d4a017"]; return `<svg viewBox="0 0 200 150" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return `<circle cx="${100 + 55 * Math.cos(a)}" cy="${75 + 55 * Math.sin(a)}" r="9" fill="${c[i % 5]}" stroke="#6b5b45"/>`; }).join("")}</svg>`; }
 
 function productPage(p) {
   return show(frame("shop", "home", `<a href="#home">商品</a> › ${esc(p.name)}`, `<div class="pt-two">
     <div class="pt-gallery">${p.mode === "print" ? `<img src="${files.get("blank-ivory")}" alt="">` : beadsArt()}</div>
-    <div><h1 class="h4">${esc(p.name)}</h1><div class="pt-price fs-5 mb-2">${money(p.price)} <small class="text-muted">起</small></div>
-      <p class="text-muted">${p.mode === "print" ? "上傳圖片或加文字，在袋子上拖曳、縮放、旋轉；正面、背面可以分開設計。" : "一顆一顆選珠子排順序，可以加字母珠、選手圍，也能放一張自己的照片做吊牌。"}</p>
+    <div><h1 class="ds-h1">${esc(p.name)}</h1><div class="pt-price fs-5 mb-2">${money(p.price)} <small class="text-muted">起</small></div>
+      <p class="text-muted">${p.mode === "print" ? "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。" : "可逐顆挑選珠子並排列順序，加入字母珠、選擇手圍，亦可於吊牌放置照片。"}</p>
       <p>${esc(p.desc)}</p>
       ${p.variants.length ? `<div class="form-label">選擇款式</div><div class="pt-chips mb-3">${p.variants.map((v, i) => `<label class="pt-chip-in"><input type="radio" name="variant" value="${v.id}" ${i === 0 ? "checked" : ""}><span>${esc(v.name)}${v.delta ? `（+${v.delta}）` : ""}</span></label>`).join("")}</div>` : ""}
-      <button class="btn btn-primary btn-lg" id="start">開始設計</button>
-      <p class="small text-muted mt-3">客製商品依你的設計製作，製作後不適用七天鑑賞期。</p></div></div>`));
+      <div class="ds-buy-inline"><button class="btn btn-primary btn-lg" id="start">開始設計</button></div>
+      <div class="ds-buybar"><div><div class="small text-muted">${esc(p.name)}</div><div class="ds-price">${money(p.price)} 起</div></div><button class="btn btn-primary" data-start="1">開始設計</button></div>
+      <p class="small text-muted mt-3">客製商品依您的設計製作，製作後不適用七天鑑賞期。</p></div></div>`));
 }
 document.addEventListener("click", (e) => {
-  if (e.target.id === "start") {
+  if (e.target.id === "start" || e.target.dataset?.start) {
     const p = product(location.hash.slice(3));
     const variantId = document.querySelector("input[name=variant]:checked")?.value || null;
     const id = nid("d");
@@ -227,7 +235,7 @@ R.design = () => {
   const d = S.designs.get(S.currentDesign);
   if (!d) return (location.hash = "home");
   const p = product(d.pid);
-  show(frame("shop", "home", `<a href="#home">商品</a> › <a href="#p-${p.id}">${esc(p.name)}</a> › 設計`, `<div id="ds-editor" class="ds-editor"></div>`));
+  show(frame("shop", "home", `<a href="#home">商品</a> › <a href="#p-${p.id}">${esc(p.name)}</a> › 設計`, `${head(`設計：${esc(p.name)}`)}<div id="ds-editor" class="ds-editor"></div>`));
   // 黑色款換黑色白胚
   const views = p.mode === "print" ? p.views.map((v) => ({ ...v, blankFileId: d.variantId === "black" ? "blank-black" : "blank-ivory" })) : null;
   window.__boot = {
@@ -244,11 +252,11 @@ R.design = () => {
 
 R.cart = () => {
   const sub = S.cart.reduce((s, l) => s + l.unit * l.qty, 0);
-  show(frame("shop", "cart", "購物車", S.cart.length ? `<div class="pt-two pt-two-side">
+  show(frame("shop", "cart", "購物車", head("購物車", S.cart.length ? `共 ${S.cart.reduce((s, i) => s + i.qty, 0)} 件商品。` : "") + (S.cart.length ? `<div class="pt-two pt-two-side">
     <div class="vstack gap-2">${S.cart.map((l) => `<div class="pt-line"><img src="${l.thumb}" alt=""><div class="flex-grow-1"><b>${esc(product(l.pid).name)}</b><div class="small text-muted">${l.variantId ? esc(product(l.pid).variants.find((v) => v.id === l.variantId)?.name) + "・" : ""}${money(l.unit)} × ${l.qty}</div></div>
-      <div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" data-qty="${l.id}" data-d="-1" aria-label="少一個">−</button><button class="btn btn-outline-secondary btn-sm" data-qty="${l.id}" data-d="1" aria-label="多一個">＋</button><button class="btn btn-outline-danger btn-sm" data-rm="${l.id}">移除</button></div></div>`).join("")}</div>
-    <div class="pt-panel"><div class="d-flex justify-content-between"><span>商品小計</span><b class="pt-price">${money(sub)}</b></div><div class="small text-muted mb-3">運費下一步算</div><a class="btn btn-primary w-100" href="#checkout">結帳</a></div></div>`
-    : `<div class="pt-empty">購物車是空的。<a href="#home">去挑商品</a></div>`));
+      <div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" data-qty="${l.id}" data-d="-1" >減少</button><button class="btn btn-outline-secondary btn-sm" data-qty="${l.id}" data-d="1" >增加</button><button class="btn btn-outline-danger btn-sm" data-rm="${l.id}">移除</button></div></div>`).join("")}</div>
+    <div class="pt-panel"><div class="d-flex justify-content-between"><span>商品小計</span><b class="pt-price">${money(sub)}</b></div><div class="small text-muted mb-3">運費將於結帳時計算。</div><a class="btn btn-primary w-100" href="#checkout">前往結帳</a></div></div>`
+    : `<div class="pt-empty">購物車內尚無商品。<a href="#home">前往選購</a></div>`)));
 };
 document.addEventListener("click", (e) => {
   const q = e.target.closest("[data-qty]"), rm = e.target.closest("[data-rm]");
@@ -259,40 +267,40 @@ document.addEventListener("click", (e) => {
 R.checkout = () => {
   if (!S.cart.length) return (location.hash = "cart");
   const sub = S.cart.reduce((s, l) => s + l.unit * l.qty, 0);
-  show(frame("shop", "cart", `<a href="#cart">購物車</a> › 結帳`, `<form id="co" class="pt-two pt-two-side" novalidate>
+  show(frame("shop", "cart", `<a href="#cart">購物車</a> › 結帳`, `${head("結帳")}<form id="co" class="pt-two pt-two-side" novalidate>
     <div class="vstack gap-3">
-      <div class="pt-panel"><h2 class="h6">收件人</h2><div class="row g-2"><div class="col-md-6"><label class="form-label" for="co-name">姓名</label><input class="form-control" id="co-name" required></div>
-        <div class="col-md-6"><label class="form-label" for="co-phone">手機</label><input class="form-control" id="co-phone" inputmode="numeric" placeholder="0912345678"></div>
+      <div class="pt-panel"><h2 class="ds-h2">收件人</h2><div class="row g-2"><div class="col-md-6"><label class="form-label" for="co-name">姓名</label><input class="form-control" id="co-name" required></div>
+        <div class="col-md-6"><label class="form-label" for="co-phone">手機號碼</label><input class="form-control" id="co-phone" inputmode="numeric" placeholder="例如：0912345678"></div>
         <div class="col-12"><label class="form-label" for="co-email">Email</label><input class="form-control" id="co-email" type="email"></div></div></div>
-      <div class="pt-panel"><h2 class="h6">寄送方式</h2><div class="pt-chips mb-2">${Object.entries(SHIP).map(([k, t], i) => `<label class="pt-chip-in"><input type="radio" name="ship" id="ship-${k}" value="${k}" ${i === 0 ? "checked" : ""}><span>${t}（${money(S.ship[k])}）</span></label>`).join("")}</div>
-        <div id="co-cvs"><button type="button" class="btn btn-outline-primary btn-sm" id="pick-store">選擇門市</button> <span id="store-name" class="small">還沒選門市</span><div class="small text-muted mt-1">正式版會打開綠界的門市地圖；原型直接幫你選一家範例門市。</div></div>
+      <div class="pt-panel"><h2 class="ds-h2">寄送方式</h2><div class="pt-chips mb-2">${Object.entries(SHIP).map(([k, t], i) => `<label class="pt-chip-in"><input type="radio" name="ship" id="ship-${k}" value="${k}" ${i === 0 ? "checked" : ""}><span>${t}（${money(S.ship[k])}）</span></label>`).join("")}</div>
+        <div id="co-cvs"><button type="button" class="btn btn-outline-primary btn-sm" id="pick-store">選擇門市</button> <span id="store-name" class="small">尚未選擇門市</span><div class="small text-muted mt-1">正式版將開啟綠界門市地圖；原型將直接帶入一家範例門市。</div></div>
         <div id="co-home" hidden><label class="form-label" for="co-addr">地址</label><input class="form-control" id="co-addr"></div></div>
-      <div class="pt-panel"><h2 class="h6">付款方式</h2><div class="pt-chips">${Object.entries(PAY).map(([k, t], i) => `<label class="pt-chip-in"><input type="radio" name="pay" id="pay-${k}" value="${k}" ${i === 0 ? "checked" : ""}><span>${t}</span></label>`).join("")}</div><div class="small text-muted mt-2">正式版會轉到綠界付款頁。</div></div>
+      <div class="pt-panel"><h2 class="ds-h2">付款方式</h2><div class="pt-chips">${Object.entries(PAY).map(([k, t], i) => `<label class="pt-chip-in"><input type="radio" name="pay" id="pay-${k}" value="${k}" ${i === 0 ? "checked" : ""}><span>${t}</span></label>`).join("")}</div><div class="small text-muted mt-2">正式版將前往綠界付款頁面。</div></div>
       <div class="pt-panel vstack gap-2">
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="agree1"> <span class="form-check-label">這是依你的設計客製製作的商品，製作後不適用七天鑑賞期。商品若有瑕疵或與設計不符，仍可聯絡客服處理。</span></label>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="agree2"> <span class="form-check-label">我確認上傳的圖片與文字是我自己的作品或已取得授權，沒有侵害他人的權利，也不含違法內容。</span></label>
-        <div class="small text-muted">這兩段是草稿，正式開賣前要請律師看。</div></div>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="agree1"> <span class="form-check-label">本商品依您的設計客製製作，製作後不適用七天鑑賞期。商品如有瑕疵或與設計不符，仍可聯絡客服處理。</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="agree2"> <span class="form-check-label">本人確認上傳的圖片與文字為本人作品或已取得授權，未侵害他人權利，亦不含違法內容。</span></label>
+        <div class="small text-muted">上述兩項為草稿，正式販售前須經律師確認。</div></div>
       <div id="co-err" class="alert alert-danger py-2" hidden></div>
     </div>
     <div class="pt-panel pt-sticky">${S.cart.map((l) => `<div class="d-flex justify-content-between small"><span>${esc(product(l.pid).name)} × ${l.qty}</span><span>${money(l.unit * l.qty)}</span></div>`).join("")}
       <hr><div class="d-flex justify-content-between"><span>商品</span><span>${money(sub)}</span></div><div class="d-flex justify-content-between"><span>運費</span><span id="co-fee"></span></div>
       <div class="d-flex justify-content-between fw-bold fs-5 mt-2"><span>合計</span><span id="co-total"></span></div>
-      <button class="btn btn-primary w-100 mt-3" id="co-go">確認下單</button></div></form>`));
+      <button class="btn btn-primary w-100 mt-3" id="co-go">送出訂單</button></div></form>`));
   const f = $("#co");
   const upd = () => { const m = f.querySelector("[name=ship]:checked").value; $("#co-cvs").hidden = m === "home"; $("#co-home").hidden = m !== "home"; $("#co-fee").textContent = money(S.ship[m]); $("#co-total").textContent = money(sub + S.ship[m]); };
   f.addEventListener("change", upd); upd();
-  $("#pick-store").onclick = () => { S.pickedStore = "範例門市（店號 000123）"; $("#store-name").innerHTML = `已選：<b>${S.pickedStore}</b>`; };
+  $("#pick-store").onclick = () => { S.pickedStore = "範例門市（店號 000123）"; $("#store-name").innerHTML = `已選擇：<b>${S.pickedStore}</b>`; };
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     const v = (id) => $(id).value.trim(), ship = f.querySelector("[name=ship]:checked").value, err = [];
-    if (!v("#co-name")) err.push("請填姓名"); if (!/^09\d{8}$/.test(v("#co-phone"))) err.push("手機要是 09 開頭的 10 碼"); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("#co-email"))) err.push("Email 格式不對");
-    if (ship === "home" && v("#co-addr").length < 6) err.push("請填完整地址"); if (ship !== "home" && !S.pickedStore) err.push("請選取貨門市");
-    if (!$("#agree1").checked || !$("#agree2").checked) err.push("請勾選兩項同意");
+    if (!v("#co-name")) err.push("請填寫姓名"); if (!/^09\d{8}$/.test(v("#co-phone"))) err.push("手機號碼須為 09 開頭的 10 碼數字"); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("#co-email"))) err.push("Email 格式不正確");
+    if (ship === "home" && v("#co-addr").length < 6) err.push("請填寫完整地址"); if (ship !== "home" && !S.pickedStore) err.push("請選擇取貨門市");
+    if (!$("#agree1").checked || !$("#agree2").checked) err.push("請勾選兩項同意事項");
     if (err.length) { $("#co-err").hidden = false; $("#co-err").textContent = err.join("；"); return; }
     const btn = $("#co-go"); btn.disabled = true; btn.textContent = "送出中…";
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     const o = { id: nid("o"), no: `DS261221${rnd(6)}`, code: rnd(8), status: "pending_payment", name: v("#co-name"), phone: v("#co-phone"), email: v("#co-email"), ship, store: ship === "home" ? "" : S.pickedStore, address: v("#co-addr"), pay: f.querySelector("[name=pay]:checked").value, vendor: null,
-      items: S.cart.map((l) => ({ pid: l.pid, name: product(l.pid).name, variant: product(l.pid).variants.find((x) => x.id === l.variantId)?.name || "", qty: l.qty, unit: l.unit, doc: l.doc, thumb: l.thumb })), fee: S.ship[ship], at: now(), tracking: "", events: [[now(), "買家", "下單"]], fresh: true };
+      items: S.cart.map((l) => ({ pid: l.pid, name: product(l.pid).name, variant: product(l.pid).variants.find((x) => x.id === l.variantId)?.name || "", qty: l.qty, unit: l.unit, doc: l.doc, thumb: l.thumb })), fee: S.ship[ship], at: now(), tracking: "", events: [[now(), "買家", "成立訂單"]], fresh: true };
     o.subtotal = sub; o.total = sub + o.fee;
     // 每個商品都能做的廠商只有一家時自動指定
     const common = o.items.map((i) => product(i.pid).vendors).reduce((a, b) => a.filter((x) => b.includes(x)));
@@ -306,22 +314,22 @@ R.order = () => {
   const o = S.orders.find((x) => x.id === S.currentOrder);
   if (!o) return (location.hash = "lookup");
   const code = o.fresh ? o.code : null; o.fresh = false;
-  show(frame("shop", "lookup", `<a href="#lookup">查訂單</a> › ${o.no}`, `${code ? `<div class="alert alert-success"><b>訂單已送出！</b> 訂單編號 <b>${o.no}</b>，查詢碼 <b class="pt-code">${code}</b><br><span class="small">查詢碼只顯示這一次。換手機時，用「訂單編號＋查詢碼＋手機末四碼」查。</span></div>` : ""}
-  <div class="pt-two pt-two-side"><div class="pt-panel"><div class="d-flex justify-content-between align-items-center mb-2"><h1 class="h5 mb-0">訂單 ${o.no}</h1>${badge(o.status)}</div>
-    ${o.status === "pending_payment" ? `<div class="pt-note mb-2">正式版這裡會有「去付款」，轉到綠界。原型可以按這顆假裝付款成功：<button class="btn btn-sm btn-primary" id="fake-pay">假裝付款成功</button></div>` : ""}
+  show(frame("shop", "lookup", `<a href="#lookup">訂單查詢</a> › ${o.no}`, `${code ? `<div class="alert alert-success"><b>訂單已成立。</b>訂單編號 <b>${o.no}</b>，查詢碼 <b class="pt-code">${code}</b><br><span class="small">查詢碼僅顯示一次，請妥善保存。於其他裝置查詢時，須輸入訂單編號、查詢碼與手機末四碼。</span></div>` : ""}
+  <div class="pt-two pt-two-side"><div class="pt-panel"><div class="d-flex justify-content-between align-items-center mb-2"><h1 class="ds-h1">訂單 ${o.no}</h1>${badge(o.status)}</div>
+    ${o.status === "pending_payment" ? `<div class="pt-note mb-2">正式版將於此處提供「前往付款」並轉至綠界；原型可點選下方按鈕模擬付款成功。<div class="mt-2"><button class="btn btn-primary" id="fake-pay">模擬付款成功</button></div></div>` : ""}
     ${o.tracking ? `<p>物流單號：<b>${esc(o.tracking)}</b></p>` : ""}
     ${o.items.map((i) => `<div class="pt-line">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div><b>${esc(i.name)}</b><div class="small text-muted">${i.variant ? esc(i.variant) + "・" : ""}${money(i.unit)} × ${i.qty}</div></div></div>`).join("")}
     <hr><div class="d-flex justify-content-between"><span>運費（${SHIP[o.ship]}）</span><span>${money(o.fee)}</span></div><div class="d-flex justify-content-between fw-bold"><span>合計</span><span>${money(o.total)}</span></div></div>
-    <div class="pt-panel"><h2 class="h6">進度</h2>${timeline(o)}</div></div>`));
-  const fp = $("#fake-pay"); if (fp) fp.onclick = () => { move(o, "paid", "綠界", "付款成功（原型）"); R.order(); toast("已付款，這筆訂單出現在後台「已付款待製作」"); };
+    <div class="pt-panel"><h2 class="ds-h2">處理進度</h2>${timeline(o)}</div></div>`));
+  const fp = $("#fake-pay"); if (fp) fp.onclick = () => { move(o, "paid", "綠界", "付款成功（原型）"); R.order(); toast("已付款；此訂單已列入系統管理的「已付款待製作」。"); };
 };
 const timeline = (o) => `<ol class="pt-tl">${o.events.map(([t, who, msg]) => `<li><span class="text-muted small">${t}</span> <span class="small">${esc(who)}</span> ${esc(msg)}</li>`).join("")}</ol>`;
 function move(o, to, who, msg) { o.events.push([now(), who, `${STATUS[to][0]}${msg ? "：" + msg : ""}`]); o.status = to; }
 
-R.lookup = () => show(frame("shop", "lookup", "查訂單", `<div class="pt-two"><div class="pt-panel"><h2 class="h6">用訂單編號查</h2><form id="lk" class="vstack gap-2">
-  <input class="form-control" id="lk-no" placeholder="訂單編號（DS 開頭）" aria-label="訂單編號"><input class="form-control" id="lk-code" placeholder="查詢碼" aria-label="查詢碼"><input class="form-control" id="lk-p4" placeholder="手機末四碼" inputmode="numeric" aria-label="手機末四碼">
-  <div class="small text-muted">試試看範例：DS261220K7PQ2M／8F3K2Q9A／0001</div><div id="lk-err" class="text-danger small" hidden>找不到這筆訂單，請確認三個欄位</div><button class="btn btn-primary">查詢</button></form></div>
-  <div class="pt-panel"><h2 class="h6">這台裝置下過的訂單</h2>${S.orders.filter((o) => !o.name.includes("範例")).map((o) => `<a class="pt-line" href="#order" data-open="${o.id}"><div class="flex-grow-1">${o.no}<div class="small text-muted">${o.at}・${money(o.total)}</div></div>${badge(o.status)}</a>`).join("") || `<div class="text-muted">還沒有。</div>`}</div></div>`));
+R.lookup = () => show(frame("shop", "lookup", "訂單查詢", `${head("訂單查詢")}<div class="pt-two"><div class="pt-panel"><h2 class="ds-h2">以訂單編號查詢</h2><form id="lk" class="vstack gap-2">
+  <label class="form-label mb-0" for="lk-no">訂單編號</label><input class="form-control" id="lk-no" placeholder="例如：DS261220K7PQ2M"><label class="form-label mb-0" for="lk-code">查詢碼</label><input class="form-control" id="lk-code" placeholder="例如：8F3K2Q9A"><label class="form-label mb-0" for="lk-p4">手機末四碼</label><input class="form-control" id="lk-p4" placeholder="例如：0001" inputmode="numeric">
+  <div class="small text-muted">原型可使用上方範例值查詢。</div><div id="lk-err" class="text-danger small" hidden>查無此訂單，請確認三個欄位是否正確。</div><div><button class="btn btn-primary">查詢訂單</button></div></form></div>
+  <div class="pt-panel"><h2 class="ds-h2">此裝置的訂單</h2>${S.orders.filter((o) => !o.name.includes("範例")).map((o) => `<a class="pt-line" href="#order" data-open="${o.id}"><div class="flex-grow-1"><div class="ds-line-t">${o.no}</div><div class="small text-muted">${o.at}・${money(o.total)}</div></div>${badge(o.status)}</a>`).join("") || `<div class="text-muted">尚無訂單。</div>`}</div></div>`));
 document.addEventListener("click", (e) => { const a = e.target.closest("[data-open]"); if (a) S.currentOrder = a.dataset.open; });
 document.addEventListener("submit", (e) => {
   if (e.target.id !== "lk") return; e.preventDefault();
@@ -334,9 +342,9 @@ document.addEventListener("submit", (e) => {
 const split = (left, right) => `<div class="pt-split"><aside>${left}</aside><section>${right}</section></div>`;
 R.admin = () => {
   const by = (s) => S.orders.filter((o) => o.status === s).length;
-  const tile = (n, label, tone, f) => `<a class="pt-tile pt-tone-${tone}" href="#admin-orders" data-filter="${f}"><b>${n}</b><span>${label}</span></a>`;
-  show(frame("admin", "admin", "", `<div class="pt-tiles">${tile(by("pending_payment"), "待付款", "warning", "pending_payment")}${tile(by("paid"), "已付款待製作", "primary", "paid")}${tile(by("in_production"), "製作中", "info", "in_production")}${tile(S.orders.filter((o) => !o.vendor && ["paid", "in_production"].includes(o.status)).length, "還沒指定廠商", "danger", "novendor")}${tile(by("shipped"), "已出貨", "success", "shipped")}</div>
-  <div class="pt-panel mt-3"><h2 class="h6">這個原型可以試</h2><ol class="mb-0"><li>到「訂單」點一筆，改狀態、指定廠商、產生印刷檔（會用你的設計真的畫出 300 dpi 的圖）</li><li>到「產品」改帆布袋的印刷範圍，右邊預覽會跟著動；回到購物頁設計時，虛線框就是新的範圍</li><li>到「貼圖」上傳你自己畫的圖；回到購物頁設計帆布袋，按「貼圖」就選得到</li><li>到「廠商後台」看廠商只看得到自己的訂單，按「開始製作」「已出貨」</li></ol></div>`));
+  const tile = (n, label, tone, f) => `<a class="ds-tile${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="#admin-orders" data-filter="${f}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${label}</div></a>`;
+  show(frame("admin", "admin", "", `${head("總覽", `訂單共 ${S.orders.length} 筆；上架中產品 ${S.products.filter((p) => p.active).length}／${S.products.length} 個。`, `<a class="btn btn-primary" href="#admin-orders" data-filter="paid">處理待製作訂單</a>`)}<div class="ds-tiles">${tile(by("paid"), "已付款待製作", "todo", "paid")}${tile(S.orders.filter((o) => !o.vendor && ["paid", "in_production"].includes(o.status)).length, "尚未指定廠商", "alert", "novendor")}${tile(by("pending_payment"), "待付款", "", "pending_payment")}${tile(by("in_production"), "製作中", "", "in_production")}${tile(by("shipped"), "已出貨", "", "shipped")}</div>
+  <div class="pt-panel"><h2 class="ds-h2">原型可試用的項目</h2><ol class="mb-0"><li>於「訂單」點選一筆，可變更狀態、指定廠商、產生印刷檔（依設計實際繪製 300 dpi 圖檔）。</li><li>於「產品」調整帆布袋的印刷範圍，右側預覽將即時更新；回到購物頁面設計時，虛線框即為新的範圍。</li><li>於「貼圖」上傳自行繪製的圖案；回到購物頁面設計帆布袋時，可由「加入貼圖」選用。</li><li>於「廠商後台」可確認廠商僅能檢視自己的訂單，並回報「開始製作」「已出貨」。</li></ol></div>`));
 };
 document.addEventListener("click", (e) => { const t = e.target.closest("[data-filter]"); if (t) S.orderFilter = t.dataset.filter; });
 
@@ -344,30 +352,31 @@ R["admin-orders"] = () => {
   const f = S.orderFilter || "";
   const list = S.orders.filter((o) => !f || (f === "novendor" ? !o.vendor && ["paid", "in_production"].includes(o.status) : o.status === f));
   const cur = S.orders.find((o) => o.id === S.adminOrder) || list[0];
-  const chips = `<div class="pt-chips mb-2"><a class="pt-pill ${!f ? "on" : ""}" href="#admin-orders" data-filter="">全部</a>${Object.entries(STATUS).map(([k, [t]]) => `<a class="pt-pill ${f === k ? "on" : ""}" href="#admin-orders" data-filter="${k}">${t}</a>`).join("")}</div>`;
-  const left = chips + `<div class="vstack gap-2">${list.map((o) => `<button class="pt-line text-start ${o === cur ? "on" : ""}" data-aord="${o.id}"><div class="flex-grow-1"><b>${o.no}</b><div class="small text-muted">${o.at}・${esc(o.name)}・${money(o.total)}</div></div>${badge(o.status)}</button>`).join("") || `<div class="text-muted p-2">沒有符合的訂單</div>`}</div>`;
-  show(frame("admin", "admin-orders", "🔒 管理員 › 訂單", split(left, cur ? orderDetail(cur) : `<div class="pt-empty">從左邊選一筆訂單。</div>`)));
+  const chips = `<nav class="kama-subtabs" aria-label="訂單狀態"><a class="kama-subtab ${!f ? "active" : ""}" href="#admin-orders" data-filter="">全部</a>${Object.entries(STATUS).map(([k, [t]]) => `<a class="kama-subtab ${f === k ? "active" : ""}" href="#admin-orders" data-filter="${k}">${t}</a>`).join("")}</nav>`;
+  const left = `<div class="vstack gap-2">${list.map((o) => `<button class="pt-line text-start ${o === cur ? "on" : ""}" data-aord="${o.id}"><div class="flex-grow-1"><div class="ds-line-t">${o.no}</div><div class="small text-muted">${o.at}・${esc(o.name)}・${money(o.total)}</div></div>${badge(o.status)}</button>`).join("") || `<div class="pt-empty">沒有符合條件的訂單。</div>`}</div>`;
+  show(frame("admin", "admin-orders", "🔒 管理員 › 訂單", head("訂單", `${f === "novendor" ? "尚未指定廠商" : f ? `「${STATUS[f][0]}」` : "全部"}，共 ${list.length} 筆。`) + chips + split(left, cur ? orderDetail(cur) : `<div class="pt-empty">請由左側選擇訂單。</div>`)));
 };
 function allowedVendors(o) { return S.vendors.filter((v) => v.active && o.items.every((i) => product(i.pid).vendors.includes(v.id))); }
 function orderDetail(o) {
-  return `<div class="pt-panel"><div class="d-flex justify-content-between"><div><h2 class="h5 mb-0">${o.no}</h2><div class="small text-muted">${o.at} 下單</div></div>${badge(o.status)}</div>
+  return `<div class="pt-panel"><div class="d-flex justify-content-between"><div><h2 class="ds-h2 mb-0">訂單 ${o.no}</h2><div class="small text-muted">${o.at} 成立</div></div>${badge(o.status)}</div>
     <div class="row g-3 small mt-1"><div class="col-md-6"><div class="text-muted">收件人</div>${esc(o.name)}・${esc(o.phone)}<br>${esc(o.email)}</div><div class="col-md-6"><div class="text-muted">寄送</div>${SHIP[o.ship]}<br>${esc(o.store || o.address)}</div>
     <div class="col-md-6"><div class="text-muted">付款</div>${PAY[o.pay]}・${money(o.total)}（運費 ${money(o.fee)}）</div></div></div>
-  <div class="pt-panel mt-3"><h3 class="h6">商品與檔案</h3>${o.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${i.variant ? esc(i.variant) + "・" : ""}${money(i.unit)}</div>
-    <div class="d-flex flex-wrap gap-2 mt-2">${product(i.pid).mode === "print" ? `<button class="btn btn-sm btn-outline-primary" data-print="${o.id}:${n}">產生印刷檔</button>` : `<button class="btn btn-sm btn-outline-primary" data-asm="${o.id}:${n}">組裝單</button>`}</div><div class="pt-out" id="out-${o.id}-${n}"></div></div></div>`).join("")}</div>
-  <div class="row g-3 mt-0"><div class="col-md-6"><div class="pt-panel h-100"><h3 class="h6">改狀態</h3>${NEXT[o.status].length ? `<div class="pt-chips mb-2">${NEXT[o.status].map((s, i) => `<label class="pt-chip-in"><input type="radio" name="to" value="${s}" ${i === 0 ? "checked" : ""}><span>${STATUS[s][0]}</span></label>`).join("")}</div>
-    <input class="form-control mb-2" id="to-msg" placeholder="說明（取消一定要寫原因）"><button class="btn btn-primary" data-move="${o.id}">確定</button>` : `<div class="text-muted small">這個狀態已經結束。</div>`}</div></div>
-    <div class="col-md-6"><div class="pt-panel h-100"><h3 class="h6">廠商與物流</h3><select class="form-select mb-2" id="ven" aria-label="指定廠商"><option value="">（還沒指定）</option>${allowedVendors(o).map((v) => `<option value="${v.id}" ${o.vendor === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
-    <div class="small text-muted mb-2">只列出能做這筆訂單全部商品的廠商。</div><button class="btn btn-outline-primary" data-ven="${o.id}">儲存</button></div></div></div>
-  <div class="pt-panel mt-3"><h3 class="h6">紀錄</h3>${timeline(o)}</div>`;
+  <div class="pt-panel mt-3"><h3 class="ds-h3">商品與檔案</h3>${o.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${i.variant ? esc(i.variant) + "・" : ""}${money(i.unit)}</div>
+    <div class="d-flex flex-wrap gap-2 mt-2">${product(i.pid).mode === "print" ? `<button class="btn btn-sm btn-outline-primary" data-print="${o.id}:${n}">產生印刷檔</button>` : `<button class="btn btn-sm btn-outline-primary" data-asm="${o.id}:${n}">檢視組裝單</button>`}</div><div class="pt-out" id="out-${o.id}-${n}"></div></div></div>`).join("")}</div>
+  <div class="row g-3 mt-0"><div class="col-md-6"><div class="pt-panel h-100"><h3 class="ds-h3">變更狀態</h3>${NEXT[o.status].length ? `<div class="pt-chips mb-2">${NEXT[o.status].map((s, i) => `<label class="pt-chip-in"><input type="radio" name="to" value="${s}" ${i === 0 ? "checked" : ""}><span>${STATUS[s][0]}</span></label>`).join("")}</div>
+    <label class="form-label" for="to-msg">說明</label><input class="form-control" id="to-msg"><div class="form-text mb-2">取消訂單須填寫原因；買家可於訂單頁看到此說明。</div><button class="btn btn-primary" data-move="${o.id}">變更狀態</button>` : `<div class="text-muted small">此訂單已結束，無法再變更狀態。</div>`}</div></div>
+    <div class="col-md-6"><div class="pt-panel h-100"><h3 class="ds-h3">廠商與物流</h3><label class="form-label" for="ven">製作廠商</label><select class="form-select mb-2" id="ven"><option value="">尚未指定</option>${allowedVendors(o).map((v) => `<option value="${v.id}" ${o.vendor === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
+    <div class="small text-muted mb-2">僅列出可製作此訂單全部商品的廠商。</div><button class="btn btn-outline-primary" data-ven="${o.id}">儲存廠商</button></div></div></div>
+  <div class="pt-panel mt-3"><h3 class="ds-h3">處理紀錄</h3>${timeline(o)}</div>`;
 }
 document.addEventListener("click", async (e) => {
   const t = e.target;
   if (t.closest("[data-aord]")) { S.adminOrder = t.closest("[data-aord]").dataset.aord; R["admin-orders"](); }
   if (t.dataset.move) {
     const o = S.orders.find((x) => x.id === t.dataset.move), to = document.querySelector("[name=to]:checked").value, msg = $("#to-msg").value.trim();
-    if (to === "cancelled" && !msg) return toast("取消一定要寫原因");
-    move(o, to, "管理員", msg); S.adminOrder = o.id; R["admin-orders"](); toast(`已改成「${STATUS[to][0]}」`);
+    if (to === "cancelled" && !msg) return toast("取消訂單須填寫原因。");
+    if (!(await ask(`確定要將訂單 ${o.no} 變更為「${STATUS[to][0]}」嗎？買家將於訂單頁看到新的狀態。`, "變更狀態", to === "cancelled"))) return;
+    move(o, to, "管理員", msg); S.adminOrder = o.id; S.orderFilter = ""; R["admin-orders"](); toast(`已變更為「${STATUS[to][0]}」`);
   }
   if (t.dataset.ven) { const o = S.orders.find((x) => x.id === t.dataset.ven), v = $("#ven").value; o.vendor = v || null; o.events.push([now(), "管理員", v ? `指定廠商「${S.vendors.find((x) => x.id === v).name}」` : "取消指定廠商"]); S.adminOrder = o.id; R["admin-orders"](); toast("已儲存"); }
   if (t.dataset.print) await makePrint(t.dataset.print);
@@ -378,7 +387,7 @@ document.addEventListener("click", async (e) => {
 async function makePrint(key) {
   const [oid, n] = key.split(":"), o = S.orders.find((x) => x.id === oid), it = o.items[n], out = $(`#out-${oid}-${n}`);
   const v = S.vendors.find((x) => x.id === o.vendor), dpi = v?.dpi || 300;
-  if (!it.doc) { out.innerHTML = `<div class="small text-muted mt-2">範例訂單沒有設計稿。自己下一張單再試這顆。</div>`; return; }
+  if (!it.doc) { out.innerHTML = `<div class="small text-muted mt-2">範例訂單不含設計稿；請自行成立一筆訂單後再試。</div>`; return; }
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
   const p = product(it.pid), parts = [];
   for (const vd of it.doc.views) {
@@ -396,7 +405,7 @@ async function makePrint(key) {
     parts.push({ name: pv.name, url: c.toDataURL("image/png"), w: c.width, h: c.height });
   }
   o.events.push([now(), "管理員", "產生印刷檔"]);
-  out.innerHTML = parts.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${x.name}印刷檔"><figcaption class="small">${x.name}：${x.w} × ${x.h} 像素、${dpi} dpi、含出血 3 mm、透明底${v ? `（照「${esc(v.name)}」的設定${v.format === "pdf" ? "；正式版會輸出 PDF" : ""}）` : "（還沒指定廠商，用預設 300 dpi）"}</figcaption></figure>`).join("") || `<div class="small text-muted mt-2">這個商品沒有要印刷的圖。</div>`;
+  out.innerHTML = parts.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${x.name}印刷檔"><figcaption class="small">${x.name}：${x.w} × ${x.h} 像素、${dpi} dpi、含出血 3 mm、透明背景${v ? `（依「${esc(v.name)}」的設定${v.format === "pdf" ? "；正式版將輸出 PDF" : ""}）` : "（尚未指定廠商，採預設 300 dpi）"}</figcaption></figure>`).join("") || `<div class="small text-muted mt-2">此商品沒有需要印刷的圖案。</div>`;
 }
 function makeAssembly(key) {
   const [oid, n] = key.split(":"), o = S.orders.find((x) => x.id === oid), it = o.items[n], out = $(`#out-${oid}-${n}`);
@@ -404,29 +413,29 @@ function makeAssembly(key) {
   const v = S.vendors.find((x) => x.id === o.vendor), cols = v?.fields || ["position", "name", "color", "glyph", "charm"], head = { position: "順序", name: "珠子", color: "顏色", glyph: "字", charm: "吊牌印圖" };
   const cell = (s, i, k) => { const p = part(s.beadId); return k === "position" ? i + 1 : k === "name" ? esc(p?.name) : k === "color" ? `<span class="pt-dot" style="background:${p?.color || "#ccc"}"></span>` : k === "glyph" ? esc(p?.glyph || "") : s.charmLayers?.length ? "有" : ""; };
   const counts = {}; for (const s of slots) counts[part(s.beadId)?.name] = (counts[part(s.beadId)?.name] || 0) + 1;
-  out.innerHTML = `<div class="mt-2"><div class="small mb-1">從扣頭一端開始依序穿，共 ${slots.length} 顆${it.doc ? `；手圍 ${it.doc.wristMm / 10} 公分` : "（範例訂單的示意）"}${v ? `；欄位照「${esc(v.name)}」的設定` : ""}</div>
-    <div class="scroll"><table class="table table-sm table-bordered mb-2"><thead><tr>${cols.map((k) => `<th>${head[k]}</th>`).join("")}</tr></thead><tbody>${slots.map((s, i) => `<tr>${cols.map((k) => `<td>${cell(s, i, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+  out.innerHTML = `<div class="mt-2"><div class="small mb-1">請由扣頭一端起依序穿入，共 ${slots.length} 顆${it.doc ? `；手圍 ${it.doc.wristMm / 10} 公分` : "（範例訂單示意）"}${v ? `；欄位依「${esc(v.name)}」的設定` : ""}</div>
+    <div><table class="table table-sm table-bordered mb-2"><thead><tr>${cols.map((k) => `<th>${head[k]}</th>`).join("")}</tr></thead><tbody>${slots.map((s, i) => `<tr>${cols.map((k) => `<td>${cell(s, i, k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="small">備料：${Object.entries(counts).map(([k, c]) => `${esc(k)} × ${c}`).join("、")}</div></div>`;
 }
 
 R["admin-products"] = () => {
   const cur = product(S.adminProduct) || S.products[0];
-  const left = `<div class="vstack gap-2">${S.products.map((p) => `<button class="pt-line text-start ${p === cur ? "on" : ""}" data-aprod="${p.id}"><span>${p.mode === "beads" ? "📿" : "👜"}</span><div class="flex-grow-1"><b>${esc(p.name)}</b><div class="small text-muted">${money(p.price)}・${p.vendors.length} 家廠商</div></div><span class="badge text-bg-${p.active ? "success" : "secondary"}">${p.active ? "上架" : "下架"}</span></button>`).join("")}</div>`;
+  const left = `<div class="vstack gap-2">${S.products.map((p) => `<button class="pt-line text-start ${p === cur ? "on" : ""}" data-aprod="${p.id}"><div class="flex-grow-1"><div class="ds-line-t">${esc(p.name)}</div><div class="small text-muted">${p.mode === "beads" ? "串珠" : "疊圖"}・${money(p.price)}・${p.vendors.length} 家廠商</div></div>${tag(p.active ? "success" : "secondary", p.active ? "上架" : "下架")}</button>`).join("")}</div>`;
   const pa = cur.views?.[0]?.printArea;
-  const right = `<div class="pt-panel"><h2 class="h6">基本資料</h2><div class="row g-2"><div class="col-md-8"><label class="form-label" for="pp-name">名稱</label><input class="form-control" id="pp-name" value="${esc(cur.name)}"></div>
+  const right = `<div class="pt-panel"><h2 class="ds-h2">基本資料</h2><div class="row g-2"><div class="col-md-8"><label class="form-label" for="pp-name">名稱</label><input class="form-control" id="pp-name" value="${esc(cur.name)}"></div>
     <div class="col-md-4"><label class="form-label" for="pp-price">底價（元）</label><input class="form-control" id="pp-price" type="number" value="${cur.price}"></div>
     <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" id="pp-active" ${cur.active ? "checked" : ""}> 上架</label></div></div></div>
-  <div class="pt-panel mt-3"><h2 class="h6">可以做的廠商</h2><div class="small text-muted mb-2">可以選好幾家；只有一家時下單會自動指定。</div><div class="pt-chips">${S.vendors.map((v) => `<label class="pt-chip-in"><input type="checkbox" class="pp-ven" value="${v.id}" ${cur.vendors.includes(v.id) ? "checked" : ""}><span>${esc(v.name)}</span></label>`).join("")}</div></div>
-  ${cur.mode === "print" ? `<div class="pt-panel mt-3"><h2 class="h6">印刷範圍（正面，單位 mm，從白胚左上角量）</h2><div class="pt-two"><div class="row g-2 align-content-start">
-      ${[["x", "左"], ["y", "上"], ["widthMm", "寬"], ["heightMm", "高"]].map(([k, t]) => `<div class="col-6"><label class="form-label" for="pa-${k}">${t}</label><input class="form-control pa" id="pa-${k}" data-k="${k}" type="number" value="${pa[k]}"></div>`).join("")}
+  <div class="pt-panel mt-3"><h2 class="ds-h2">可製作的廠商</h2><div class="small text-muted mb-2">可複選；僅選一家時，訂單將自動指定該廠商。</div><div class="pt-chips">${S.vendors.map((v) => `<label class="pt-chip-in"><input type="checkbox" class="pp-ven" value="${v.id}" ${cur.vendors.includes(v.id) ? "checked" : ""}><span>${esc(v.name)}</span></label>`).join("")}</div></div>
+  ${cur.mode === "print" ? `<div class="pt-panel mt-3"><h2 class="ds-h2">印刷範圍</h2><p class="ds-sub">正面；單位 mm，由白胚左上角起算。</p><div class="pt-two"><div class="row g-2 align-content-start">
+      ${[["x", "印刷區左"], ["y", "印刷區上"], ["widthMm", "印刷區寬"], ["heightMm", "印刷區高"]].map(([k, t]) => `<div class="col-6"><label class="form-label" for="pa-${k}">${t}</label><input class="form-control pa" id="pa-${k}" data-k="${k}" type="number" value="${pa[k]}"></div>`).join("")}
       <div class="col-6"><label class="form-label" for="pa-bleedMm">出血</label><input class="form-control pa" id="pa-bleedMm" data-k="bleedMm" type="number" value="${pa.bleedMm}"></div>
-      <div class="col-6"><label class="form-label" for="pa-zone">禁印區（上方多少 mm 不能印）</label><input class="form-control" id="pa-zone" type="number" value="${pa.noPrintZones[0]?.height || 0}"></div>
-      <div class="col-12 small text-muted">正面、背面在正式版各自設定，也可以上傳自己拍的白胚照片。</div></div>
+      <div class="col-6"><label class="form-label" for="pa-zone">上方禁印高度</label><input class="form-control" id="pa-zone" type="number" value="${pa.noPrintZones[0]?.height || 0}"></div>
+      <div class="col-12 small text-muted">正式版可分別設定正面與背面，並可上傳自行拍攝的白胚照片。</div></div>
     <div class="pt-pv" id="pa-pv"><img src="${files.get("blank-ivory")}" alt="白胚"><div class="pt-pa"></div><div class="pt-zone"></div></div></div></div>
-    <div class="pt-panel mt-3"><h2 class="h6">款式</h2>${cur.variants.map((v) => `<div class="small">${esc(v.name)}：加價 ${v.delta} 元・${v.stock === null ? "不限量" : `庫存 ${v.stock}`}</div>`).join("")}</div>`
-    : `<div class="pt-panel mt-3"><h2 class="h6">串珠設定</h2><div class="row g-2">${[["wristMinMm", "手圍最小（mm）"], ["wristMaxMm", "手圍最大（mm）"], ["easeMinMm", "比手圍多（最少）"], ["easeMaxMm", "比手圍多（最多）"]].map(([k, t]) => `<div class="col-md-3 col-6"><label class="form-label" for="bc-${k}">${t}</label><input class="form-control bc" id="bc-${k}" data-k="${k}" type="number" value="${cur.cfg[k]}"></div>`).join("")}</div><div class="small text-muted mt-2">珠子總長（含扣頭）要在「手圍＋最少」到「手圍＋最多」之間才能下單；寬鬆度請廠商確認。</div></div>`}
-  <div class="pt-savebar"><button class="btn btn-primary" data-psave="${cur.id}">儲存</button> <a class="btn btn-outline-secondary" href="#p-${cur.id}">看商品頁</a></div>`;
-  show(frame("admin", "admin-products", "🔒 管理員 › 產品", split(left, right)));
+    <div class="pt-panel mt-3"><h2 class="ds-h2">款式</h2>${cur.variants.map((v) => `<div class="small">${esc(v.name)}：加價 ${v.delta} 元・${v.stock === null ? "不限量" : `庫存 ${v.stock}`}</div>`).join("")}</div>`
+    : `<div class="pt-panel mt-3"><h2 class="ds-h2">串珠設定</h2><div class="row g-2">${[["wristMinMm", "手圍最小（mm）"], ["wristMaxMm", "手圍最大（mm）"], ["easeMinMm", "寬鬆度下限（mm）"], ["easeMaxMm", "寬鬆度上限（mm）"]].map(([k, t]) => `<div class="col-md-3 col-6"><label class="form-label" for="bc-${k}">${t}</label><input class="form-control bc" id="bc-${k}" data-k="${k}" type="number" value="${cur.cfg[k]}"></div>`).join("")}</div><div class="small text-muted mt-2">珠子總長（含扣頭）須介於「手圍＋下限」與「手圍＋上限」之間方可下單；寬鬆度請與廠商確認。</div></div>`}
+  <div class="ds-savebar mt-3"><button class="btn btn-primary" data-psave="${cur.id}">儲存產品</button> <a class="btn btn-outline-secondary" href="#p-${cur.id}">檢視商品頁</a></div>`;
+  show(frame("admin", "admin-products", `🔒 管理員 › 產品 › ${esc(cur.name)}`, head("產品", `共 ${S.products.length} 個，上架中 ${S.products.filter((p) => p.active).length} 個。`) + split(left, right)));
   if (cur.mode === "print") {
     const draw = () => { const g = (k) => Number($(`#pa-${k}`).value) || 0, box = $("#pa-pv"), pct = (v, t) => `${(v / t) * 100}%`;
       Object.assign(box.querySelector(".pt-pa").style, { left: pct(g("x"), 380), top: pct(g("y"), 420), width: pct(g("widthMm"), 380), height: pct(g("heightMm"), 420) });
@@ -441,29 +450,29 @@ document.addEventListener("click", (e) => {
   p.vendors = [...view.querySelectorAll(".pp-ven:checked")].map((x) => x.value);
   if (p.mode === "print") for (const v of p.views) { for (const i of view.querySelectorAll(".pa")) v.printArea[i.dataset.k] = Number(i.value) || 0; const z = Number($("#pa-zone").value) || 0; v.printArea.noPrintZones = z ? [{ x: 0, y: 0, width: v.printArea.widthMm, height: z }] : []; }
   else for (const i of view.querySelectorAll(".bc")) p.cfg[i.dataset.k] = Number(i.value) || 0;
-  S.adminProduct = p.id; R["admin-products"](); toast("已儲存；回購物頁設計時就會用新的設定");
+  S.adminProduct = p.id; R["admin-products"](); toast("已儲存；購物頁面的設計器將套用新的設定。");
 });
 
 R["admin-beads"] = () => {
   const KIND = { bead: "珠子", spacer: "隔珠", letter: "字母珠", charm: "吊牌", cord: "繩子", clasp: "扣頭" };
   const cur = part(S.adminPart);
-  const left = `<button class="btn btn-sm btn-primary mb-2" data-pnew="1">＋ 新增零件</button>${Object.entries(KIND).map(([k, t]) => { const rows = S.parts.filter((p) => p.kind === k); return `<details ${k === (cur?.kind || "bead") ? "open" : ""}><summary class="fw-semibold py-1">${t}（${rows.length}）</summary><div class="vstack gap-1 mb-2">${rows.map((p) => `<button class="pt-line text-start ${p === cur ? "on" : ""}" data-apart="${p.id}"><span class="pt-dot" style="background:${p.color || "#ddd"}"></span><div class="flex-grow-1">${esc(p.name)}<div class="small text-muted">${p.lengthMm} mm・${money(p.price)}</div></div>${p.active ? "" : `<span class="badge text-bg-secondary">停用</span>`}</button>`).join("")}</div></details>`; }).join("")}`;
+  const left = `${Object.entries(KIND).map(([k, t]) => { const rows = S.parts.filter((p) => p.kind === k); return `<details ${k === (cur?.kind || "bead") ? "open" : ""}><summary class="fw-semibold py-1">${t}（${rows.length}）</summary><div class="vstack gap-1 mb-2">${rows.map((p) => `<button class="pt-line text-start ${p === cur ? "on" : ""}" data-apart="${p.id}"><span class="pt-dot" style="background:${p.color || "#ddd"}"></span><div class="flex-grow-1"><div class="ds-line-t">${esc(p.name)}</div><div class="small text-muted">${p.lengthMm} mm・${money(p.price)}</div></div>${p.active ? "" : tag("secondary", "停用")}</button>`).join("")}</div></details>`; }).join("")}`;
   const f = cur || (S.newPart ? { id: "", kind: "bead", name: "", lengthMm: 8, price: 10, color: "#c9b79c", active: true } : null);
-  const right = f ? `<div class="pt-panel"><h2 class="h6">${f.id ? `修改：${esc(f.name)}` : "新增零件"}</h2><div class="row g-2">
+  const right = f ? `<div class="pt-panel"><h2 class="ds-h2">${f.id ? esc(f.name) : "新增零件"}</h2><div class="row g-2">
     <div class="col-md-6"><label class="form-label" for="bp-kind">種類</label><select class="form-select" id="bp-kind">${Object.entries(KIND).map(([k, t]) => `<option value="${k}" ${f.kind === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="col-md-6"><label class="form-label" for="bp-name">名稱</label><input class="form-control" id="bp-name" value="${esc(f.name)}"></div>
     <div class="col-4"><label class="form-label" for="bp-len">沿線長度（mm）</label><input class="form-control" id="bp-len" type="number" step="0.1" value="${f.lengthMm}"></div>
     <div class="col-4"><label class="form-label" for="bp-price">價格（元）</label><input class="form-control" id="bp-price" type="number" value="${f.price}"></div>
     <div class="col-4"><label class="form-label" for="bp-color">顏色</label><input class="form-control form-control-color w-100" id="bp-color" type="color" value="${f.color || "#c9b79c"}"></div>
-    <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" id="bp-active" ${f.active ? "checked" : ""}> 可以選</label></div></div>
-    <div class="pt-savebar"><button class="btn btn-primary" data-bsave="${f.id}">儲存</button></div></div>` : `<div class="pt-empty">從左邊選一個零件，或新增。改完回購物頁設計串珠就會看到。</div>`;
-  show(frame("admin", "admin-beads", "🔒 管理員 › 串珠零件", split(left, right)));
+    <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" id="bp-active" ${f.active ? "checked" : ""}> 開放選擇</label></div></div>
+    <div class="ds-savebar mt-3"><button class="btn btn-primary" data-bsave="${f.id}">${f.id ? "儲存零件" : "新增零件"}</button></div></div>` : `<div class="pt-empty">請由左側選擇零件，或由右上方新增。儲存後，購物頁面的串珠設計器將同步更新。</div>`;
+  show(frame("admin", "admin-beads", "🔒 管理員 › 串珠零件", head("串珠零件", `共 ${S.parts.length} 項，所有串珠商品共用。`, `<button class="btn ${f ? "btn-outline-primary" : "btn-primary"}" data-pnew="1">新增零件</button>`) + split(left, right)));
 };
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-apart]"); if (a) { S.adminPart = a.dataset.apart; S.newPart = false; R["admin-beads"](); }
   if (e.target.dataset?.pnew) { S.adminPart = null; S.newPart = true; R["admin-beads"](); }
   if (e.target.dataset?.bsave === undefined) return;
-  const id = e.target.dataset.bsave, name = $("#bp-name").value.trim(); if (!name) return toast("請填名稱");
+  const id = e.target.dataset.bsave, name = $("#bp-name").value.trim(); if (!name) return toast("請填寫名稱。");
   const v = { kind: $("#bp-kind").value, name, lengthMm: Number($("#bp-len").value) || 0, price: Number($("#bp-price").value) || 0, color: $("#bp-color").value, active: $("#bp-active").checked };
   let p = part(id); if (p) Object.assign(p, v); else { p = { id: nid("p"), glyph: null, printable: false, stock: null, ...v }; S.parts.push(p); }
   S.adminPart = p.id; S.newPart = false; R["admin-beads"](); toast("已儲存");
@@ -472,77 +481,77 @@ document.addEventListener("click", (e) => {
 R["admin-stickers"] = () => {
   const cur = S.stickers.find((x) => x.id === S.adminSticker);
   const groups = [...new Set(S.stickers.map((x) => x.category))];
-  const left = `<button class="btn btn-sm btn-primary mb-2" data-snew="1">＋ 上傳貼圖</button>${groups.map((g) => { const rows = S.stickers.filter((x) => x.category === g); return `<details open><summary class="fw-semibold py-1">${esc(g || "沒分類")}（${rows.length}）</summary><div class="vstack gap-1 mb-2">${rows.map((x) => `<button class="pt-line text-start ${x === cur ? "on" : ""}" data-astk="${x.id}"><img class="ds-stk-thumb" src="${files.get(x.fileId)}" alt=""><div class="flex-grow-1">${esc(x.name)}</div>${x.active ? "" : `<span class="badge text-bg-secondary">下架</span>`}</button>`).join("")}</div></details>`; }).join("") || `<div class="text-muted p-2">還沒有貼圖</div>`}`;
+  const left = `${groups.map((g) => { const rows = S.stickers.filter((x) => x.category === g); return `<details open><summary class="fw-semibold py-1">${esc(g || "未分類")}（${rows.length}）</summary><div class="vstack gap-1 mb-2">${rows.map((x) => `<button class="pt-line text-start ${x === cur ? "on" : ""}" data-astk="${x.id}"><img class="ds-stk-thumb" src="${files.get(x.fileId)}" alt=""><div class="flex-grow-1 ds-line-t">${esc(x.name)}</div>${x.active ? "" : tag("secondary", "下架")}</button>`).join("")}</div></details>`; }).join("") || `<div class="pt-empty">尚無貼圖。</div>`}`;
   const cats = `<datalist id="stk-cats">${groups.filter(Boolean).map((g) => `<option value="${esc(g)}">`).join("")}</datalist>`;
-  const right = cur ? `<div class="pt-panel"><h2 class="h6">修改：${esc(cur.name)}</h2><img class="ds-stk-thumb mb-2" style="width:160px;height:160px" src="${files.get(cur.fileId)}" alt="">
+  const right = cur ? `<div class="pt-panel"><h2 class="ds-h2">${esc(cur.name)}</h2><img class="ds-stk-thumb mb-2" style="width:160px;height:160px" src="${files.get(cur.fileId)}" alt="">
     <div class="row g-2"><div class="col-md-6"><label class="form-label" for="sk-name">名稱</label><input class="form-control" id="sk-name" value="${esc(cur.name)}"></div><div class="col-md-6"><label class="form-label" for="sk-cat">分類</label><input class="form-control" id="sk-cat" value="${esc(cur.category)}" list="stk-cats"></div>
-    <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" id="sk-active" ${cur.active ? "checked" : ""}> 買家可以選</label></div></div>${cats}
-    <div class="pt-savebar"><button class="btn btn-primary" data-ssave="${cur.id}">儲存</button> <button class="btn btn-outline-danger" data-sdel="${cur.id}">刪除</button></div></div>`
-    : `<div class="pt-panel"><h2 class="h6">上傳貼圖</h2><p class="small text-muted">可以一次選好幾張。建議用透明底的 PNG（不用再去背）；名稱先用檔名，之後可以改。</p>
+    <div class="col-12"><label class="form-check"><input type="checkbox" class="form-check-input" id="sk-active" ${cur.active ? "checked" : ""}> 開放買家選擇</label></div></div>${cats}
+    <div class="ds-savebar mt-3"><button class="btn btn-primary" data-ssave="${cur.id}">儲存貼圖</button> <button class="btn btn-outline-danger" data-sdel="${cur.id}">刪除貼圖</button></div></div>`
+    : `<div class="pt-panel"><h2 class="ds-h2">上傳貼圖</h2><p class="ds-sub mb-3">可一次選擇多張；建議使用透明背景的 PNG。名稱預設為檔名，上傳後可修改。</p>
     <div class="row g-2"><div class="col-md-8"><label class="form-label" for="sk-files">圖片</label><input class="form-control" id="sk-files" type="file" accept="image/png,image/webp,image/jpeg" multiple></div><div class="col-md-4"><label class="form-label" for="sk-newcat">分類</label><input class="form-control" id="sk-newcat" list="stk-cats" placeholder="例如：動物"></div></div>${cats}
-    <button class="btn btn-primary mt-3" id="sk-up">上傳</button><div class="small text-muted mt-2">原型裡上傳的圖只留在這個頁面，重新整理就不見；正式版會存起來。</div></div>`;
-  show(frame("admin", "admin-stickers", "🔒 管理員 › 貼圖", split(left, right)));
+    <button class="btn btn-primary mt-3" id="sk-up">上傳貼圖</button><div class="small text-muted mt-2">原型上傳的圖片僅保留於本頁，重新整理後即消失；正式版將予以儲存。</div></div>`;
+  show(frame("admin", "admin-stickers", "🔒 管理員 › 貼圖", head("貼圖", `共 ${S.stickers.length} 張，買家可於設計帆布袋時選用。`, cur ? `<button class="btn btn-outline-primary" data-snew="1">上傳貼圖</button>` : "") + split(left, right)));
 };
 document.addEventListener("click", async (e) => {
   const a = e.target.closest("[data-astk]"); if (a) { S.adminSticker = a.dataset.astk; R["admin-stickers"](); }
   if (e.target.dataset?.snew) { S.adminSticker = null; R["admin-stickers"](); }
   if (e.target.id === "sk-up") {
-    const list = [...$("#sk-files").files]; if (!list.length) return toast("請選圖片");
+    const list = [...$("#sk-files").files]; if (!list.length) return toast("請選擇圖片。");
     const category = $("#sk-newcat").value.trim(); let ok = 0;
     for (const f of list) {
       try { const bmp = await createImageBitmap(f); const fileId = nid("f"); files.set(fileId, URL.createObjectURL(f)); S.stickers.push({ id: nid("s"), name: f.name.replace(/\.[A-Za-z0-9]+$/, "").slice(0, 30) || "貼圖", category, fileId, width: bmp.width, height: bmp.height, active: true }); ok++; } catch { /* 不是圖片就跳過 */ }
     }
-    R["admin-stickers"](); toast(ok === list.length ? `已上傳 ${ok} 張；回購物頁設計帆布袋就選得到` : `上傳了 ${ok} 張，有 ${list.length - ok} 個檔案不是圖片`);
+    R["admin-stickers"](); toast(ok === list.length ? `已上傳 ${ok} 張；可於購物頁面設計帆布袋時選用。` : `已上傳 ${ok} 張；另有 ${list.length - ok} 個檔案並非圖片。`);
   }
   const sv = e.target.dataset?.ssave;
   if (sv) { const x = S.stickers.find((k) => k.id === sv); Object.assign(x, { name: $("#sk-name").value.trim() || x.name, category: $("#sk-cat").value.trim(), active: $("#sk-active").checked }); R["admin-stickers"](); toast("已儲存"); }
   const sd = e.target.dataset?.sdel;
-  if (sd) { S.stickers = S.stickers.filter((k) => k.id !== sd); S.adminSticker = null; R["admin-stickers"](); toast("已刪除；已經用到這張貼圖的設計不受影響"); }
+  if (sd) { if (!(await ask("確定要刪除此貼圖嗎？已使用此貼圖的設計與訂單不受影響。", "刪除貼圖", true))) return; S.stickers = S.stickers.filter((k) => k.id !== sd); S.adminSticker = null; R["admin-stickers"](); toast("已刪除貼圖。"); }
 });
 
 R["admin-vendors"] = () => {
   const cur = S.vendors.find((v) => v.id === S.adminVendor) || S.vendors[0];
   const F = { position: "順序", name: "珠子名稱", color: "顏色", glyph: "字", charm: "吊牌印圖" };
-  const left = `<div class="vstack gap-2">${S.vendors.map((v) => `<button class="pt-line text-start ${v === cur ? "on" : ""}" data-aven="${v.id}"><div class="flex-grow-1"><b>${esc(v.name)}</b><div class="small text-muted">待處理 ${S.orders.filter((o) => o.vendor === v.id && ["paid", "in_production"].includes(o.status)).length} 筆</div></div></button>`).join("")}</div>`;
-  const right = `<div class="pt-panel"><h2 class="h6">${esc(cur.name)}</h2><div class="row g-2"><div class="col-md-6"><label class="form-label" for="vd-name">名稱</label><input class="form-control" id="vd-name" value="${esc(cur.name)}"></div><div class="col-md-6"><label class="form-label" for="vd-contact">聯絡方式</label><input class="form-control" id="vd-contact" value="${esc(cur.contact)}"></div></div>
-    <h3 class="h6 mt-3">檔案格式（問過廠商再改）</h3><div class="row g-2"><div class="col-md-4"><label class="form-label" for="vd-format">格式</label><select class="form-select" id="vd-format"><option value="png">PNG（透明底）</option><option value="pdf" ${cur.format === "pdf" ? "selected" : ""}>PDF（實際尺寸）</option></select></div>
+  const left = `<div class="vstack gap-2">${S.vendors.map((v) => `<button class="pt-line text-start ${v === cur ? "on" : ""}" data-aven="${v.id}"><div class="flex-grow-1"><div class="ds-line-t">${esc(v.name)}</div><div class="small text-muted">待處理 ${S.orders.filter((o) => o.vendor === v.id && ["paid", "in_production"].includes(o.status)).length} 筆</div></div></button>`).join("")}</div>`;
+  const right = `<div class="pt-panel"><h2 class="ds-h2">${esc(cur.name)}</h2><div class="row g-2"><div class="col-md-6"><label class="form-label" for="vd-name">名稱</label><input class="form-control" id="vd-name" value="${esc(cur.name)}"></div><div class="col-md-6"><label class="form-label" for="vd-contact">聯絡方式</label><input class="form-control" id="vd-contact" value="${esc(cur.contact)}"></div></div>
+    <h3 class="ds-h3 mt-3">檔案格式</h3><p class="ds-sub mb-2">請依廠商提供的規格設定。</p><div class="row g-2"><div class="col-md-4"><label class="form-label" for="vd-format">格式</label><select class="form-select" id="vd-format"><option value="png">PNG（透明背景）</option><option value="pdf" ${cur.format === "pdf" ? "selected" : ""}>PDF（實際尺寸）</option></select></div>
     <div class="col-md-4"><label class="form-label" for="vd-dpi">解析度</label><select class="form-select" id="vd-dpi">${[150, 200, 300, 600].map((d) => `<option ${cur.dpi === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>
-    <div class="col-12"><div class="small text-muted">串珠組裝單要哪些欄位</div><div class="pt-chips">${Object.entries(F).map(([k, t]) => `<label class="pt-chip-in"><input type="checkbox" class="vd-f" value="${k}" ${cur.fields.includes(k) ? "checked" : ""}><span>${t}</span></label>`).join("")}</div></div></div>
-    <div class="pt-savebar"><button class="btn btn-primary" data-vsave="${cur.id}">儲存</button> <a class="btn btn-outline-secondary" href="#vendor" data-asvendor="${cur.id}">看這家的廠商後台</a></div></div>`;
-  show(frame("admin", "admin-vendors", "🔒 管理員 › 廠商", split(left, right)));
+    <div class="col-12"><div class="form-label">串珠組裝單欄位</div><div class="pt-chips">${Object.entries(F).map(([k, t]) => `<label class="pt-chip-in"><input type="checkbox" class="vd-f" value="${k}" ${cur.fields.includes(k) ? "checked" : ""}><span>${t}</span></label>`).join("")}</div></div></div>
+    <div class="ds-savebar mt-3"><button class="btn btn-primary" data-vsave="${cur.id}">儲存廠商</button> <a class="btn btn-outline-secondary" href="#vendor" data-asvendor="${cur.id}">檢視此廠商的後台</a></div></div>`;
+  show(frame("admin", "admin-settings", "🔒 管理員 › 設定 › 廠商", head("設定") + setTabs("admin-vendors") + split(left, right)));
 };
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-aven]"); if (a) { S.adminVendor = a.dataset.aven; R["admin-vendors"](); }
   const av = e.target.closest("[data-asvendor]"); if (av) S.vendorView = av.dataset.asvendor;
   const id = e.target.dataset?.vsave; if (!id) return;
   const v = S.vendors.find((x) => x.id === id); Object.assign(v, { name: $("#vd-name").value.trim() || v.name, contact: $("#vd-contact").value, format: $("#vd-format").value, dpi: Number($("#vd-dpi").value), fields: [...view.querySelectorAll(".vd-f:checked")].map((x) => x.value) });
-  R["admin-vendors"](); toast("已儲存；之後產生的印刷檔、組裝單照新設定");
+  R["admin-vendors"](); toast("已儲存；之後產生的印刷檔與組裝單將依新設定。");
 });
 
-R["admin-settings"] = () => show(frame("admin", "admin-settings", "🔒 管理員 › 設定", `<div class="pt-two"><div class="pt-panel"><h2 class="h6">運費</h2>${Object.entries(SHIP).map(([k, t]) => `<div class="d-flex align-items-center gap-2 mb-2"><label class="flex-grow-1" for="sh-${k}">${t}</label><div class="input-group" style="max-width:12rem"><input class="form-control" id="sh-${k}" data-k="${k}" type="number" value="${S.ship[k]}"><span class="input-group-text">元</span></div></div>`).join("")}<button class="btn btn-primary" id="sh-save">儲存</button></div>
-  <div class="pt-panel"><h2 class="h6">外部服務（正式版）</h2><ul class="small mb-0"><li>綠界金流與門市地圖：設好金鑰才會啟用；沒設時付款由後台確認</li><li>圖片儲存：Vercel Blob</li><li>電子發票：第一版只預留欄位，上線前問會計師</li><li>Email 通知：還沒接</li></ul></div></div>`));
-document.addEventListener("click", (e) => { if (e.target.id !== "sh-save") return; for (const k of Object.keys(SHIP)) S.ship[k] = Math.max(0, Number($(`#sh-${k}`).value) || 0); toast("已儲存，結帳頁會用新運費"); });
+R["admin-settings"] = () => show(frame("admin", "admin-settings", "🔒 管理員 › 設定 › 運費與付款", `${head("設定")}${setTabs("admin-settings")}<div class="ds-form-narrow"><div class="pt-panel"><h2 class="ds-h2">運費</h2>${Object.entries(SHIP).map(([k, t]) => `<div class="d-flex align-items-center gap-2 mb-2"><label class="flex-grow-1" for="sh-${k}">${t}</label><div class="input-group" style="max-width:12rem"><input class="form-control" id="sh-${k}" data-k="${k}" type="number" value="${S.ship[k]}"><span class="input-group-text">元</span></div></div>`).join("")}<button class="btn btn-primary mt-2" id="sh-save">儲存運費</button></div></div>`));
+R["admin-services"] = () => { const row = (n, st, how) => `<div class="pt-line align-items-start"><div class="flex-grow-1"><div class="ds-line-t">${n}</div><div class="small text-muted">${how}</div></div>${tag("secondary", st)}</div>`; show(frame("admin", "admin-settings", "🔒 管理員 › 設定 › 外部服務", `${head("設定")}${setTabs("admin-services")}<div class="ds-form-narrow vstack gap-2"><p class="ds-sub">以下為正式版的外部服務；原型不會實際連線。</p>${row("綠界金流與門市地圖", "尚未設定", "設定金鑰後啟用；未設定時，付款由後台確認。")}${row("圖片儲存", "尚未設定", "正式版使用 Vercel Blob。")}${row("電子發票", "尚未提供", "第一版僅預留欄位，上線前須與會計師確認。")}${row("Email 通知", "尚未提供", "尚未串接。")}</div>`)); };
+document.addEventListener("click", (e) => { if (e.target.id !== "sh-save") return; for (const k of Object.keys(SHIP)) S.ship[k] = Math.max(0, Number($(`#sh-${k}`).value) || 0); toast("已儲存；結帳頁將套用新的運費。"); });
 
 // ───────── 廠商後台 ─────────
 R.vendor = () => {
   const v = S.vendors.find((x) => x.id === S.vendorView) || S.vendors[0];
   const mine = S.orders.filter((o) => o.vendor === v.id && ["paid", "in_production", "shipped"].includes(o.status));
   const cur = mine.find((o) => o.id === S.vendorOrder) || mine[0];
-  const left = `<label class="form-label small" for="vv">現在看的廠商（原型用；正式版廠商自己登入）</label><select class="form-select mb-2" id="vv">${S.vendors.map((x) => `<option value="${x.id}" ${x === v ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
-    <div class="vstack gap-2">${mine.map((o) => `<button class="pt-line text-start ${o === cur ? "on" : ""}" data-vord="${o.id}"><div class="flex-grow-1"><b>${o.no}</b><div class="small text-muted">${o.at}</div></div>${badge(o.status)}</button>`).join("") || `<div class="text-muted p-2">目前沒有分給這家的訂單</div>`}</div>`;
-  const step = cur && { paid: ["in_production", "開始製作"], in_production: ["shipped", "已出貨"] }[cur.status];
-  const right = cur ? `<div class="pt-panel"><div class="d-flex justify-content-between"><h2 class="h5">${cur.no}</h2>${badge(cur.status)}</div><div class="small"><div class="text-muted">出貨資料（只顯示出貨需要的）</div>${esc(cur.name)}・${esc(cur.phone)}<br>${SHIP[cur.ship]}：${esc(cur.store || cur.address)}</div></div>
-    <div class="pt-panel mt-3"><h3 class="h6">要做的東西</h3>${cur.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${esc(i.variant)}</div><div class="mt-2">${product(i.pid).mode === "print" ? `<button class="btn btn-sm btn-outline-primary" data-print="${cur.id}:${n}">下載印刷檔</button>` : `<button class="btn btn-sm btn-outline-primary" data-asm="${cur.id}:${n}">組裝單</button>`}</div><div class="pt-out" id="out-${cur.id}-${n}"></div></div></div>`).join("")}</div>
-    ${step ? `<div class="pt-panel mt-3"><h3 class="h6">回報進度</h3>${step[0] === "shipped" ? `<input class="form-control mb-2" id="trk" placeholder="物流單號（必填）" aria-label="物流單號">` : ""}<button class="btn btn-primary" data-vstep="${cur.id}" data-to="${step[0]}">${step[1]}</button></div>` : ""}` : `<div class="pt-empty">從左邊選一筆訂單。後台把訂單指定給這家廠商後，就會出現在這裡。</div>`;
-  show(frame("vendor", "vendor", `廠商後台 › ${esc(v.name)}`, split(left, right)));
+  const left = `<label class="form-label" for="vv">目前檢視的廠商</label><select class="form-select mb-2" id="vv">${S.vendors.map((x) => `<option value="${x.id}" ${x === v ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+    <div class="vstack gap-2">${mine.map((o) => `<button class="pt-line text-start ${o === cur ? "on" : ""}" data-vord="${o.id}"><div class="flex-grow-1"><div class="ds-line-t">${o.no}</div><div class="small text-muted">${o.at}</div></div>${badge(o.status)}</button>`).join("") || `<div class="pt-empty">目前沒有指定給此廠商的訂單。</div>`}</div>`;
+  const step = cur && { paid: ["in_production", "回報開始製作"], in_production: ["shipped", "回報已出貨"] }[cur.status];
+  const right = cur ? `<div class="pt-panel"><div class="d-flex justify-content-between"><h2 class="ds-h2">訂單 ${cur.no}</h2>${badge(cur.status)}</div><div><div class="small text-muted">出貨資料（僅顯示出貨所需項目）</div>${esc(cur.name)}・${esc(cur.phone)}<br>${SHIP[cur.ship]}：${esc(cur.store || cur.address)}</div></div>
+    <div class="pt-panel mt-3"><h3 class="ds-h3">製作項目</h3>${cur.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${esc(i.variant)}</div><div class="mt-2">${product(i.pid).mode === "print" ? `<button class="btn btn-sm btn-outline-primary" data-print="${cur.id}:${n}">下載印刷檔</button>` : `<button class="btn btn-sm btn-outline-primary" data-asm="${cur.id}:${n}">檢視組裝單</button>`}</div><div class="pt-out" id="out-${cur.id}-${n}"></div></div></div>`).join("")}</div>
+    ${step ? `<div class="pt-panel mt-3"><h3 class="ds-h3">回報進度</h3>${step[0] === "shipped" ? `<label class="form-label" for="trk">物流單號</label><input class="form-control mb-2" id="trk">` : ""}<button class="btn btn-primary" data-vstep="${cur.id}" data-to="${step[0]}">${step[1]}</button></div>` : ""}` : `<div class="pt-empty">請由左側選擇訂單。訂單於系統管理指定給此廠商後，將顯示於此。</div>`;
+  show(frame("vendor", "vendor", `廠商後台 › ${esc(v.name)}`, head("待處理訂單", `${esc(v.name)}，共 ${mine.length} 筆。原型可切換廠商；正式版由各廠商以自己的帳號登入。`) + split(left, right)));
   $("#vv").onchange = (e) => { S.vendorView = e.target.value; S.vendorOrder = null; R.vendor(); };
 };
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const a = e.target.closest("[data-vord]"); if (a) { S.vendorOrder = a.dataset.vord; R.vendor(); }
   const s = e.target.dataset?.vstep; if (!s) return;
   const o = S.orders.find((x) => x.id === s), to = e.target.dataset.to;
-  if (to === "shipped") { const t = $("#trk").value.trim(); if (!t) return toast("請填物流單號"); o.tracking = t; }
-  move(o, to, `廠商 ${S.vendors.find((x) => x.id === o.vendor).name}`, to === "shipped" ? `物流單號 ${o.tracking}` : ""); S.vendorOrder = o.id; R.vendor(); toast(`已回報「${STATUS[to][0]}」，買家的訂單頁也會看到`);
+  if (to === "shipped") { const t = $("#trk").value.trim(); if (!t) return toast("請填寫物流單號。"); if (!(await ask(`確定要將訂單 ${o.no} 回報為「已出貨」嗎？買家將於訂單頁看到物流單號。`, "回報已出貨"))) return; o.tracking = t; }
+  move(o, to, `廠商 ${S.vendors.find((x) => x.id === o.vendor).name}`, to === "shipped" ? `物流單號 ${o.tracking}` : ""); S.vendorOrder = o.id; R.vendor(); toast(`已回報為「${STATUS[to][0]}」；買家的訂單頁將同步顯示。`);
 });
 
 // ───────── 路由（只用 #名稱） ─────────

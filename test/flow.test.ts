@@ -101,9 +101,25 @@ test("完整流程", { skip }, async () => {
   const bracelet = (await db.query("SELECT id FROM ds_products WHERE slug = 'bead-bracelet'")).rows[0]!.id;
   // 帆布袋兩家都能做、串珠只有乙
   await db.query("INSERT INTO ds_product_vendors VALUES ($1,$2),($1,$3),($4,$3)", [tote, vPrint, vBead, bracelet]);
-  for (const p of ["/admin/products", `/admin/products/${tote}`, `/admin/products/${bracelet}`, "/admin/beads", "/admin/stickers", "/admin/vendors", "/admin/settings", "/admin/audit", "/vendor"]) {
+  for (const p of ["/admin/products", `/admin/products/${tote}`, `/admin/products/${bracelet}`, "/admin/beads", "/admin/stickers", "/admin/vendors", "/admin/settings", "/admin/settings/shop", "/admin/settings/services", "/admin/audit", "/vendor", `/admin/products/${tote}?tab=design`, `/admin/products/${bracelet}?tab=design`, `/admin/products/${tote}?tab=variants`]) {
     assert.equal((await req(admin, p)).status, 200, p);
   }
+  // 0.3.0：產品與設定分段儲存，存一段不會動到另一段
+  const cfgBefore = JSON.stringify((await db.query("SELECT config FROM ds_products WHERE id = $1", [tote])).rows[0]!.config);
+  const pb = (await db.query("SELECT name, slug, base_price, sort FROM ds_products WHERE id = $1", [tote])).rows[0]!;
+  const sv = await req(admin, `/admin/products/${tote}`, { form: { section: "basic", name: pb.name, slug: pb.slug, base_price: String(pb.base_price), sort: String(pb.sort), summary: "分段儲存測試", vendors: vPrint } });
+  assert.match(decodeURIComponent(sv.headers.get("location")!), /ok=已儲存/);
+  const pa = (await db.query("SELECT summary, active, config FROM ds_products WHERE id = $1", [tote])).rows[0]!;
+  assert.equal(pa.summary, "分段儲存測試");
+  assert.equal(JSON.stringify(pa.config), cfgBefore, "存基本資料不動印刷範圍");
+  await db.query("UPDATE ds_products SET active = true WHERE id = $1", [tote]);
+  await db.query("INSERT INTO ds_product_vendors VALUES ($1,$2) ON CONFLICT DO NOTHING", [tote, vBead]);
+  const sd = await req(admin, `/admin/products/${bracelet}`, { form: { section: "design", wrist_min: "130", wrist_max: "210", ease_min: "5", ease_max: "20", max_slots: "60" } });
+  assert.match(sd.headers.get("location")!, /tab=design&ok=/);
+  assert.equal((await db.query("SELECT slug FROM ds_products WHERE id = $1", [bracelet])).rows[0]!.slug, "bead-bracelet", "存串珠設定不動基本資料");
+  const shipBefore = JSON.stringify((await db.query("SELECT value FROM ds_settings WHERE key = 'shipping'")).rows[0]?.value ?? null);
+  assert.match((await req(admin, "/admin/settings", { form: { section: "shop", email: "service@test.example", phone: "", custom: "", content: "" } })).headers.get("location")!, /\/admin\/settings\/shop\?ok=/);
+  assert.equal(JSON.stringify((await db.query("SELECT value FROM ds_settings WHERE key = 'shipping'")).rows[0]?.value ?? null), shipBefore, "存商店資料不動運費");
 
   // ── 貼圖：範例有放、後台可以上傳／下架／刪除 ──
   assert.equal((await db.query("SELECT count(*)::int AS n FROM ds_stickers")).rows[0]!.n, 12, "建立範例時放了範例貼圖");
@@ -112,7 +128,7 @@ test("完整流程", { skip }, async () => {
   sfd.append("files", new Blob([new Uint8Array(Buffer.from("not an image"))], { type: "image/png" }), "壞檔.png");
   sfd.append("category", "我畫的");
   const sup = decodeURIComponent((await req(admin, "/admin/stickers/upload", { method: "POST", body: sfd })).headers.get("location")!);
-  assert.match(sup, /上傳了 1 張/);
+  assert.match(sup, /已上傳 1 張/);
   assert.match(sup, /壞檔\.png/);
   const mySticker = (await db.query("SELECT s.id, s.file_id, s.name FROM ds_stickers s WHERE category = '我畫的'")).rows[0]!;
   assert.equal(mySticker.name, "我的小狗");
@@ -214,6 +230,7 @@ test("完整流程", { skip }, async () => {
 
   // 查訂單：錯的碼擋、對的碼可以
   const stranger = new Jar();
+  assert.equal((await req(stranger, "/orders/lookup")).status, 200, "訂單查詢頁打得開");
   assert.match((await req(stranger, "/orders/lookup", { form: { no: orderNo, code: "WRONG", phone4: "5678" } })).headers.get("location")!, /e=1/);
   assert.equal((await req(stranger, "/orders/lookup", { form: { no: orderNo, code, phone4: "5678" } })).headers.get("location"), `/orders/${orderNo}`);
   assert.equal((await req(stranger, `/orders/${orderNo}`)).status, 200, "查過的裝置看得到");
@@ -255,9 +272,9 @@ test("完整流程", { skip }, async () => {
   assert.equal(csv.split("\r\n").length, 20, "標題＋19 顆");
 
   // 改成廠商甲：甲不能做串珠，要擋
-  assert.match(decodeURIComponent((await req(admin, `/admin/orders/${order.id}/fulfil`, { form: { vendor_id: vPrint } })).headers.get("location")!), /不能做/);
+  assert.match(decodeURIComponent((await req(admin, `/admin/orders/${order.id}/fulfil`, { form: { vendor_id: vPrint } })).headers.get("location")!), /無法製作/);
   // 不能跳過步驟
-  assert.match(decodeURIComponent((await req(admin, `/admin/orders/${order.id}/status`, { form: { to: "completed" } })).headers.get("location")!), /不能直接改/);
+  assert.match(decodeURIComponent((await req(admin, `/admin/orders/${order.id}/status`, { form: { to: "completed" } })).headers.get("location")!), /無法由目前狀態/);
   // 取消要寫原因
   assert.match(decodeURIComponent((await req(admin, `/admin/orders/${order.id}/status`, { form: { to: "cancelled" } })).headers.get("location")!), /原因/);
 

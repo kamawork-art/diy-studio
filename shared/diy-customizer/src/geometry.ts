@@ -98,18 +98,18 @@ export function checkLayers(area: PrintArea, layers: Layer[]): Issue[] {
   for (const layer of layers) {
     const corners = layerCorners(layer);
     if (!convexOverlap(corners, outerPoly)) {
-      issues.push({ level: "error", code: "outside_area", message: "這個圖層完全在可印刷範圍外面，會印不出來", layerId: layer.id });
+      issues.push({ level: "error", code: "outside_area", message: "此圖層完全位於可印刷範圍之外，無法印製。", layerId: layer.id });
       continue;
     }
     const inside = corners.every(
       (p) => p.x >= outer.x - EPS && p.y >= outer.y - EPS && p.x <= outer.x + outer.width + EPS && p.y <= outer.y + outer.height + EPS,
     );
     if (!inside) {
-      issues.push({ level: "warning", code: "partly_outside", message: "這個圖層有一部分超出可印刷範圍，超出的部分不會印", layerId: layer.id });
+      issues.push({ level: "warning", code: "partly_outside", message: "此圖層部分超出可印刷範圍，超出部分將不會印製。", layerId: layer.id });
     }
     for (const zone of area.noPrintZones) {
       if (convexOverlap(corners, rectCorners(zone))) {
-        issues.push({ level: "error", code: "no_print_zone", message: "這個圖層壓到不能印的地方（例如縫線），請移開", layerId: layer.id });
+        issues.push({ level: "error", code: "no_print_zone", message: "此圖層覆蓋到無法印製的區域（例如縫線），請移開。", layerId: layer.id });
         break;
       }
     }
@@ -118,7 +118,7 @@ export function checkLayers(area: PrintArea, layers: Layer[]): Issue[] {
       issues.push({
         level: "warning",
         code: "low_resolution",
-        message: `圖片放太大，印出來可能會模糊（目前約 ${Math.floor(dpi)} dpi，建議至少 ${area.minDpi} dpi）`,
+        message: `圖片放大過多，印製後可能模糊（目前約 ${Math.floor(dpi)} dpi，建議至少 ${area.minDpi} dpi）。`,
         layerId: layer.id,
       });
     }

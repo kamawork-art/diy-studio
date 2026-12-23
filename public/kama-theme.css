@@ -1,5 +1,5 @@
 /*!
- * kama-theme.css v1.9.0 — 系統開發專案共用介面主題（分工規範第十節第 14 點）
+ * kama-theme.css v1.12.3 — 系統開發專案共用介面主題（分工規範第十節第 14 點）
  * 正本：GitHub kamawork-art/kama-shared /theme/<版本>/kama-theme.css（12-14 起從 kama-workhub 搬來），由「#A1 工作臺」維護。
  * 搭配：Bootstrap 5.3.8（bootstrap.min.css），本檔一定要放在 Bootstrap 之後載入。
  * 用法：各系統用 kama-shared 的 tools/kama-shared.mjs 複製「固定版本」到自己 repo（執行時不連共用程式庫）；
@@ -16,6 +16,12 @@
  *       v1.7.0 可自訂排版精簡（12-16 #C1-41，第 11 節，arrange 1.2.0 用）：每項只有右上角小圖示、底部大小、「放在這裡」虛線框、頂列和選單放右邊一欄、「＋ 加入功能」格。第 1～10、12 節沒改。
  *       v1.8.0 版面利用（12-17 #A-47，共用介面模式第十一節，第 13、14 節）：寬版兩欄視窗 .kama-dlg（標題列、動作列固定，編輯器撐高，手機全螢幕）、並排選項 .kama-chips、手機小按鈕也 44px。第 1～12 節沒改。
  *       v1.9.0 工作區型版面（12-17 #A-50，共用介面模式第十二節，第 15、16 節，layout 1.5.0 用）：左側欄分組、頂列路徑、頁內分頁前 5 個＋「更多 ▾」、一套線條圖示 .kama-i。第 1～14 節沒改。
+ *       v1.10.0 結構外觀（12-20 #A-72，規範第十節第 49 點，第 17 節，layout 1.7.0 用）：陰影外露 --kama-shadow-out、間距密度、內容寬度 1200／1440／貼滿、選單選中的 6 種樣子、選單圖示開關；都由 <body data-kama-*> 屬性決定，沒有屬性時和 1.9.0 一模一樣。第 1～16 節沒改。
+ *       v1.11.0 版式（選單在上、在左、左整欄、右整欄，只在電腦寬度 ≥992px）、卡片牆欄數看內容區寬度、陰影外露分右下兩邊與按鈕上下內距變數（12-21，第 18 節，layout 1.8.0 用）。第 1～17 節沒改。
+ *       v1.12.1 四周留白改色（#A2-9）：內容面板＝樣板底色 --kama-bg（不是白色，白卡片才不會黏在面板上），外層＝--kama-inset-outer（外觀模組照樣板算好給；沒給時底色混 18% 灰）。
+ *       v1.12.0 四周留白（外層淺灰底、內容收在圓角面板，0～64px）、三欄式右欄（12-22，第 19、20 節，layout 1.10.0 用）。第 1～18 節沒改。
+ *       v1.12.2 四周留白改成整個畫面（頂列＋側欄＋內容）一起收進一個圓角面板（#A2-14）；卡片牆自動補位、卡片照自己的內容高（第 9 節）。
+ *       v1.12.3 卡片牆改回同一列等高（使用者 12-23 16:48「改成1」）：1.12.2 的「照自己的內容高」讓短卡片下面露出空的底色、高低不齊；補位照留。
  *       各系統的外觀（顏色、字型、圓角、背景）寫在自己的樣式檔，放在本檔之後載入；不能改對齊、1200px 內容寬、手機底部分頁列、登出位置、44px 可點範圍（共用介面模式第八節）。
  */
 
@@ -388,6 +394,10 @@ textarea.form-control { min-height: 6rem; }
 }
 
 .kama-wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 0 0 var(--kama-gap); }
+/* v1.12.2（#A2-14）：小卡片往前補空格（不留洞）。排版模式照存的順序排，不補位。
+   v1.12.3（使用者 12-23 16:48）：同一列的卡片一樣高（下緣對齊，空白留在卡片裡）。1.12.2 的 align-items: start 讓短卡片下面露出空的底色，改回 stretch。 */
+.kama-wall { grid-auto-flow: row dense; align-items: stretch; }
+.kama-arranging .kama-wall { grid-auto-flow: row; }
 .kama-wall-card { position: relative; grid-column: span 1; min-width: 0; }
 .kama-wall-card[hidden] { display: none; }
 .kama-wall-m { grid-column: span 2; }
@@ -727,3 +737,206 @@ dialog.kama-dlg::backdrop { background: rgba(20, 24, 40, .45); }
 .kama-i-chevron-down { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .kama-i-more { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h.01M12 12h.01M19 12h.01' stroke-width='3'/%3E%3C/svg%3E"); }
 .kama-i-external { --kama-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9'/%3E%3Cpath d='M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E"); }
+
+/* ============ 17. 結構外觀（v1.10.0；規範第十節第 49 點，#A-72；屬性由 layout 1.7.0 的 look 參數產生，只在前台，系統管理畫面不會有） ============
+   <body data-kama-width="1200|1440|full" data-kama-density="compact|standard|roomy|wide" data-kama-nav="bg|bar|join|text|mark|line" data-kama-navicons="on|off">
+   沒有這些屬性時，外觀和 1.9.0 完全一樣。每種選中樣子都有「不靠顏色」的線索（粗細、色塊、符號、底線、相連）。
+   手機（≤575px）底部分頁列不跟著變（位置、高度、44px 都照第 8 節）；側欄、側欄抽屜照樣套用。 */
+:root { --kama-shadow-out: 0px; }   /* 陰影往右下多露出的寬度：外觀模組依造型設成 0 或 4px，間距會加上它，陰影才不會貼到旁邊的東西 */
+
+/* 17.1 陰影外露：只加在共用主題自己的容器間距；系統自己用的 Bootstrap gap-2、mb-3 不會自動加 */
+.kama-wall { gap: calc(var(--kama-gap) * .75 + var(--kama-shadow-out)); }
+.kama-blocks, .kama-split, .kama-arr-split { gap: calc(var(--kama-gap) + var(--kama-shadow-out)); }
+.card + .card { margin-top: var(--kama-shadow-out); }
+:not(.btn-group):not(.btn-group-vertical) > .btn + .btn { margin-left: var(--kama-shadow-out); }
+
+/* 17.2 間距密度：區塊間距 --kama-gap 與頁面上下留白 */
+body[data-kama-density="compact"]  { --kama-gap: .75rem; --kama-pad-top: 1rem;    --kama-pad-bottom: 3rem; }
+body[data-kama-density="standard"] { --kama-gap: 1rem;   --kama-pad-top: 1.75rem; --kama-pad-bottom: 4rem; }
+body[data-kama-density="roomy"]    { --kama-gap: 1.5rem; --kama-pad-top: 2.25rem; --kama-pad-bottom: 5rem; }
+body[data-kama-density="wide"]     { --kama-gap: 2rem;   --kama-pad-top: 3rem;    --kama-pad-bottom: 6rem; }
+body[data-kama-density] .kama-content { padding-top: var(--kama-pad-top); padding-bottom: var(--kama-pad-bottom); }
+body[data-kama-density] .kama-section-head { margin-top: calc(var(--kama-gap) * 1.75); margin-bottom: calc(var(--kama-gap) * .75); }
+body[data-kama-density] .kama-page-head { margin-bottom: calc(var(--kama-gap) * 1.5); }
+
+/* 17.3 內容最大寬度：三選一（頂列和內容照第 1 節的 --kama-edge 一起跟著切齊） */
+body[data-kama-width="1200"] { --kama-content-max: 1200px; }
+body[data-kama-width="1440"] { --kama-content-max: 1440px; }
+body[data-kama-width="full"] { --kama-content-max: 100%; }
+body[data-kama-width] { --kama-edge: max(var(--kama-gutter), calc((100% - var(--kama-content-max)) / 2)); }
+
+/* 17.4 選單項目圖示：off 時不顯示圖示（要顯示的連結本來就要自己給 icon）。手機底部分頁列不動 */
+body[data-kama-navicons="off"] .kama-side-icon { display: none; }
+@media (min-width: 576px) { body[data-kama-navicons="off"] .kama-tab-icon { display: none; } }
+
+/* 17.5 選單「選中」的樣子（頂列分頁 .kama-tab、側欄 .kama-side-item）。bg 顏色變＝1.9.0 原樣，只加粗字 */
+body[data-kama-nav="bg"] .kama-side-item.active { font-weight: 700; }
+@media (min-width: 576px) { body[data-kama-nav="bg"] .kama-tab.active { font-weight: 700; } }
+
+/* bar：前面加色塊（不靠顏色：多出一塊形狀） */
+body[data-kama-nav="bar"] .kama-side-item.active { background: transparent; color: var(--kama-ink); font-weight: 700; box-shadow: inset 4px 0 0 var(--kama-primary); }
+@media (min-width: 576px) {
+  body[data-kama-nav="bar"] .kama-tab.active, body[data-kama-nav="bar"] .kama-tab.active:hover { background: transparent; color: var(--kama-ink); font-weight: 700; }
+  body[data-kama-nav="bar"] .kama-tab.active::before { content: ""; flex: none; width: 4px; height: 1.25em; border-radius: 2px; background: var(--kama-primary); }
+}
+
+/* join：和內容頁相連（選中的那顆用頁面底色，和下面的內容接在一起；不靠顏色：形狀接上、只有它沒有底線） */
+body[data-kama-nav="join"] .kama-side-item.active { background: var(--kama-bg); color: var(--kama-ink); font-weight: 700; border-radius: var(--kama-radius) 0 0 var(--kama-radius); margin-right: -.75rem; width: calc(100% + .75rem); padding-right: calc(.625rem + .75rem); }
+@media (min-width: 576px) {
+  body[data-kama-nav="join"] .kama-topbar:not(.kama-topbar-admin) { padding-bottom: 0; }
+  body[data-kama-nav="join"] .kama-topbar:not(.kama-topbar-admin) .kama-tabs { align-self: flex-end; align-items: flex-end; }
+  body[data-kama-nav="join"] .kama-tab { min-height: 48px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--kama-radius) var(--kama-radius) 0 0; }
+  body[data-kama-nav="join"] .kama-tab.active, body[data-kama-nav="join"] .kama-tab.active:hover { background: var(--kama-bg); color: var(--kama-ink); font-weight: 700; border-color: var(--kama-line); margin-bottom: -1px; padding-bottom: calc(.375rem + 1px); }
+}
+
+/* text：只變文字顏色（不靠顏色：字更粗） */
+body[data-kama-nav="text"] .kama-side-item.active { background: transparent; color: var(--kama-primary-text); font-weight: 800; }
+@media (min-width: 576px) { body[data-kama-nav="text"] .kama-tab.active, body[data-kama-nav="text"] .kama-tab.active:hover { background: transparent; color: var(--kama-primary-text); font-weight: 800; } }
+
+/* mark：加符號（不靠顏色：前面多一個 ● 符號） */
+body[data-kama-nav="mark"] .kama-side-item.active { background: transparent; color: var(--kama-primary-text); font-weight: 700; }
+body[data-kama-nav="mark"] .kama-side-item.active::before { content: "●"; flex: none; margin-left: -.125rem; font-size: .5rem; line-height: 1; }
+@media (min-width: 576px) {
+  body[data-kama-nav="mark"] .kama-tab.active, body[data-kama-nav="mark"] .kama-tab.active:hover { background: transparent; color: var(--kama-primary-text); font-weight: 700; }
+  body[data-kama-nav="mark"] .kama-tab.active::before { content: "●"; flex: none; font-size: .5rem; line-height: 1; }
+}
+
+/* line：底線（不靠顏色：多一條線） */
+body[data-kama-nav="line"] .kama-side-item.active { background: transparent; color: var(--kama-ink); font-weight: 700; }
+body[data-kama-nav="line"] .kama-side-item.active .kama-side-label { text-decoration: underline; text-decoration-color: var(--kama-primary); text-decoration-thickness: 3px; text-underline-offset: .35em; }
+@media (min-width: 576px) {
+  body[data-kama-nav="line"] .kama-tab.active, body[data-kama-nav="line"] .kama-tab.active:hover { background: transparent; color: var(--kama-ink); font-weight: 700; border-radius: 0; box-shadow: inset 0 -3px 0 var(--kama-primary); }
+}
+
+/* ============ 18. 版式（v1.11.0；規範第十節第 49 點，#A-72；屬性由 layout 1.8.0 的 look.frame 產生，只在前台頂列分頁型）============
+   <body data-kama-frame="top|left|left-full|right-full">
+   - top：和 1.10.0 一樣（選單在頂列）。left：頂列在上、選單在左邊一欄（接在頂列下面）。
+     left-full／right-full：選單一整欄到底，標誌在最上面、帳號在最下面（頂列本身變成那一欄）。
+   - 只在電腦寬度（≥992px）。手機和平板照各系統現況：576～991 頂列分頁、手機底部分頁列；不改成抽屜。
+   - 側欄版式時：頂列放不下的分頁（第 7 個起，.kama-tab-mid）在 576～991 收進帳號選單（.kama-acct-mid）；
+     次要功能在電腦寬度改放側欄下方「更多」（.kama-tabs-more），帳號選單的「我的功能」區（.kama-acct-f）在電腦寬度不重複出現。
+   - 卡片牆欄數看內容區寬度：側欄吃掉的寬度算進去；內容寬度 1440／貼滿時大螢幕多一欄。 */
+:root { --kama-frame-w: 248px; }
+.kama-tabs-more, .kama-acct-menu .kama-acct-mid { display: none; }
+@media (min-width: 576px) and (max-width: 991.98px) {
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-tab-mid { display: none !important; }
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-acct-menu .kama-acct-mid { display: flex; }
+}
+@media (min-width: 992px) {
+  /* 共同：分頁直排，像側欄項目 */
+  body[data-kama-frame="left"], body[data-kama-frame="left-full"] { padding-left: var(--kama-frame-w); }
+  body[data-kama-frame="right-full"] { padding-right: var(--kama-frame-w); }
+  body[data-kama-frame="left-full"], body[data-kama-frame="right-full"] { --kama-topbar-h: 0px; }
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-tabs { flex-direction: column; align-items: stretch; gap: 2px; margin: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-tab { display: flex; width: 100%; min-height: 44px; padding: .5rem .75rem; gap: .625rem; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-tab-dot { position: static; margin-left: auto; }
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-tabs-more { display: block; margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--kama-line); }
+  .kama-tabs-more > summary { list-style: none; cursor: pointer; color: var(--kama-muted); font-weight: 600; }
+  .kama-tabs-more > summary::-webkit-details-marker { display: none; }
+  .kama-tabs-more > summary::after { content: "▾"; margin-left: auto; font-size: .75rem; }
+  .kama-tabs-more[open] > summary::after { content: "▴"; }
+  .kama-tabs-more-list { display: grid; gap: 2px; margin-top: 2px; }
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-acct-menu .kama-acct-f { display: none; }
+  body[data-kama-frame="left"] .kama-tabs + .kama-acct { margin-left: auto; }
+
+  /* 選單在左（接在頂列下面）：頂列整條在上，標誌靠左上角 */
+  body[data-kama-frame="left"] .kama-topbar { margin-left: calc(-1 * var(--kama-frame-w)); padding-left: 1rem; }
+  body[data-kama-frame="left"] .kama-tabs { position: fixed; z-index: 1015; left: 0; top: var(--kama-topbar-h); bottom: 0; width: var(--kama-frame-w); padding: .75rem; background: var(--kama-surface); border-right: 1px solid var(--kama-line); }
+
+  /* 左整欄、右整欄：頂列本身變成一整欄（標誌在上、選單、帳號在下） */
+  body[data-kama-frame$="-full"] .kama-topbar { position: fixed; top: 0; bottom: 0; width: var(--kama-frame-w); flex-direction: column; align-items: stretch; gap: .5rem; padding: 1.25rem .75rem .75rem; border-bottom: 0; }
+  body[data-kama-frame="left-full"] .kama-topbar { left: 0; border-right: 1px solid var(--kama-line); }
+  body[data-kama-frame="right-full"] .kama-topbar { right: 0; border-left: 1px solid var(--kama-line); }
+  body[data-kama-frame$="-full"] .kama-brand { padding: 0 .5rem .5rem; }
+  body[data-kama-frame$="-full"] .kama-brand-name small { display: block; }
+  body[data-kama-frame$="-full"] .kama-tabs { flex: 1 1 auto; min-height: 0; }
+  body[data-kama-frame$="-full"] .kama-acct { margin: 0; padding-top: .5rem; border-top: 1px solid var(--kama-line); justify-content: space-between; }
+  body[data-kama-frame$="-full"] .kama-acct-dd { flex: 1 1 auto; min-width: 0; }
+  body[data-kama-frame$="-full"] .kama-acct-who { max-width: none; min-width: 0; }
+  body[data-kama-frame$="-full"] .kama-acct-dd > summary { border-radius: var(--kama-radius); }
+  body[data-kama-frame$="-full"] .kama-acct-menu { top: auto; bottom: calc(100% + 8px); max-height: calc(100vh - 6rem); overflow-y: auto; }
+  body[data-kama-frame="left-full"] .kama-acct-menu { left: 0; right: auto; }
+  body[data-kama-frame="right-full"] .kama-acct-menu { right: 0; left: auto; }
+
+  /* 選中「和內容頁相連」在直排時：不接頂列下緣，改成整格內容底色＋外框（側欄的近似，跟第 15 節側欄一樣） */
+  body[data-kama-frame]:not([data-kama-frame="top"])[data-kama-nav="join"] .kama-topbar:not(.kama-topbar-admin) { padding-bottom: .5rem; }
+  body[data-kama-frame$="-full"][data-kama-nav="join"] .kama-topbar:not(.kama-topbar-admin) { padding-bottom: .75rem; }
+  body[data-kama-frame]:not([data-kama-frame="top"])[data-kama-nav="join"] .kama-topbar:not(.kama-topbar-admin) .kama-tabs { align-self: stretch; align-items: stretch; }
+  body[data-kama-frame]:not([data-kama-frame="top"])[data-kama-nav="join"] .kama-tab { min-height: 44px; border: 1px solid transparent; border-radius: var(--kama-radius); }
+  body[data-kama-frame]:not([data-kama-frame="top"])[data-kama-nav="join"] .kama-tab.active, body[data-kama-frame]:not([data-kama-frame="top"])[data-kama-nav="join"] .kama-tab.active:hover { border-color: var(--kama-line); margin-bottom: 0; padding-bottom: .5rem; }
+  body[data-kama-frame]:not([data-kama-frame="top"])[data-kama-nav="line"] .kama-tab.active { border-radius: var(--kama-radius); box-shadow: inset 3px 0 0 var(--kama-primary); }
+  body[data-kama-frame="right-full"][data-kama-nav="line"] .kama-tab.active { box-shadow: inset -3px 0 0 var(--kama-primary); }
+
+  /* 卡片牆欄數看內容區寬度：側欄吃掉 --kama-frame-w，電腦寬度 992～1239 內容區跟平板差不多寬，用 2 欄 */
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1240px) {
+  body[data-kama-frame]:not([data-kama-frame="top"]) .kama-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* 內容寬度 1440／貼滿：內容區超過約 1440px 時（選單在上 ≥1600、側欄 ≥1848）多一欄 */
+@media (min-width: 1600px) {
+  body[data-kama-width="1440"]:not([data-kama-frame="left"]):not([data-kama-frame="left-full"]):not([data-kama-frame="right-full"]) .kama-wall,
+  body[data-kama-width="full"]:not([data-kama-frame="left"]):not([data-kama-frame="left-full"]):not([data-kama-frame="right-full"]) .kama-wall { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 1848px) {
+  body[data-kama-width="1440"][data-kama-frame]:not([data-kama-frame="top"]) .kama-wall,
+  body[data-kama-width="full"][data-kama-frame]:not([data-kama-frame="top"]) .kama-wall { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+/* 18.9 陰影外露分右、下兩邊，按鈕上下加內距（#A2-5）：外觀模組只能設變數，不能寫 padding、margin。
+   沒設 --kama-shadow-out-x／-y 時兩邊都等於 --kama-shadow-out（和 1.10.0 一樣）；--kama-btn-pad-add 預設 0（積木按鈕設 3px 讓字置中）。 */
+:root { --kama-shadow-out-x: var(--kama-shadow-out); --kama-shadow-out-y: var(--kama-shadow-out); --kama-btn-pad-add: 0px; }
+.kama-wall { row-gap: calc(var(--kama-gap) * .75 + var(--kama-shadow-out-y)); column-gap: calc(var(--kama-gap) * .75 + var(--kama-shadow-out-x)); }
+.kama-blocks, .kama-split, .kama-arr-split { row-gap: calc(var(--kama-gap) + var(--kama-shadow-out-y)); column-gap: calc(var(--kama-gap) + var(--kama-shadow-out-x)); }
+.card + .card { margin-top: var(--kama-shadow-out-y); }
+:not(.btn-group):not(.btn-group-vertical) > .btn + .btn { margin-left: var(--kama-shadow-out-x); }
+.btn { padding-top: calc(var(--bs-btn-padding-y) + var(--kama-btn-pad-add)); padding-bottom: calc(var(--bs-btn-padding-y) + var(--kama-btn-pad-add)); }
+@media print {
+  body[data-kama-frame] { padding-left: 0 !important; padding-right: 0 !important; }
+  body[data-kama-frame$="-full"] .kama-topbar { display: none; }
+}
+
+/* ============ 19. 四周留白（v1.12.0；使用者 12-22：外層淺灰底、內容收在圓角面板、留多少可調；屬性由 layout 1.10.0 的 look.inset 產生，只在前台）============
+   <body data-kama-inset="24" style="--kama-inset:24px">：四周留 --kama-inset 的外層，手機（<768px）最多 12px。沒有這個屬性時外觀和 1.11.0 一樣。
+   v1.12.1（#A2-9）：面板＝樣板底色 --kama-bg；外層＝--kama-inset-outer（外觀模組照樣板算好給；沒給時底色混 18% 灰）。
+   v1.12.2（#A2-14；使用者 12-22 21:38「這個也太奇怪了吧」）：整個畫面（頂列＋側欄＋內容＋頁尾）一起收進一個圓角面板，
+     不再只包內容區（只包內容時，頂列和側欄貼著邊、中間多一圈灰，看起來像破掉）。
+     有 .kama-shell 外框的（工作區型、自己畫外框的系統）：.kama-shell 就是面板。選單在上／在左的版型：body 本身當面板、html 當外層；
+     電腦寬度固定在畫面旁的側欄（選單在左、左整欄、右整欄）也往內縮，貼著面板。 */
+body[data-kama-inset] { --kama-in: var(--kama-inset, 16px); --kama-in-outer: var(--kama-inset-outer, color-mix(in srgb, var(--kama-bg) 82%, #808080 18%)); }
+@media (max-width: 767.98px) { body[data-kama-inset] { --kama-in: min(var(--kama-inset, 16px), 12px); } }
+/* 工作區型：body＝外層、.kama-shell＝面板 */
+body[data-kama-inset]:has(> .kama-shell):not([data-kama-inset="0"]) { background: #e6e7ea; background: var(--kama-in-outer); padding: var(--kama-in); }
+body[data-kama-inset]:has(> .kama-shell):not([data-kama-inset="0"]) > .kama-shell {
+  min-height: calc(100vh - 2 * var(--kama-in)); min-height: calc(100dvh - 2 * var(--kama-in));
+  background: var(--kama-bg); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); box-shadow: var(--kama-shadow); overflow: clip;
+}
+/* 選單在上／在左：html＝外層、body＝面板（body 有自己的底色，就不會被當成整頁底色） */
+html:has(> body[data-kama-inset]:not([data-kama-inset="0"]):not(:has(> .kama-shell))) { background: #e6e7ea; background: var(--kama-inset-outer, color-mix(in srgb, var(--kama-bg) 82%, #808080 18%)); }
+body[data-kama-inset]:not([data-kama-inset="0"]):not(:has(> .kama-shell)) {
+  margin: var(--kama-in); min-height: calc(100vh - 2 * var(--kama-in)); min-height: calc(100dvh - 2 * var(--kama-in));
+  background: var(--kama-bg); border: 1px solid var(--kama-line); border-radius: var(--kama-radius-lg); box-shadow: var(--kama-shadow);
+}
+/* 面板四個角：貼著角的頂列、頁尾跟著圓 */
+body[data-kama-inset]:not([data-kama-inset="0"]):not(:has(> .kama-shell)) > .kama-topbar { border-top-left-radius: var(--kama-radius-lg); border-top-right-radius: var(--kama-radius-lg); }
+body[data-kama-inset]:not([data-kama-inset="0"]):not(:has(> .kama-shell)) > .kama-foot { border-bottom-left-radius: var(--kama-radius-lg); border-bottom-right-radius: var(--kama-radius-lg); }
+@media (min-width: 992px) {
+  /* 固定在畫面旁的側欄跟著往內縮（不然會貼在外層上） */
+  body[data-kama-inset]:not([data-kama-inset="0"])[data-kama-frame="left"] .kama-tabs { left: var(--kama-in); bottom: var(--kama-in); top: calc(var(--kama-topbar-h) + var(--kama-in)); border-bottom-left-radius: var(--kama-radius-lg); }
+  body[data-kama-inset]:not([data-kama-inset="0"])[data-kama-frame$="-full"] .kama-topbar { top: var(--kama-in); bottom: var(--kama-in); border-radius: 0; }
+  body[data-kama-inset]:not([data-kama-inset="0"])[data-kama-frame="left-full"] .kama-topbar { left: var(--kama-in); border-top-left-radius: var(--kama-radius-lg); border-bottom-left-radius: var(--kama-radius-lg); }
+  body[data-kama-inset]:not([data-kama-inset="0"])[data-kama-frame="right-full"] .kama-topbar { right: var(--kama-in); border-top-right-radius: var(--kama-radius-lg); border-bottom-right-radius: var(--kama-radius-lg); }
+}
+
+/* ============ 20. 三欄式：內容＋右欄（v1.12.0；layout 1.10.0 的 look.aside＝on、頁面有給 aside 才有）============
+   <main class="kama-content"><div class="kama-cols"><div class="kama-col-main">…</div><aside class="kama-aside">…</aside></div></main>
+   右欄放輔助內容（今天摘要、通知、快速動作）；內容區夠寬（≥900px，看內容區不看螢幕，側欄版式也對）才並排（右欄 300px），不然放到內容下面。 */
+.kama-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--kama-gap) + var(--kama-shadow-out)); align-items: start; }
+.kama-col-main { min-width: 0; }
+.kama-aside { min-width: 0; display: grid; gap: var(--kama-gap); align-content: start; }
+.kama-content:has(> .kama-cols) { container-type: inline-size; }
+@container (min-width: 900px) {
+  .kama-cols { grid-template-columns: minmax(0, 1fr) 300px; }
+  .kama-aside { position: sticky; top: calc(var(--kama-topbar-h, 64px) + var(--kama-gap)); }
+}
+@media print { .kama-cols { grid-template-columns: minmax(0, 1fr); } .kama-aside { position: static; } }
+

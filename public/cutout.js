@@ -9,10 +9,10 @@
   const UNDO_MAX = 8;
   const MAX_BYTES = 3.5 * 1024 * 1024;
   const HINT = {
-    wand: "點一下要去掉的背景；範圍不對就拉滑桿調整。",
-    erase: "把不要的地方擦掉。",
-    restore: "擦過頭的地方，塗一下就回來。",
-    pan: "拖曳移動畫面；手機可以直接用兩指縮放、移動。",
+    wand: "請點選要去除的背景；範圍不合適時可拖曳滑桿調整。",
+    erase: "請塗抹要擦除的部分。",
+    restore: "請塗抹要恢復的部分。",
+    pan: "拖曳可移動畫面；觸控裝置可用兩指縮放與移動。",
   };
 
   function open({ current, original, onDone }) {
@@ -64,30 +64,30 @@
     dlg.setAttribute("aria-label", "去背");
     dlg.innerHTML = `
       <div class="ds-cut-head">
-        <b>去背</b>
+        <b class="ds-h3 mb-0">去背</b>
         <span class="ds-cut-hint small" aria-live="polite"></span>
         <button type="button" class="btn btn-outline-secondary" data-c="cancel">取消</button>
-        <button type="button" class="btn btn-primary" data-c="done">完成</button>
+        <button type="button" class="btn btn-primary" data-c="done">完成去背</button>
       </div>
       <div class="ds-cut-stage"><canvas aria-label="去背畫面"></canvas></div>
       <div class="ds-cut-tools">
         <div class="kama-chips" role="group" aria-label="工具">
-          <button type="button" class="ds-chip-link" data-tool="wand">點背景去掉</button>
+          <button type="button" class="ds-chip-link" data-tool="wand">點選去除背景</button>
           <button type="button" class="ds-chip-link" data-tool="erase">橡皮擦</button>
           <button type="button" class="ds-chip-link" data-tool="restore">還原筆刷</button>
           <button type="button" class="ds-chip-link" data-tool="pan">移動畫面</button>
         </div>
         <div class="ds-cut-opts">
           <label class="ds-cut-slider"><span class="ds-cut-slabel"></span><input type="range" class="form-range"></label>
-          <label class="form-check ds-cut-contig mb-0"><input type="checkbox" class="form-check-input" checked> <span class="form-check-label">只去掉連在一起的</span></label>
+          <label class="form-check ds-cut-contig mb-0"><input type="checkbox" class="form-check-input" checked> <span class="form-check-label">僅去除相連的區域</span></label>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="undo">↶ 復原</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="redo">↷ 重做</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="undo">復原</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="redo">重做</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" data-c="reset">全部還原</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="zout" aria-label="縮小">－</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="zin" aria-label="放大">＋</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="zfit">看全圖</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="zout">縮小</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="zin">放大</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-c="zfit">顯示全圖</button>
         </div>
       </div>`;
     document.body.appendChild(dlg);
@@ -285,14 +285,14 @@
     }
     function doWand(x, y) {
       if (x < 0 || y < 0 || x >= W || y >= H) return;
-      if (d[(y * W + x) * 4 + 3] < 8) return hint("這裡已經是透明的，請點還沒去掉的背景。");
+      if (d[(y * W + x) * 4 + 3] < 8) return hint("此處已是透明，請點選尚未去除的背景。");
       const before = snap();
       const removed = wand(x, y, tol, contiguous);
-      if (!removed) return hint("這裡沒有可以去掉的；把範圍調大一點再點。");
+      if (!removed) return hint("此處沒有可去除的範圍；請調大範圍後再點選。");
       pushUndo(before);
       lastWand = { x, y, before };
       wctx.putImageData(img, 0, 0);
-      hint("去掉了。範圍不對就拉滑桿調整，或按復原。");
+      hint("已去除。範圍不合適時可拖曳滑桿調整，或點選「復原」。");
       paint();
     }
     let rerun = 0;
@@ -469,7 +469,7 @@
       // 有改動時要按兩次才放棄（不用瀏覽器的確認視窗，有些環境不能用）
       if (differs() && Date.now() - cancelArmed > 4000) {
         cancelArmed = Date.now();
-        q("[data-c=cancel]").textContent = "再按一次放棄";
+        q("[data-c=cancel]").textContent = "再點選一次以放棄";
         setTimeout(() => dlg.isConnected && (q("[data-c=cancel]").textContent = "取消"), 4000);
         return;
       }
@@ -496,7 +496,7 @@
         c.height = Math.max(1, Math.round(H * kk));
         c.getContext("2d").drawImage(work, 0, 0, c.width, c.height);
       }
-      throw new Error("圖片太大，存不下來；請換小一點的圖片再去背。");
+      throw new Error("圖片檔案過大，無法儲存；請改用較小的圖片後再去背。");
     }
     async function done() {
       const btn = q("[data-c=done]");
@@ -504,7 +504,7 @@
       if (!differs()) return close();
       let any = false;
       for (let i = 0; i < n && !any; i++) any = d[i * 4 + 3] > 8;
-      if (!any) return hint("整張圖都被去掉了；按「復原」或用「還原筆刷」補回來。");
+      if (!any) return hint("整張圖片皆已去除；請點選「復原」或使用「還原筆刷」恢復。");
       btn.disabled = true;
       btn.textContent = "處理中…";
       try {
@@ -513,7 +513,7 @@
       } catch (err) {
         hint(err?.message || "儲存失敗，請再試一次。");
         btn.disabled = false;
-        btn.textContent = "完成";
+        btn.textContent = "完成去背";
       }
     }
     dlg.addEventListener("click", (e) => {
@@ -537,7 +537,7 @@
         pushUndo(snap());
         load(A0);
         lastWand = null;
-        hint("已經還原成原圖。");
+        hint("已還原為原圖。");
         paint();
       } else if (c === "zin" || c === "zout") {
         const r = cv.getBoundingClientRect();

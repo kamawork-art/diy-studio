@@ -24,6 +24,7 @@ const stickers = await Promise.all(
 const parts: Record<string, string> = {
   "/*__THEME__*/": read("public/kama-theme.css"),
   "/*__SHOP__*/": read("public/diy-studio.css"),
+  "/*__SITE__*/": read("public/site.js"),
   "/*__CUTOUT__*/": read("public/cutout.js"),
   "/*__DESIGNER__*/": read("public/designer.js"),
   "/*__BEADS__*/": read("public/beads.js"),
