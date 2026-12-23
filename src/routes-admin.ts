@@ -2,6 +2,7 @@ import type { Hono, Context } from "hono";
 import sharp from "sharp";
 import type { App } from "./app.js";
 import { adminConfigured, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, SETTINGS_TABS, startAdmin } from "./web.js";
+import { SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
 import { mountAudit, passwordActor } from "./vendor/kama-audit/index.js";
@@ -324,7 +325,8 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const p = id ? products.find((x) => x.id === id) : null;
     const actions = `<form method="post" action="/admin/products/new"><input type="hidden" name="mode" value="print"><button class="btn btn-outline-primary">新增疊圖商品</button></form>
       <form method="post" action="/admin/products/new"><input type="hidden" name="mode" value="beads"><button class="btn btn-outline-primary">新增串珠商品</button></form>
-      ${products.length ? "" : `<form method="post" action="/admin/products/sample"><button class="btn btn-primary">建立範例資料</button></form>`}`;
+      ${products.length ? "" : `<form method="post" action="/admin/products/sample"><button class="btn btn-primary">建立範例資料</button></form>`}
+      ${products.length && SAMPLE_PRODUCTS.some((sp) => !products.some((x) => x.slug === sp.slug)) ? `<form method="post" action="/admin/products/sample-more"><button class="btn btn-outline-primary" data-busy="建立中…">加入範例商品</button></form>` : ""}`;
     const right = p
       ? `<div class="ds-panel-head"><h2 class="ds-h2 mb-0">${esc(p.name)}</h2><a class="btn btn-sm btn-outline-secondary" href="/p/${esc(p.slug)}" target="_blank" rel="noopener noreferrer">檢視商品頁</a></div>
         ${subTabsHtml(PRODUCT_TABS(p), c.req.path, { active: PRODUCT_TABS(p)[tab === "basic" ? 0 : tab === "design" ? 1 : 2]!.href, label: "產品設定" })}
@@ -435,9 +437,14 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return c.redirect(`/admin/products/${id}`, 303);
   });
 
+  web.post("/admin/products/sample-more", async (c) => {
+    const n = await createSampleProducts(app);
+    return c.redirect(`/admin/products?ok=${encodeURIComponent(n ? `已加入 ${n} 款範例商品（預設為下架）。尺寸、可印範圍與售價為預設值，請依廠商規格調整後再上架。` : "範例商品皆已存在。")}`, 303);
+  });
+
   web.post("/admin/products/sample", async (c) => {
     await createSamples(app);
-    return c.redirect(`/admin/products?ok=${encodeURIComponent("已建立範例資料：帆布袋、串珠手鍊、串珠零件與貼圖。產品預設為下架，確認後再上架。")}`, 303);
+    return c.redirect(`/admin/products?ok=${encodeURIComponent("已建立範例資料：帆布袋、串珠手鍊、另外 12 款商品、串珠零件與貼圖。產品預設為下架，確認後再上架。")}`, 303);
   });
 
   web.post("/admin/products/:id", async (c) => {
@@ -887,7 +894,32 @@ export async function createSamples(app: App) {
   for (const [i, p] of parts.entries()) await app.db.query("INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, printable, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [newId(6), p[0], p[1], p[2], p[3], p[4], p[5], p[6], i]);
   for (const [i, ch] of Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").entries()) await app.db.query("INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, sort) VALUES ($1,'letter',$2,7,10,$3,'#f5f5f0',$4)", [newId(6), `字母 ${ch}`, ch, i]);
   await createSampleStickers(app);
+  await createSampleProducts(app);
   await app.audit.record({ actor, action: "建立範例資料", entity: { type: "product" }, summary: "帆布袋、串珠手鍊、零件、貼圖" });
+}
+
+/** 範例商品（12 款疊圖商品）：白胚示意圖轉成 PNG 存起來；同一個網址代號已存在就跳過。預設下架。 */
+export async function createSampleProducts(app: App): Promise<number> {
+  const have = new Set((await app.db.query("SELECT slug FROM ds_products")).rows.map((r) => r.slug));
+  let n = 0;
+  for (const [i, sp] of SAMPLE_PRODUCTS.entries()) {
+    if (have.has(sp.slug)) continue;
+    const views = [];
+    let cover: string | null = null;
+    for (const v of sp.views) {
+      const width = Math.round(Math.min(1400, Math.max(900, v.w * 3)));
+      const out = await sharp(Buffer.from(v.svg), { density: Math.ceil((72 * width) / v.w) }).resize({ width }).png().toBuffer({ resolveWithObject: true });
+      const f = await app.storage.save({ kind: "blank", mime: "image/png", data: out.data, width: out.info.width, height: out.info.height, used: true });
+      cover ??= f.id;
+      views.push({ id: v.id, name: v.name, blankFileId: f.id, blankWidthMm: v.w, blankHeightMm: v.h, printArea: { id: v.id, x: v.area.x, y: v.area.y, widthMm: v.area.w, heightMm: v.area.h, bleedMm: 3, noPrintZones: v.zones ?? [] } });
+    }
+    const id = newId(8);
+    await app.db.query("INSERT INTO ds_products (id, slug, name, mode, summary, description, base_price, config, sort, cover_file) VALUES ($1,$2,$3,'print',$4,$5,$6,$7,$8,$9)", [id, sp.slug, sp.name, sp.summary, sp.description, sp.price, JSON.stringify(cleanPrintConfig({ views })), 10 + i, cover]);
+    for (const [k, v] of sp.variants.entries()) await app.db.query("INSERT INTO ds_variants (id, product_id, name, price_delta, sort) VALUES ($1,$2,$3,$4,$5)", [newId(6), id, v.name, v.delta, k]);
+    n++;
+  }
+  if (n) await app.audit.record({ actor, action: "建立範例商品", entity: { type: "product" }, summary: `${n} 款` });
+  return n;
 }
 
 /** 範例貼圖：把 SVG 轉成透明底 PNG 存起來；已經有貼圖就不放 */
