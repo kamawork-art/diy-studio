@@ -1,6 +1,6 @@
 /** 純邏輯：型別、誰做的、遮蔽金鑰與個資、改前 → 改後比對。不用 Node 專用功能。 */
 
-export const AUDIT_VERSION = '1.0.0';
+export const AUDIT_VERSION = '1.0.1';
 
 /** 誰做的：用自己帳號（user）、管理密碼救急（password）、系統自動（system） */
 export type ActorKind = 'user' | 'password' | 'system';

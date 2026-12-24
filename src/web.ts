@@ -5,7 +5,7 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.9.1";
+export const VERSION = "0.9.2";
 
 export const L = createLayout({
   name: "DIY 工作室",
@@ -16,7 +16,7 @@ export const L = createLayout({
   homeSection: "購物頁面",
   // 測試期間不串會員登入（使用者 12-20 決定）：登入頁先只有說明與「管理員救急登入」（規範第十節第 34 點），之後接 auth 模組的 LINE、Google
   loginHref: "/login",
-  assets: { bootstrap: "/vendor/bootstrap/5.3.8/bootstrap.min.css", theme: "/kama-theme.css", css: [`/diy-studio.css?v=${VERSION}`], js: ["/kama-layout.js?v=1.10.0", `/site.js?v=${VERSION}`] },
+  assets: { bootstrap: "/vendor/bootstrap/5.3.8/bootstrap.min.css", theme: "/kama-theme.css", css: [`/diy-studio.css?v=${VERSION}`], js: ["/kama-layout.js?v=1.10.1", `/site.js?v=${VERSION}`] },
   footLinks: [{ href: "/terms", label: "購物須知" }, { href: "/privacy", label: "隱私權政策" }],
 });
 

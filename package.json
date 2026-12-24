@@ -1,6 +1,6 @@
 {
   "name": "diy-studio",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "description": "DIY 客製商店：設計器模組 diy-customizer、商店核心 shop-core、範例網站",
   "type": "module",
