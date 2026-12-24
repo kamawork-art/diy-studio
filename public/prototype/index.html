@@ -1282,6 +1282,13 @@ code { font-size: .875rem; }
 .ds-layer.off .ds-layer-t { opacity: .45; }
 .ds-layer-pic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 4px; background: #f4efe6; font-size: .8rem; overflow: hidden; pointer-events: none; }
 .ds-layer-pic img, .ds-layer-pic svg { max-width: 100%; max-height: 100%; }
+.ds-add { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ds-add > * { flex: 1 1 auto; width: auto !important; margin: 0 !important; }
+.ds-add-box { margin-top: .5rem; padding: .75rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--ds-warm, #faf7f0); }
+.ds-layer-h { margin: 1rem 0 .4rem; font-weight: 700; }
+.ds-layer { flex-wrap: wrap; }
+.ds-layer-d { flex: 0 0 100%; padding: .25rem .75rem .75rem; }
+.ds-layer.drag .ds-layer-d { display: none; }
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -2209,16 +2216,17 @@ window.DSLayers = (() => {
   const ic = (d, fill) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
   const EYE = ic('<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12Z"/><circle cx="12" cy="12" r="2.800"/>'), OFF = ic('<path d="M4 4l16 16M9.500 5.800A10 10 0 0 1 12 5.500c6.400 0 10 6.500 10 6.500a17 17 0 0 1-3 3.700M6 7.600A16.500 16.500 0 0 0 2 12s3.600 6.500 10 6.500a10 10 0 0 0 4-.8"/>');
   const GRIP = ic([6, 12, 18].map((y) => `<circle cx="9" cy="${y}" r="1.700"/><circle cx="15" cy="${y}" r="1.700"/>`).join(""), true), DEL = ic('<path d="M6 6l12 12M18 6L6 18"/>');
-  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層 */
-  function html(groups, sel) {
+  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層；detail 是選取那一層的設定，在該列下方展開 */
+  function html(groups, sel, detail = "") {
     const list = groups.filter((g) => g.items.length);
-    if (!list.length) return `<p class="ds-sub mb-0">目前沒有圖層；加入內容後，將列於此處。</p>`;
+    const total = list.reduce((n, g) => n + g.items.length, 0), head = `<div class="ds-layer-h">圖層${total ? `（${total}）` : ""}</div>`;
+    if (!total) return `${head}<p class="ds-sub mb-0">尚未加入內容。加入的圖片、文字與配件，將列於此處。</p>`;
     const row = (l, n) => `<div class="ds-layer ${l.id === sel ? "on" : ""} ${l.hidden ? "off" : ""}" data-layer="${esc(l.id)}">
       <button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>
       <button type="button" class="ds-layer-t" data-ly="sel" aria-pressed="${l.id === sel}" title="${esc(l.name)}"><span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}</span></button>
       <button type="button" class="ds-layer-b" data-ly="del" aria-label="刪除「${esc(l.name)}」" title="刪除">${DEL}</button>
-      ${n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : ""}</div>`;
-    return list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">拖曳可調整順序，上方的圖層疊在上層。關閉眼睛的圖層不顯示，也不製作與計價。</div>`;
+      ${n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : ""}${l.id === sel && detail ? `<div class="ds-layer-d">${detail}</div>` : ""}</div>`;
+    return head + list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">點選可調整，拖曳可排序；關閉眼睛則不製作、不計價。</div>`;
   }
   /** on：{ select(id), toggle(id), remove(id), order(key, ids 由上層到下層) } */
   function bind(root, on, sig) {
@@ -2641,7 +2649,7 @@ window.__dsMountPrint = () => {
       <div class="ds-ed-hint small text-muted">拖曳可移動；四個角分別為刪除、旋轉、複製、縮放。觸控裝置可用兩指縮放與旋轉。</div>
     </div>
     <div class="ds-ed-side">
-      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools row row-cols-4 g-2"></div><div class="ds-props"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
+      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools row row-cols-4 g-2"></div><div class="ds-props"></div><div class="ds-lybox"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
       <div class="ds-panel ds-buy">
         ${boot.variants.length ? `<label class="form-label" for="ds-variant">款式</label><select class="form-select ds-variant mb-2" id="ds-variant">${boot.variants.map((v) => `<option value="${v.id}" ${v.soldOut ? "disabled" : ""}>${esc(v.name)}${v.delta ? `（${v.delta > 0 ? "+" : ""}${v.delta}）` : ""}${v.soldOut ? "（售完）" : ""}</option>`).join("")}</select>` : ""}
         <div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
@@ -3658,13 +3666,12 @@ window.__dsMountPrint = () => {
         ["templates", ic("layout"), "版型"],
         ["bg", sv("fill"), "底色"],
         ["qr", sv("qr"), "QR code"],
-        ["layers", sv("layers"), "圖層"],
       ].filter(Boolean);
-    if (l.slot) return [["slot", ic("upload"), "放入照片"], ["mask", sv("shape"), "外形"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    if (l.type === "text") return [["content", ic("edit"), "內容"], ["font", sv("font"), "字型"], ["color", sv("fill"), "顏色"], ["arrange", sv("arrange"), "排列"], ["fx", sv("fx"), "效果"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    if (l.type === "image") return [["crop", sv("crop"), "裁切"], ["cutout", sv("cut"), "去背"], ["mask", sv("shape"), "外形"], ["adjust", sv("adjust"), "調色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    if (l.type === "shape") return [["swap", sv("shape"), "換形狀"], ["color", sv("fill"), "顏色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    return [["content", ic("edit"), "內容"], ["color", sv("fill"), "顏色"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
+    if (l.slot) return [["slot", ic("upload"), "放入照片"], ["mask", sv("shape"), "外形"], ["pos", sv("pos"), "位置"]];
+    if (l.type === "text") return [["content", ic("edit"), "內容"], ["font", sv("font"), "字型"], ["color", sv("fill"), "顏色"], ["arrange", sv("arrange"), "排列"], ["fx", sv("fx"), "效果"], ["pos", sv("pos"), "位置"]];
+    if (l.type === "image") return [["crop", sv("crop"), "裁切"], ["cutout", sv("cut"), "去背"], ["mask", sv("shape"), "外形"], ["adjust", sv("adjust"), "調色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"]];
+    if (l.type === "shape") return [["swap", sv("shape"), "換形狀"], ["color", sv("fill"), "顏色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"]];
+    return [["content", ic("edit"), "內容"], ["color", sv("fill"), "顏色"], ["pos", sv("pos"), "位置"]];
   }
   // 一鍵濾鏡：都由既有的調色項目組成，印刷檔也畫得出來
   const LOOKS = [["原圖", []], ["明亮", [["brightness", 1.12], ["saturation", 1.1]]], ["鮮豔", [["contrast", 1.1], ["saturation", 1.45]]], ["柔和", [["brightness", 1.1], ["contrast", 0.82], ["saturation", 0.85]]], ["日系", [["brightness", 1.18], ["contrast", 0.88], ["saturation", 0.75]]], ["底片", [["contrast", 1.16], ["saturation", 0.78], ["brightness", 0.96]]], ["濃郁", [["contrast", 1.28], ["saturation", 1.2], ["brightness", 0.94]]], ["復古", [["sepia", 1], ["contrast", 0.95]]], ["黑白", [["grayscale", 1]]], ["高反差", [["grayscale", 1], ["contrast", 1.5]]]];
@@ -3708,6 +3715,7 @@ window.__dsMountPrint = () => {
     tab = tab === id && !l ? "" : id;
     renderTools();
     renderProps(true);
+    renderLayers();
   });
 
   /** 手機：開始用工具時，把設計畫面捲到最上面固定住，工具剛好在下面 */
@@ -3768,14 +3776,15 @@ window.__dsMountPrint = () => {
         <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="p-w">寬度（公分）</label><input class="form-control" id="p-w" type="number" inputmode="decimal" step="0.1" min="0.3" data-num="w" value="${(l.widthMm / 10).toFixed(1)}"></div><div class="col-6"><label class="form-label" for="p-r">角度（度）</label><input class="form-control" id="p-r" type="number" inputmode="decimal" step="1" data-num="r" value="${Math.round(l.rotationDeg)}"></div></div>
         ${range("opacity", "不透明度", 0.1, 1, 0.05, l.opacity, pct)}<div class="small text-muted">大小 <span data-live="size">${live(l, "size")}</span></div>`;
     },
-    layers: () => {
-      const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
-      const arr = curLayers();
-      return window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
-    },
     bg: () => `<div class="form-label">可印範圍底色</div>${swatches("background", curDoc().background ?? null, "無")}<div class="small text-muted mt-2">底色將印滿整個可印範圍；選「無」則保留商品原本的顏色。</div>`,
   };
   let propsKey = "";
+  /** 圖層清單固定顯示；選取後，工具列換成該圖層的工具 */
+  function renderLayers() {
+    const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
+    const arr = curLayers();
+    $(".ds-lybox").innerHTML = window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
+  }
   function renderProps(force) {
     const l = sel();
     const t = curTab();
@@ -3884,7 +3893,8 @@ window.__dsMountPrint = () => {
     if (!e.target.matches("textarea")) document.activeElement?.blur?.();
     commit(s);
   });
-  window.DSLayers.bind(props, {
+  $(".ds-lybox").addEventListener("click", (e) => { if (!e.target.closest('[data-act="copyall"]')) return; const s = snapshot(); doAct("copyall", sel()); commit(s); });
+  window.DSLayers.bind($(".ds-lybox"), {
     select(id) { selected = id; refresh(false); },
     toggle(id) { const s = snapshot(), l = findLayer(id); if (l.hidden) delete l.hidden; else l.hidden = true; commit(s); },
     remove(id) { const s = snapshot(); curDoc().layers = curLayers().filter((x) => x.id !== id); if (selected === id) selected = null; commit(s); },
@@ -3954,6 +3964,7 @@ window.__dsMountPrint = () => {
     renderViewTabs();
     renderTools();
     renderProps(true);
+    renderLayers();
     $(".ds-start").hidden = curLayers().length > 0 || !!curDoc().background;
     $(".ds-undo").disabled = !undo.length;
     $(".ds-redo").disabled = !redo.length;
@@ -4952,7 +4963,9 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     remove(id) { doc.items = doc.items.filter((x) => x.id !== id); setSel(null); sh.commit(); },
     order(key, ids) { const put = [...ids].reverse().map((id) => doc.items.find((x) => x.id === id)); doc.items = doc.items.map((x) => (groupOf(x) === key ? put.shift() : x)); if (doc.mode === "place") doc.manual = true; sh.commit(); },
   }, sh.sig);
-  Object.assign(window.DSUi, { bindLayers });
+  /** 「加入」列：一排按鈕，點選後在下方展開可挑選的內容。list：[[key, 名稱]]；upload 是上傳按鈕的 class */
+  const addBar = (list, on, upload, busy) => `<div class="ds-add">${upload ? upBtn(upload, "上傳圖片", busy, "btn-outline-primary") : ""}${list.map(([k, t]) => `<button type="button" class="btn ${on === k ? "btn-primary" : "btn-outline-primary"}" data-act="add:${k}" aria-expanded="${on === k}">${t}</button>`).join("")}</div>${upload ? `<div class="form-text mb-0">上傳請使用自己拍攝或已取得授權的圖片。</div>` : ""}`;
+  Object.assign(window.DSUi, { bindLayers, addBar });
   const mount = (window.__dsMountKind = {});
 
   // ───────── 配件擺放 ─────────
@@ -4962,7 +4975,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const zone = K.photoZone(cfg), maxImg = Math.floor(Math.min(cfg.area.w, cfg.area.h, cfg.snap ? 24 : 999, cfg.horizon ? cfg.horizon * 0.7 : 999, ...(cfg.zones || []).map((z) => { const a = cfg.area; return Math.max(z.x - a.x, a.x + a.w - z.x - z.w, z.y - a.y, a.y + a.h - z.y - z.h); })));
     const cur = () => doc.items.find((i) => i.id === sel);
     const part = (i) => (typeof i === "string" ? K.find(cfg.parts, i) : K.itemPart(cfg, i));
-    let glyph = "", gColor = cfg.text?.colors[0].hex;
+    let glyph = "", gColor = cfg.text?.colors[0].hex, adding = doc.items.length ? "" : cfg.text ? "text" : "parts";
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const freeSnap = (from) => cfg.snap.filter((s) => !doc.items.some((i) => i !== from && i.x === s.x && i.y === s.y));
     const near = (list, x, y) => list.reduce((b, s) => (!b || Math.hypot(s.x - x, s.y - y) < Math.hypot(b.x - x, b.y - y) ? s : b), null);
@@ -4985,8 +4998,8 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       select(id) {
         const was = sel, s = doc.items.find((i) => i.id === id);
         sel = s ? id : null;
-        if (s?.img && !["parts", "layers"].includes(sh.tab)) sh.setTab("parts");
-        else if (was !== sel && ((s?.g && sh.tab === "text") || ["parts", "layers"].includes(sh.tab))) sh.side();
+        if (s && !s.part) adding = ""; // 收起挑選區，讓這一層的設定看得到
+        if (s && sh.tab !== "parts") sh.setTab("parts"); else if (was !== sel && sh.tab === "parts") sh.side();
       },
       size: (i) => { const m = part(i).mm; return i.img && (i.cut || "none") === "none" ? { w: i.w >= i.h ? m : (m * i.w) / i.h, h: i.w >= i.h ? (m * i.h) / i.w : m } : { w: m, h: m }; },
       can: (i) => ({ scale: !!i.img && !cfg.snap, rotate: !cfg.horizon, dup: !cfg.snap }),
@@ -5011,18 +5024,23 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       acts: () => { const s = cur(); return (cfg.horizon ? mini("flip", "左右翻轉", !s) : mini("rotL", "左轉", !s) + mini("rotR", "右轉", !s)) + (cfg.snap ? "" : mini("dup", "複製", !s) + mini("front", "移到最上", !s)) + mini("del", "刪除", !s, true); },
       stage(el) { hand.draw(el, K.svg(p, doc, null, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return `<div class="small text-muted text-center">${s ? `已選取：${esc(part(s).name)}` : `已放 ${doc.items.length}／${cfg.max} 個配件`}</div>`; },
-      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["parts", cfg.partLabel || "配件"], ["layers", "圖層", doc.items.length || ""], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
+      tabs: () => [["parts", "設計"], ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
       panel(t) {
         if (t === "color") return grid(cfg.colors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.color === c.id)).join(""));
-        if (t === "layers") return window.DSLayers.html([{ key: "", items: K.drawOrder(cfg, doc).slice().reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: i.img ? `圖片 ${q.mm} mm` : q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; }) }], sel);
+
         if (t === "photo") return `${upBtn("k-frame-up", doc.photo ? "更換相框照片" : "上傳相框照片", busy, doc.photo ? "btn-outline-primary" : "btn-primary")}<div class="form-text">照片置於相框中央，由店家代印並裝入，加 ${K.PHOTO_PRICE} 元；亦可留空，收到後自行放入。</div>${doc.photo ? `<div class="mt-2">${act("nophoto", "移除照片")}</div>` : ""}`;
         if (t === "floor") return grid(cfg.floors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.floor === c.id)).join(""));
-        if (t === "text") return `<form class="k-glyph"><label class="form-label" for="k-text">輸入文字（中文、英文、數字皆可，每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div><div class="form-text">自動排成一列，之後每個字都能單獨移動與換色。</div></form><div class="form-label mt-2">文字顏色</div><div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === (cur()?.g ? cur().c : gColor) ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
+
         if (t === "idea") return `<p class="ds-sub mb-2">套用範例後，可再增減與移動配件。</p>${act("sample", "套用範例", "btn-outline-primary")} ${act("random", "隨機擺放")}`;
-        const list = open(cfg.parts), cs = [...new Set(list.map((x) => x.category))];
+        const list = open(cfg.parts), cs = [...new Set(list.map((x) => x.category))], s = cur();
         if (!cs.includes(cat)) cat = cs[0];
-        const s = cur(), tune = s?.img ? `<div class="ds-k-tune"><div class="form-label">圖片外形</div><div class="kama-chips">${Object.entries(K.CUTS).map(([k, n]) => `<button type="button" class="ds-chip-link ${(s.cut || "none") === k ? "on" : ""}" data-act="cut:${k}" aria-pressed="${(s.cut || "none") === k}">${n}</button>`).join("")}</div>${cfg.snap ? "" : `<div class="ds-range"><label for="k-imm">圖片大小</label><output>${s.mm} mm（${plus(K.imgPrice(s.mm))}）</output><input type="range" class="form-range" id="k-imm" min="${Math.min(12, maxImg)}" max="${maxImg}" value="${s.mm}"></div>`}${window.DSCutout ? act("icut", "去背") : ""}</div>` : "";
-        return `<div class="mb-3">${upBtn("k-item-up", "上傳自己的圖片", busy, "btn-outline-primary")}<div class="form-text">製成印圖小物後放上，可調整大小與外形。請使用自己拍攝或已取得授權的圖片。</div>${tune}</div>` + cats(cs, cat, "cat") + grid(list.filter((x) => x.category === cat).map((x) => cell(x.id, K.icon(x.shape, x.color, x.glyph), x.name, `${plus(x.price)}`, false)).join("")) + `<div class="small text-muted mt-2">點選即可放上，尺寸依實物比例顯示。</div>`;
+        const gSws = (on) => `<div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === on ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
+        const pick = adding === "parts" ? `<div class="ds-add-box">${cs.length > 1 ? cats(cs, cat, "cat") : ""}${grid(list.filter((x) => x.category === cat).map((x) => cell(x.id, K.icon(x.shape, x.color, x.glyph), x.name, `${plus(x.price)}`, false)).join(""))}</div>`
+          : adding === "text" ? `<div class="ds-add-box"><form class="k-glyph"><label class="form-label" for="k-text">輸入文字（每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div></form><div class="mt-2">${gSws(gColor)}</div><div class="form-text">自動排成一列；每個字皆可單獨移動與換色。</div></div>` : "";
+        // 選取那一層的設定，在圖層清單裡原地展開
+        const detail = s?.img ? `<div class="kama-chips">${Object.entries(K.CUTS).map(([k, n]) => `<button type="button" class="ds-chip-link ${(s.cut || "none") === k ? "on" : ""}" data-act="cut:${k}" aria-pressed="${(s.cut || "none") === k}">${n}</button>`).join("")}${window.DSCutout ? act("icut", "去背") : ""}</div>${cfg.snap ? "" : `<div class="ds-range"><label for="k-imm">大小</label><output>${s.mm} mm（${plus(K.imgPrice(s.mm))}）</output><input type="range" class="form-range" id="k-imm" min="${Math.min(12, maxImg)}" max="${maxImg}" value="${s.mm}"></div>`}` : s?.g ? gSws(s.c) : "";
+        const rows = K.drawOrder(cfg, doc).slice().reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: i.img ? `圖片 ${q.mm} mm` : q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; });
+        return addBar([["parts", cfg.partLabel || "配件"], ...(cfg.text ? [["text", "文字"]] : [])], adding, "k-item-up", busy) + pick + window.DSLayers.html([{ key: "", items: rows }], sel, detail);
       },
       onPick(id) {
         if (sh.tab === "color") { doc.color = id; return sh.commit(); }
@@ -5034,6 +5052,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     });
     function onAct(a) {
       if (a.startsWith("cat:")) { cat = a.slice(4); return sh.side(); }
+      if (a.startsWith("add:")) { adding = adding === a.slice(4) ? "" : a.slice(4); return sh.side(); }
       if (a === "sample") { sh.replace(boot.sample); return sh.commit(); }
       if (a === "random") { delete doc.manual;
         const list = open(cfg.parts).filter((x) => x.shape !== "letter");
@@ -5071,7 +5090,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         const j = await uploadImage(blob), old = doc.items.find((i) => i.id === id);
         await loadImg(fileUrl(j.id));
         if (old) Object.assign(old, { img: j.id, w: j.width, h: j.height });
-        else { const n = { id: uid(), img: j.id, w: j.width, h: j.height, mm: Math.min(maxImg, cfg.snap ? 22 : Math.max(20, Math.round(maxImg * 0.45))), cut: cfg.snap ? "circle" : "none", rot: 0 }; Object.assign(n, cfg.snap ? { x: freeSnap()[0].x, y: freeSnap()[0].y } : spot(part(n))); doc.items.push(n); sel = n.id; }
+        else { const n = { id: uid(), img: j.id, w: j.width, h: j.height, mm: Math.min(maxImg, cfg.snap ? 22 : Math.max(20, Math.round(maxImg * 0.45))), cut: cfg.snap ? "circle" : "none", rot: 0 }; Object.assign(n, cfg.snap ? { x: freeSnap()[0].x, y: freeSnap()[0].y } : spot(part(n))); doc.items.push(n); sel = n.id; adding = ""; }
         busy = false; sh.commit();
       } catch (e) { busy = false; sh.side(); sh.status(e.message || "上傳失敗，請稍後再試。"); }
     }
@@ -5102,11 +5121,11 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       // 被文字蓋到的小物與圖片，移到空的地方
       const gs = doc.items.filter((i) => i.g), hit = (i) => gs.some((t) => Math.hypot(t.x - i.x, t.y - i.y) < (part(i).mm + m) / 2 - 2);
       for (const i of doc.items.filter((x) => !x.g && hit(x))) { const all = doc.items; doc.items = all.filter((x) => x !== i); if (i.img) i.mm = Math.min(i.mm, Math.max(20, Math.round((a.h - rows * m) / (rows > 1 ? 1 : 1.2)))); const s = spot(part(i)); doc.items = all; i.x = s.x; i.y = s.y; }
-      sel = null;
+      sel = null; adding = "";
       sh.commit();
     }, sh.sig);
     hand.bind(sh);
-    bindLayers(sh, doc, () => "", (id) => (sel = id));
+    bindLayers(sh, doc, () => "", (id) => { sel = id; if (id) adding = ""; });
     sh.start();
   };
 
@@ -5687,7 +5706,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const U = window.DSUi, boot = U.bootOf(), cfg = boot.config, doc = U.docOf(boot, "custom"), p = { mode: "custom", cfg };
     const block = (id) => find(cfg.blocks, id), cur = () => doc.items.find((i) => i.id === sel), plus = U.plus;
     const FN = boot.fonts || [], fontName = (id) => find(FN, id)?.name || id;
-    let sel = null, cat = "", busy = false, draft = "";
+    let sel = null, cat = "", busy = false, draft = "", adding = null; // adding：展開中的挑選區；null＝依有沒有內容決定
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
     /** 圖文區：中心不離開範圍；配件：整個留在範圍內 */
@@ -5718,20 +5737,19 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const fonts = (list, on, key, sample) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${list.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${on === f ? "on" : ""}" data-act="${key}:${f}" aria-pressed="${on === f}"><span style="font-family:${esc(fontOf(f))}">${esc((sample || "文字 Abc").slice(0, 8))}</span><small>${esc(fontName(f))}</small></button></div>`).join("")}</div>`;
     const slide = (id, name, v, min, max, unit, step = 1) => `<div class="ds-range"><label for="${id}">${name}</label><output>${f1(v)} ${unit}</output><input type="range" class="form-range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
     const maxMm = (b) => Math.max(b.box.w, b.box.h) * (b.type === "art" ? 1.6 : 0.8);
-    const hasLayers = cfg.blocks.some((b) => b.type === "art" || b.type === "place");
     /** 大小上限：照片至少要能鋪滿範圍 */
     const topMm = (b, i) => Math.max(maxMm(b), b.type === "art" && i.img ? Math.max(b.box.w * Math.max(1, i.h / i.w), b.box.h * Math.max(1, i.w / i.h)) * 1.5 : 0);
     function tune(b) {
       const s = cur();
       if (!s || s.b !== b.id || s.part) return "";
       const text = s.t !== undefined;
-      return `<div class="ds-k-tune">${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", text ? "文字大小" : "圖片大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
+      return `<div>${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", "大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
         ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk ? `<div class="mt-2 d-flex flex-wrap gap-2">${b.type === "art" ? U.act("fill", "填滿範圍") + U.act("fit", "完整顯示") : ""}${window.DSCutout ? U.act("icut", "去背") : ""}</div>` : ""}</div>`;
     }
     const fixed = (i) => !!block(i.b).snap?.length, minMm = (b) => Math.max(2, Math.round(maxMm(b) * 0.05));
     const hand = U.direct({
       cur: () => (cur()?.hide ? null : cur()),
-      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && sh.tab !== s.b && sh.tab !== "layers") sh.setTab(s.b); else if (was !== sel && (sh.tab === "layers" || ["art", "place"].includes(block(sh.tab)?.type))) sh.side(); },
+      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && !s.part) adding = ""; if (s && sh.tab !== s.b) sh.setTab(s.b); else if (was !== sel && ["art", "place"].includes(block(sh.tab)?.type)) sh.side(); },
       size: (i) => dimOf(cfg, i),
       can: (i) => ({ scale: !i.part, rotate: true, dup: !fixed(i) }),
       scale: (i, mm) => (i.mm = f1(clamp(mm, minMm(block(i.b)), topMm(block(i.b), i)))),
@@ -5753,9 +5771,9 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
       stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]).concat(hasLayers ? [["layers", "圖層", doc.items.length || ""]] : []),
+      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
       panel(t) {
-        if (t === "layers") return window.DSLayers.html(cfg.blocks.filter((b) => b.type === "art" || b.type === "place").reverse().map((b, _, l) => ({ key: b.id, title: l.length > 1 ? b.name : "", items: itemsIn(doc, b).reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? `圖片 ${f1(i.mm)} mm` : itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) })) })), sel);
+
         const b = block(t);
         if (b.type === "color") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, U.dot(c.hex), c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
@@ -5765,16 +5783,22 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
           return `<label class="form-label" for="k-eng">${esc(b.name)}（最多 ${b.max} 字，${b.price ? `加 ${b.price} 元` : "不加價"}${b.required ? "，必填" : "，可留空"}）</label><input class="form-control" id="k-eng" maxlength="${b.max}" value="${esc(v.t)}" placeholder="${esc(b.ph)}">
             ${b.fonts.length > 1 ? `<div class="form-label mt-3">字型</div>${fonts(b.fonts, v.font || b.fonts[0], "efont", v.t)}` : ""}${cs.length > 1 ? `<div class="form-label mt-3">顏色</div>${sws(cs, v.c || cs[0].id, "ecol")}` : ""}`;
         }
-        const up = (txt) => U.upBtn("k-bk-up", txt, busy);
-        if (b.type === "art") return `${b.price ? `<p class="ds-sub mb-2">使用此區加 ${b.price} 元。</p>` : ""}${b.photo ? up("上傳照片") : ""}${b.words ? `<form class="k-word mt-2"><label class="form-label" for="k-word">加入文字</label><div class="d-flex gap-2"><input class="form-control" id="k-word" maxlength="30" value="${esc(draft)}" placeholder="例如：生日快樂"><button class="btn btn-outline-primary flex-shrink-0">加入文字</button></div></form>` : ""}${tune(b)}
-          ${b.stickers && boot.stickers?.length ? `<div class="form-label mt-3">貼圖</div>${U.grid(boot.stickers.slice(0, 12).map((x) => U.cell(`stk:${x.id}`, `<img src="${esc(K.urlOf(x.fileId))}" alt="" style="max-width:100%;max-height:100%">`, x.name, "不加價", false)).join(""))}` : ""}`;
-        const list = U.open(partsOf(cfg, b)), cs = [...new Set(list.map((x) => x.category))];
+        // 圖文區、擺放配件：同一個面板裡加入內容、排圖層、調整選取的那一層
+        const art = b.type === "art", items = itemsIn(doc, b), list = art ? [] : U.open(partsOf(cfg, b)), cs = [...new Set(list.map((x) => x.category))];
         if (!cs.includes(cat)) cat = cs[0];
-        return `<p class="ds-sub mb-2">已放 ${itemsIn(doc, b).length}／${b.snap?.length ? Math.min(b.max, b.snap.length) : b.max} 個${b.required ? "，至少須放 1 個" : ""}。</p>${b.photo ? `<div class="mb-3">${up("上傳自己的圖片")}${tune(b)}</div>` : ""}${cs.length > 1 ? U.cats(cs, cat, "cat") : ""}${U.grid(list.filter((x) => x.category === cat).map((x) => U.cell(x.id, partIcon(x), x.name, plus(x.price), false)).join(""))}`;
+        const ways = art ? [...(b.words ? [["text", "文字"]] : []), ...(b.stickers && boot.stickers?.length ? [["stk", "貼圖"]] : [])] : list.length ? [["parts", "配件"]] : [];
+        const on = ways.some(([k]) => k === adding) ? adding : adding === null && !items.length && !(art && b.photo) ? ways[0]?.[0] : "";
+        const box = on === "text" ? `<form class="k-word"><label class="form-label" for="k-word">輸入文字</label><div class="d-flex gap-2"><input class="form-control" id="k-word" maxlength="30" value="${esc(draft)}" placeholder="例如：生日快樂"><button class="btn btn-primary flex-shrink-0">加入文字</button></div></form>`
+          : on === "stk" ? U.grid(boot.stickers.slice(0, 12).map((x) => U.cell(`stk:${x.id}`, `<img src="${esc(K.urlOf(x.fileId))}" alt="" style="max-width:100%;max-height:100%">`, x.name, "不加價", false)).join(""))
+            : on === "parts" ? `${cs.length > 1 ? U.cats(cs, cat, "cat") : ""}${U.grid(list.filter((x) => x.category === cat).map((x) => U.cell(x.id, partIcon(x), x.name, plus(x.price), false)).join(""))}` : "";
+        const note = art ? (b.price ? `使用此區加 ${b.price} 元。` : "") : `已放 ${items.length}／${b.snap?.length ? Math.min(b.max, b.snap.length) : b.max} 個${b.required ? "，至少須放 1 個" : ""}。`;
+        const rows = items.reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? `圖片 ${f1(i.mm)} mm` : itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) }));
+        return `${note ? `<p class="ds-sub mb-2">${note}</p>` : ""}${U.addBar(ways, on, b.photo ? "k-bk-up" : "", busy)}${box ? `<div class="ds-add-box">${box}</div>` : ""}${window.DSLayers.html([{ key: b.id, items: rows }], sel, tune(b))}`;
       },
       onPick(id) {
         const b = block(sh.tab);
         if (isPick(b)) { doc.pick[b.id] = id; return sh.commit(); }
+        adding = id.startsWith("stk:") ? "stk" : "parts"; // 連續加入時，挑選區保持展開
         if (id.startsWith("stk:")) { const x = find(boot.stickers, id.slice(4)); return add(b, { img: x.fileId, stk: x.name, w: x.width, h: x.height, mm: f1(Math.min(b.box.w, b.box.h) * 0.4) }); }
         add(b, { part: id });
       },
@@ -5783,6 +5807,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     function onAct(a) {
       const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
       if (a.startsWith("cat:")) { cat = v; return sh.side(); }
+      if (a.startsWith("add:")) { adding = b && sh.root.querySelector(`[data-act="${a}"]`)?.getAttribute("aria-expanded") === "true" ? "" : v; return sh.side(); }
       if (a.startsWith("efont:") || a.startsWith("ecol:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), [a[1] === "f" ? "font" : "c"]: v }; return sh.commit(); }
       if (!s) return;
       if (a.startsWith("icol:")) s.c = find(cfg.lib.colors, v).hex;
@@ -5803,7 +5828,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       try {
         const j = await U.uploadImage(blob), old = doc.items.find((i) => i.id === id);
         await U.loadImg(U.fileUrl(j.id));
-        busy = false;
+        busy = false; adding = "";
         if (old) { Object.assign(old, { img: j.id, w: j.width, h: j.height }); return sh.commit(); }
         // 圖文區的第一張照片先鋪滿範圍；配件則取中等大小
         const r = j.width / j.height, { w, h } = b.box, fill = r >= 1 ? Math.max(w, h * r) : Math.max(h, w / r);
@@ -5830,11 +5855,11 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       e.preventDefault();
       const t = draft.trim(), b = block(sh.tab);
       if (!t) return sh.status("請先輸入文字。");
-      draft = "";
+      draft = ""; adding = "";
       add(b, { t, font: FN[0]?.id || "sans", c: "#292524", mm: f1(Math.min(b.box.h * 0.3, (b.box.w * 0.8) / textW(t))) });
     }, sh.sig);
     hand.bind(sh);
-    U.bindLayers(sh, doc, (i) => i.b, (id) => (sel = id));
+    U.bindLayers(sh, doc, (i) => i.b, (id) => { sel = id; if (id) adding = ""; });
     sh.start();
   };
 })();

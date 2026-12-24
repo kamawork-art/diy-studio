@@ -79,7 +79,7 @@ window.__dsMountPrint = () => {
       <div class="ds-ed-hint small text-muted">拖曳可移動；四個角分別為刪除、旋轉、複製、縮放。觸控裝置可用兩指縮放與旋轉。</div>
     </div>
     <div class="ds-ed-side">
-      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools row row-cols-4 g-2"></div><div class="ds-props"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
+      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools row row-cols-4 g-2"></div><div class="ds-props"></div><div class="ds-lybox"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
       <div class="ds-panel ds-buy">
         ${boot.variants.length ? `<label class="form-label" for="ds-variant">款式</label><select class="form-select ds-variant mb-2" id="ds-variant">${boot.variants.map((v) => `<option value="${v.id}" ${v.soldOut ? "disabled" : ""}>${esc(v.name)}${v.delta ? `（${v.delta > 0 ? "+" : ""}${v.delta}）` : ""}${v.soldOut ? "（售完）" : ""}</option>`).join("")}</select>` : ""}
         <div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
@@ -1096,13 +1096,12 @@ window.__dsMountPrint = () => {
         ["templates", ic("layout"), "版型"],
         ["bg", sv("fill"), "底色"],
         ["qr", sv("qr"), "QR code"],
-        ["layers", sv("layers"), "圖層"],
       ].filter(Boolean);
-    if (l.slot) return [["slot", ic("upload"), "放入照片"], ["mask", sv("shape"), "外形"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    if (l.type === "text") return [["content", ic("edit"), "內容"], ["font", sv("font"), "字型"], ["color", sv("fill"), "顏色"], ["arrange", sv("arrange"), "排列"], ["fx", sv("fx"), "效果"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    if (l.type === "image") return [["crop", sv("crop"), "裁切"], ["cutout", sv("cut"), "去背"], ["mask", sv("shape"), "外形"], ["adjust", sv("adjust"), "調色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    if (l.type === "shape") return [["swap", sv("shape"), "換形狀"], ["color", sv("fill"), "顏色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
-    return [["content", ic("edit"), "內容"], ["color", sv("fill"), "顏色"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
+    if (l.slot) return [["slot", ic("upload"), "放入照片"], ["mask", sv("shape"), "外形"], ["pos", sv("pos"), "位置"]];
+    if (l.type === "text") return [["content", ic("edit"), "內容"], ["font", sv("font"), "字型"], ["color", sv("fill"), "顏色"], ["arrange", sv("arrange"), "排列"], ["fx", sv("fx"), "效果"], ["pos", sv("pos"), "位置"]];
+    if (l.type === "image") return [["crop", sv("crop"), "裁切"], ["cutout", sv("cut"), "去背"], ["mask", sv("shape"), "外形"], ["adjust", sv("adjust"), "調色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"]];
+    if (l.type === "shape") return [["swap", sv("shape"), "換形狀"], ["color", sv("fill"), "顏色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"]];
+    return [["content", ic("edit"), "內容"], ["color", sv("fill"), "顏色"], ["pos", sv("pos"), "位置"]];
   }
   // 一鍵濾鏡：都由既有的調色項目組成，印刷檔也畫得出來
   const LOOKS = [["原圖", []], ["明亮", [["brightness", 1.12], ["saturation", 1.1]]], ["鮮豔", [["contrast", 1.1], ["saturation", 1.45]]], ["柔和", [["brightness", 1.1], ["contrast", 0.82], ["saturation", 0.85]]], ["日系", [["brightness", 1.18], ["contrast", 0.88], ["saturation", 0.75]]], ["底片", [["contrast", 1.16], ["saturation", 0.78], ["brightness", 0.96]]], ["濃郁", [["contrast", 1.28], ["saturation", 1.2], ["brightness", 0.94]]], ["復古", [["sepia", 1], ["contrast", 0.95]]], ["黑白", [["grayscale", 1]]], ["高反差", [["grayscale", 1], ["contrast", 1.5]]]];
@@ -1146,6 +1145,7 @@ window.__dsMountPrint = () => {
     tab = tab === id && !l ? "" : id;
     renderTools();
     renderProps(true);
+    renderLayers();
   });
 
   /** 手機：開始用工具時，把設計畫面捲到最上面固定住，工具剛好在下面 */
@@ -1206,14 +1206,15 @@ window.__dsMountPrint = () => {
         <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="p-w">寬度（公分）</label><input class="form-control" id="p-w" type="number" inputmode="decimal" step="0.1" min="0.3" data-num="w" value="${(l.widthMm / 10).toFixed(1)}"></div><div class="col-6"><label class="form-label" for="p-r">角度（度）</label><input class="form-control" id="p-r" type="number" inputmode="decimal" step="1" data-num="r" value="${Math.round(l.rotationDeg)}"></div></div>
         ${range("opacity", "不透明度", 0.1, 1, 0.05, l.opacity, pct)}<div class="small text-muted">大小 <span data-live="size">${live(l, "size")}</span></div>`;
     },
-    layers: () => {
-      const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
-      const arr = curLayers();
-      return window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
-    },
     bg: () => `<div class="form-label">可印範圍底色</div>${swatches("background", curDoc().background ?? null, "無")}<div class="small text-muted mt-2">底色將印滿整個可印範圍；選「無」則保留商品原本的顏色。</div>`,
   };
   let propsKey = "";
+  /** 圖層清單固定顯示；選取後，工具列換成該圖層的工具 */
+  function renderLayers() {
+    const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
+    const arr = curLayers();
+    $(".ds-lybox").innerHTML = window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
+  }
   function renderProps(force) {
     const l = sel();
     const t = curTab();
@@ -1322,7 +1323,8 @@ window.__dsMountPrint = () => {
     if (!e.target.matches("textarea")) document.activeElement?.blur?.();
     commit(s);
   });
-  window.DSLayers.bind(props, {
+  $(".ds-lybox").addEventListener("click", (e) => { if (!e.target.closest('[data-act="copyall"]')) return; const s = snapshot(); doAct("copyall", sel()); commit(s); });
+  window.DSLayers.bind($(".ds-lybox"), {
     select(id) { selected = id; refresh(false); },
     toggle(id) { const s = snapshot(), l = findLayer(id); if (l.hidden) delete l.hidden; else l.hidden = true; commit(s); },
     remove(id) { const s = snapshot(); curDoc().layers = curLayers().filter((x) => x.id !== id); if (selected === id) selected = null; commit(s); },
@@ -1392,6 +1394,7 @@ window.__dsMountPrint = () => {
     renderViewTabs();
     renderTools();
     renderProps(true);
+    renderLayers();
     $(".ds-start").hidden = curLayers().length > 0 || !!curDoc().background;
     $(".ds-undo").disabled = !undo.length;
     $(".ds-redo").disabled = !redo.length;
