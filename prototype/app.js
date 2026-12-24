@@ -66,9 +66,9 @@ const S = {
 };
 S.parts.push(...KD.parts);
 S.products.push(...CATALOG.map((c) => ({
-  id: c.slug, slug: c.slug, name: c.name, mode: "print", price: c.price, summary: c.summary, desc: c.description, how: c.how, kind: c.kind, active: c.kind !== "print" || ["tshirt", "hoodie", "pillow", "puzzle"].includes(c.slug), vendors: ["v1"],
+  id: c.slug, slug: c.slug, name: c.name, mode: "print", price: c.price, summary: c.summary, desc: c.description, how: c.how, kind: c.kind, active: c.kind !== "print" || ["tshirt", "hoodie", "pillow", "puzzle", "socks", "blanket", "pet-shirt", "stickers", "luggage-tag"].includes(c.slug), vendors: ["v1"],
   variants: c.variants.map((v, k) => ({ id: `${c.slug}-v${k}`, name: v.name, delta: v.delta, stock: null })),
-  views: c.views.map((v) => ({ id: v.id, name: v.name, blankFileId: `blank-${c.slug}-${v.id}`, blankWidthMm: v.w, blankHeightMm: v.h, printArea: { id: v.id, x: v.area.x, y: v.area.y, widthMm: v.area.w, heightMm: v.area.h, bleedMm: 3, minDpi: 150, printDpi: 300, noPrintZones: v.zones || [] } })),
+  views: c.views.map((v) => ({ id: v.id, name: v.name, blankFileId: `blank-${c.slug}-${v.id}`, blankWidthMm: v.w, blankHeightMm: v.h, printArea: { id: v.id, x: v.area.x, y: v.area.y, widthMm: v.area.w, heightMm: v.area.h, bleedMm: 3, minDpi: 150, printDpi: 300, noPrintZones: v.zones || [], ...(v.minDpi ? { minDpi: v.minDpi, printDpi: v.printDpi } : {}) } })),
 })));
 S.products.find((p) => p.id === "tote").active = false;
 S.products.push(...KD.products.map((p) => ({ ...p, slug: p.id, active: true, variants: [], vendors: p.mode === "beads" ? ["v2"] : ["v1", "v2"] })));
@@ -418,15 +418,15 @@ async function makePrint(key) {
   const p = product(it.pid), parts = [];
   for (const vd of it.doc.views) {
     if (!vd.layers.length && !vd.background) continue;
-    const pv = p.views.find((x) => x.id === vd.viewId), a = pv.printArea, k = dpi / 25.4;
+    const pv = p.views.find((x) => x.id === vd.viewId), a = pv.printArea, d = Math.min(dpi, a.printDpi || dpi), k = d / 25.4;
     const c = document.createElement("canvas"); c.width = Math.round((a.widthMm + 2 * a.bleedMm) * k); c.height = Math.round((a.heightMm + 2 * a.bleedMm) * k);
     const g = c.getContext("2d");
     const imgs = await loadAll(vd); g.translate(a.bleedMm * k, a.bleedMm * k);
     DSDraw.view(g, vd, k, a, (id) => imgs.get(id), { print: true, max: 4000 });
-    parts.push({ name: pv.name, url: c.toDataURL("image/png"), w: c.width, h: c.height });
+    parts.push({ name: pv.name, url: c.toDataURL("image/png"), w: c.width, h: c.height, d });
   }
   o.events.push([now(), "管理員", "產生印刷檔"]);
-  out.innerHTML = parts.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${x.name}印刷檔"><figcaption class="small">${x.name}：${x.w} × ${x.h} 像素、${dpi} dpi、含出血 3 mm、透明背景${v ? `（依「${esc(v.name)}」的設定${v.format === "pdf" ? "；正式版將輸出 PDF" : ""}）` : "（尚未指定廠商，採預設 300 dpi）"}</figcaption></figure>`).join("") || `<div class="small text-muted mt-2">此商品沒有需要印刷的圖案。</div>`;
+  out.innerHTML = parts.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${x.name}印刷檔"><figcaption class="small">${x.name}：${x.w} × ${x.h} 像素、${x.d} dpi、含出血 3 mm、透明背景${v ? `（依「${esc(v.name)}」的設定${v.format === "pdf" ? "；正式版將輸出 PDF" : ""}）` : "（尚未指定廠商，採預設 300 dpi）"}</figcaption></figure>`).join("") || `<div class="small text-muted mt-2">此商品沒有需要印刷的圖案。</div>`;
 }
 function makeAssembly(key) {
   const [oid, n] = key.split(":"), o = S.orders.find((x) => x.id === oid), it = o.items[n], out = $(`#out-${oid}-${n}`), p = product(it.pid), doc = it.doc || p.sample;

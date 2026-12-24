@@ -34,9 +34,9 @@ export const FITTINGS = [
   ["k-hook", "clasp", "耳鉤", 0, 30, "#d4a017", ["earrings"]], ["k-clip", "clasp", "耳夾（免耳洞）", 0, 45, "#c0c0c0", ["earrings"]],
 ].map(([id, kind, name, lengthMm, price, color, f]) => ({ id, kind, name, lengthMm, price, color, for: f, glyph: null, printable: false, stock: null, active: true }));
 
-const rep = (pattern: string[], n: number) => Array.from({ length: n }, (_, i) => ({ beadId: pattern[i % pattern.length]! }));
-const mid = (side: string[], center: string[]) => [...side, ...center, ...[...side].reverse()].map((beadId) => ({ beadId }));
-const bead = (o: Record<string, unknown>) => ({ easeMinMm: 5, easeMaxMm: 25, maxSlots: 60, ...o });
+export const rep = (pattern: string[], n: number) => Array.from({ length: n }, (_, i) => ({ beadId: pattern[i % pattern.length]! }));
+export const mid = (side: string[], center: string[]) => [...side, ...center, ...[...side].reverse()].map((beadId) => ({ beadId }));
+export const bead = (o: Record<string, unknown>) => ({ easeMinMm: 5, easeMaxMm: 25, maxSlots: 60, ...o });
 
 const CHARMS = [
   ["bear", "小熊", 22, 25, "#c98f5b"], ["cat", "貓咪", 22, 25, "#f6c48a"], ["bow", "蝴蝶結", 24, 22, "#f38ba8"], ["berry", "草莓", 18, 18, "#e5484d"], ["cherry", "櫻桃", 18, 18, "#d6293e"], ["donut", "甜甜圈", 20, 22, "#f5a3c0"],
@@ -44,23 +44,23 @@ const CHARMS = [
   ["moon", "月亮", 16, 14, "#fde68a"], ["paw", "腳印", 16, 14, "#a16207"], ["smile", "笑臉", 16, 14, "#facc15"], ["round", "珍珠", 8, 5, "#f8f1e7"], ["facet", "寶石", 12, 10, "#7cc4ea"], ["leaf", "葉子", 16, 10, "#65a30d"],
 ].map(([shape, name, mm, price, color], i) => ({ id: `ch${i}`, category: i < 6 ? "造型" : i < 15 ? "圖案" : "點綴", shape, name, mm, price, color, active: true }));
 const LETTERS = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map((g, i) => ({ id: `lt${i}`, category: "字母", shape: "letter", glyph: g, name: `字母 ${g}`, mm: 14, price: 10, color: ["#f2708a", "#4a90d9", "#f7c948", "#59a96a"][i % 4], active: true }));
-const parts = [...CHARMS, ...LETTERS];
-const it = (part: string, x: number, y: number, rot = 0) => ({ id: `${part}-${x}-${y}`, part, x, y, rot });
+export const parts = [...CHARMS, ...LETTERS];
+export const it = (part: string, x: number, y: number, rot = 0) => ({ id: `${part}-${x}-${y}`, part, x, y, rot });
 
-const MATS = [
+export const MATS = [
   ["cream", "米白帆布", "#efe6d5", "canvas", 0], ["black", "黑色帆布", "#33302e", "canvas", 0], ["navy", "深藍帆布", "#2f4368", "canvas", 0], ["olive", "橄欖帆布", "#7d8155", "canvas", 0], ["pink", "粉紅素布", "#f3b6c0", "", 0], ["sky", "天藍素布", "#a9d2ec", "", 0], ["yellow", "鵝黃素布", "#f5d76e", "", 0], ["white", "白色", "#fbfaf7", "", 0],
   ["brown", "棕色皮革", "#8a5a36", "leather", 40], ["tan", "焦糖皮革", "#c4874e", "leather", 40], ["wine", "酒紅皮革", "#7c2f3b", "leather", 40], ["green", "墨綠皮革", "#35594a", "leather", 40],
   ["check", "紅格紋", "#c0413b", "check", 20, "#f8e9dc"], ["bcheck", "藍格紋", "#3f6ea5", "check", 20, "#eaf1f8"], ["stripe", "藍白條紋", "#f8fafc", "stripe", 20, "#5b8db8"], ["dot", "黑白圓點", "#33302e", "dot", 20, "#faf7f0"], ["floral", "粉底碎花", "#fae3e3", "floral", 30, "#dd6b7f"], ["gfloral", "綠底碎花", "#d5e5d0", "floral", 30, "#f4a261"],
   ["gold", "金色五金", "#d4a52a", "", 20], ["silver", "銀色五金", "#c7ccd1", "", 0],
 ].map(([id, name, hex, tex, price, hex2]) => ({ id, name, hex, tex, price, active: true, group: /五金/.test(String(name)) ? "五金" : /皮革/.test(String(name)) ? "皮革" : ["check", "stripe", "dot", "floral"].includes(String(tex)) ? "花布" : "素色", ...(hex2 ? { hex2 } : {}) }));
-const area = (id: string, name: string, def: string, groups = ["素色", "皮革", "花布"]) => ({ id, name, def, groups });
+export const area = (id: string, name: string, def: string, groups = ["素色", "皮革", "花布"]) => ({ id, name, def, groups });
 
-const PALETTE = [
+export const PALETTE = [
   ["白", "#ffffff"], ["奶油", "#f7e8c8"], ["淺灰", "#c4c7ca"], ["深灰", "#6b7075"], ["黑", "#23211f"], ["膚色", "#f3c9a5"], ["粉紅", "#f5a3b7"], ["桃紅", "#e0457b"], ["紅", "#d5322d"], ["橘", "#ef8431"], ["黃", "#f7cf46"], ["淺綠", "#a5cf6a"],
   ["綠", "#3f9a4f"], ["墨綠", "#1f5a41"], ["薄荷", "#8fd6c1"], ["天藍", "#8ecbf0"], ["藍", "#2f74c0"], ["深藍", "#233b75"], ["淺紫", "#c7aee6"], ["紫", "#7b4ba8"], ["淺棕", "#c99763"], ["棕", "#8a5a34"], ["深棕", "#523420"], ["酒紅", "#7e2536"],
 ].map(([name, hex], i) => ({ id: `g${i}`, name, hex, active: true }));
 /** 用字元畫的小圖：. 空白，其他對到色號 */
-const pix = (n: number, rows: string[], key: Record<string, number>) => {
+export const pix = (n: number, rows: string[], key: Record<string, number>) => {
   const w = rows[0]!.length, ox = Math.floor((n - w) / 2), oy = Math.floor((n - rows.length) / 2), cells = Array<number>(n * n).fill(-1);
   rows.forEach((r, y) => Array.from(r).forEach((ch, x) => { if (ch !== ".") cells[(y + oy) * n + x + ox] = key[ch]!; }));
   return { mode: "grid", size: n, cells };
@@ -68,12 +68,12 @@ const pix = (n: number, rows: string[], key: Record<string, number>) => {
 const HEART = ["..aa...aa..", ".abba.abba.", "abwbbabbbba", "abwbbbbbbba", "abbbbbbbbba", ".abbbbbbba.", "..abbbbba..", "...abbba...", "....aba....", ".....a....."];
 const CAT = ["a.........a", "aba.....aba", "abpa...apba", "abbbaaabbba", "abbbbbbbbba", "abkbbbbbkba", "abkbbkbbkba", "abpbkbkbpba", ".abbbbbbba.", "..aaaaaaa.."];
 const FLOWER = ["....pp....", "...pppp...", ".ppppppp..", "pppyyppppp", "ppyyyyppp.", ".ppyypppp.", "..pppppp..", "....gg....", ".gg.gg.gg.", "..gggggg..", "....gg...."];
-const PATTERNS = [
+export const PATTERNS = [
   { name: "愛心", ...pix(16, HEART, { a: 23, b: 8, w: 0 }) }, { name: "貓咪", ...pix(16, CAT, { a: 22, b: 9, k: 4, p: 6 }) }, { name: "花朵", ...pix(16, FLOWER, { p: 6, y: 10, g: 12 }) },
 ];
-const sizes = (cell: number, prices: number[]) => [16, 24, 32].map((n, i) => ({ n, name: `${n} × ${n} 格（約 ${Math.round((n * cell) / 10)} 公分）`, price: prices[i]! }));
+export const sizes = (cell: number, prices: number[]) => [16, 24, 32].map((n, i) => ({ n, name: `${n} × ${n} 格（約 ${Math.round((n * cell) / 10)} 公分）`, price: prices[i]! }));
 
-const opt = (id: string, name: string, price: number, hex: string, shape = "") => ({ id, name, price, hex, active: true, ...(shape ? { shape } : {}) });
+export const opt = (id: string, name: string, price: number, hex: string, shape = "") => ({ id, name, price, hex, active: true, ...(shape ? { shape } : {}) });
 
 export const KIND_PRODUCTS = [
   // 串珠

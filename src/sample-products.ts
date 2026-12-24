@@ -16,6 +16,9 @@ export interface SampleView {
   /** 禁印區（mm，從可印範圍左上角量） */
   zones?: { x: number; y: number; width: number; height: number }[];
   svg: string;
+  /** 大尺寸商品（毛毯）不需要 300 dpi */
+  minDpi?: number;
+  printDpi?: number;
 }
 export interface SampleProduct {
   slug: string;

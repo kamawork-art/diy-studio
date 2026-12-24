@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   /** 其他檔案（kinds-more.js）登記的圖形、底圖、組合圖與做法 */
-  const EXT = { arts: {}, bases: {}, combos: {}, modes: {} };
+  const EXT = { arts: {}, bases: {}, combos: {}, recolors: {}, modes: {} };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const f1 = (n) => Math.round(n * 10) / 10;
   const find = (list, id) => (list || []).find((x) => x.id === id);
@@ -66,7 +66,7 @@
   const icon = (shape, color, glyph) => `<svg viewBox="-1.150 -1.150 2.300 2.300" aria-hidden="true">${art(shape, color, glyph)}</svg>`;
 
   // ───────── 串珠 ─────────
-  const LAYOUT = { ring: "手鍊", collar: "項圈", necklace: "項鍊", drop: "吊繩", earrings: "耳環" };
+  const LAYOUT = { ring: "手鍊", collar: "項圈", necklace: "項鍊", drop: "吊繩", earrings: "耳環", leash: "牽繩", glasses: "眼鏡鍊", handle: "提把" };
   const layoutOf = (cfg) => cfg.layout || "ring";
   const loopsOf = (cfg, doc) => Math.min(cfg.maxLoops || 1, Math.max(1, doc.loops || 1));
   const beadShape = (p) => p.shape || { letter: "cube", spacer: "cube", charm: "tile" }[p.kind] || "round";
@@ -82,9 +82,12 @@
     const sample = (fn) => { const pts = []; let d = 0; for (let i = 0; i <= N; i++) { const [x, y] = fn(i / N); if (i) d += Math.hypot(x - pts[i - 1].x, y - pts[i - 1].y); pts.push({ x, y, d }); } return pts; };
     const bez = (a, b, c, d) => (t) => [0, 1].map((i) => (1 - t) ** 3 * a[i] + 3 * (1 - t) ** 2 * t * b[i] + 3 * (1 - t) * t * t * c[i] + t ** 3 * d[i]);
     if (layout === "necklace") return [sample(bez([112, 34], [40, 380], [360, 380], [288, 34]))];
+    if (layout === "glasses") return [sample(bez([70, 92], [40, 400], [360, 400], [330, 92]))];
+    if (layout === "handle") return [sample(bez([72, 316], [40, 10], [360, 10], [328, 316]))];
+    if (layout === "leash") return [sample(bez([104, 116], [60, 420], [330, 20], [300, 292]))];
     if (layout === "drop") return [sample((t) => [200, 78 + t * 262])];
     if (layout === "earrings") return [sample((t) => [125, 92 + t * 240]), sample((t) => [275, 92 + t * 240])];
-    const rx = layout === "collar" ? 172 : 158, ry = layout === "collar" ? 128 : 158, cy = layout === "collar" ? 178 : 205;
+    const rx = layout === "collar" ? 172 : 146, ry = layout === "collar" ? 128 : 146, cy = layout === "collar" ? 178 : 172;
     // 從上方扣頭往左下繞，下半圈字母才會由左讀到右；多圈就往內繞
     return [sample((t) => { const a = -Math.PI / 2 - t * loops * Math.PI * 2, k = 1 - (loops > 1 ? t * loops * 0.17 : 0); return [200 + rx * k * Math.cos(a), cy + ry * k * Math.sin(a)]; })];
   }
@@ -137,8 +140,14 @@
       const m = clasp?.color || "#c0c0c0", top = s.pts[0], st = `fill="none" stroke="${shade(m, -0.15)}" stroke-width="4"`;
       if (lay === "earrings") front += `<path d="M${top.x} ${top.y}V${top.y - 14}C${top.x} ${top.y - 52} ${top.x + 26} ${top.y - 52} ${top.x + 24} ${top.y - 14}" ${st} stroke-linecap="round"/>`;
       else if (lay === "drop") front += `<path d="M200 78V58" ${st}/><circle cx="200" cy="38" r="21" ${st}/>`;
+      else if (["glasses", "handle", "leash"].includes(lay)) {
+        const end = s.pts[s.pts.length - 1], hook = (x, y) => `<path d="M${x} ${y}v10" ${st}/><path d="M${x - 9} ${y + 12}q0-6 9-6t9 6v18q0 11-10 11-8 0-8-8" ${st} stroke-linecap="round"/>`;
+        if (lay === "glasses") front += [top, end].map((q) => `<path d="M${q.x} ${q.y}V${q.y - 12}" stroke="${m}" stroke-width="5"/><ellipse cx="${q.x}" cy="${q.y - 28}" rx="9" ry="17" fill="none" stroke="${m}" stroke-width="5"/>`).join("") + `<g fill="none" stroke="#a8a29e" stroke-width="5"><rect x="112" y="24" width="76" height="52" rx="22"/><rect x="212" y="24" width="76" height="52" rx="22"/><path d="M188 44Q200 36 212 44M112 46 78 62M288 46 322 62"/></g>`;
+        if (lay === "handle") front += hook(top.x, top.y) + hook(end.x, end.y);
+        if (lay === "leash") front += `<path d="M${top.x} ${top.y}C40 60 60 16 104 16S168 60 ${top.x} ${top.y}Z" fill="none" stroke="${shade(cc, -0.1)}" stroke-width="12" stroke-linejoin="round"/>` + hook(end.x, end.y);
+      }
       else if (lay === "necklace") front += `<path d="M112 34C150 8 250 8 288 34" fill="none" stroke="${cc}" stroke-width="2.500"/><rect x="188" y="8" width="24" height="12" rx="4" fill="${m}" stroke="${shade(m, -0.3)}"/>`;
-      else front += `<rect x="${top.x - 16}" y="${top.y - 9}" width="32" height="18" rx="5" fill="${m}" stroke="${shade(m, -0.3)}" stroke-width="1.500"/><path d="M${top.x} ${top.y - 9}v18" stroke="${shade(m, -0.3)}"/>`;
+      else if (clasp?.lengthMm) front += `<rect x="${top.x - 16}" y="${top.y - 9}" width="32" height="18" rx="5" fill="${m}" stroke="${shade(m, -0.3)}" stroke-width="1.500"/><path d="M${top.x} ${top.y - 9}v18" stroke="${shade(m, -0.3)}"/>`;
       if (lay === "earrings") back += `<text x="${top.x}" y="386" text-anchor="middle" font-size="15" fill="#78716c" font-family="${FONT}">${si ? "右耳" : "左耳"}</text>`;
     });
     const empty = o.edit && !doc.slots.length ? `<text x="200" y="${lay === "drop" || lay === "earrings" ? 372 : 205}" text-anchor="middle" fill="#78716c" font-size="16" font-family="${FONT}">${lay === "earrings" ? "" : "點選珠子即可加入"}</text>` : "";
@@ -184,7 +193,8 @@
     const E = (id, d, more = "") => { const m = F(id), on = o.sel === id; return `<path data-area="${id}" class="${o.edit ? "ds-bead" : ""}" d="${d}" fill="url(#mt-${m.id})" stroke="${on ? "#2563eb" : shade(m.hex, -0.35)}" stroke-width="${on ? 4 : 1.6}" stroke-linejoin="round" ${more}/>`; };
     const L = (id, d, w) => { const m = F(id), on = o.sel === id; return `${on ? `<path d="${d}" fill="none" stroke="#2563eb" stroke-width="${w + 6}" stroke-linecap="round"/>` : ""}<path data-area="${id}" class="${o.edit ? "ds-bead" : ""}" d="${d}" fill="none" stroke="${shade(m.hex, -0.3)}" stroke-width="${w + 2}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${m.hex}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`; };
     let b = "";
-    if (cfg.art === "bag") {
+    if (EXT.recolors[cfg.art]) b = EXT.recolors[cfg.art]({ F, E, L, doc, sel: o.sel, edit: o.edit });
+    else if (cfg.art === "bag") {
       const st = F("stitch").hex;
       b = L("strap", "M92 150C60-20 340-20 308 150", 13) + E("body", "M70 145H330L344 330Q345 350 325 350H75Q55 350 56 330Z") + E("flap", "M64 138Q64 126 76 126H324Q336 126 336 138L328 226Q200 282 72 226Z") + `<path d="M74 146 82 219Q200 268 318 219L326 146" fill="none" stroke="${st}" stroke-width="2.500" stroke-dasharray="7 5" pointer-events="none"/><path d="M70 330Q70 340 80 340H320Q330 340 330 330" fill="none" stroke="${st}" stroke-width="2.500" stroke-dasharray="7 5" pointer-events="none"/>` + E("buckle", "M182 236H218V272Q200 284 182 272Z") + (doc.text ? `<text x="200" y="196" text-anchor="middle" font-size="34" font-weight="700" letter-spacing="4" font-family="Georgia,serif" fill="${shade(F("flap").hex, dark(F("flap").hex) ? 0.55 : -0.5)}" pointer-events="none">${esc(doc.text)}</text>` : "");
     } else if (cfg.art === "shoe") {
