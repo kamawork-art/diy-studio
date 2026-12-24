@@ -74,8 +74,8 @@ export function convexOverlap(a: Point[], b: Point[]): boolean {
 export function effectiveDpi(layer: Layer): number | null {
   if (layer.type !== "image") return null;
   if (layer.widthMm <= 0 || layer.heightMm <= 0) return 0;
-  const dpiX = layer.pixelWidth / (layer.widthMm / MM_PER_INCH);
-  const dpiY = layer.pixelHeight / (layer.heightMm / MM_PER_INCH);
+  const dpiX = (layer.pixelWidth * (layer.crop?.width ?? 1)) / (layer.widthMm / MM_PER_INCH);
+  const dpiY = (layer.pixelHeight * (layer.crop?.height ?? 1)) / (layer.heightMm / MM_PER_INCH);
   return Math.min(dpiX, dpiY);
 }
 
@@ -96,7 +96,14 @@ export function checkLayers(area: PrintArea, layers: Layer[]): Issue[] {
   };
   const outerPoly = rectCorners(outer);
   for (const layer of layers) {
+    if (layer.type === "shape" && layer.slot) {
+      issues.push({ level: "error", code: "empty_slot", message: "版型的照片位置尚未放入照片；請放入照片，或刪除該位置。", layerId: layer.id });
+      continue;
+    }
+    const tiled = (layer.type === "image" || layer.type === "shape") && layer.tile;
     const corners = layerCorners(layer);
+    // 重複鋪滿的圖層本來就會超出範圍，禁印區會自動留白，不用提醒
+    if (!tiled) {
     if (!convexOverlap(corners, outerPoly)) {
       issues.push({ level: "error", code: "outside_area", message: "此圖層完全位於可印刷範圍之外，無法印製。", layerId: layer.id });
       continue;
@@ -113,6 +120,7 @@ export function checkLayers(area: PrintArea, layers: Layer[]): Issue[] {
         break;
       }
     }
+    }
     const dpi = effectiveDpi(layer);
     if (dpi !== null && dpi < area.minDpi) {
       issues.push({
@@ -124,6 +132,26 @@ export function checkLayers(area: PrintArea, layers: Layer[]): Issue[] {
     }
   }
   return issues;
+}
+
+/** 重複鋪滿時每一格的位置（相對圖層中心、還沒旋轉，mm）。public/draw.js 有同一份算法，要一起改。 */
+export function tileOffsets(l: { cx: number; cy: number; widthMm: number; heightMm: number }, tile: { style: string; gapMm: number }, area: { widthMm: number; heightMm: number; bleedMm: number }): { x: number; y: number; fx: boolean; fy: boolean }[] {
+  const D = Math.hypot(area.widthMm + 2 * area.bleedMm, area.heightMm + 2 * area.bleedMm);
+  const R = D / 2 + Math.hypot(l.cx - area.widthMm / 2, l.cy - area.heightMm / 2);
+  const sx = Math.max(l.widthMm + tile.gapMm, D / 24);
+  const sy = Math.max(l.heightMm + tile.gapMm, D / 24);
+  const nx = Math.min(40, Math.ceil(R / sx) + 1);
+  const ny = Math.min(40, Math.ceil(R / sy) + 1);
+  const out = [];
+  for (let j = -ny; j <= ny; j++)
+    for (let i = -nx; i <= nx; i++)
+      out.push({
+        x: i * sx + (tile.style === "brick" && j % 2 ? sx / 2 : 0),
+        y: j * sy + (tile.style === "half" && i % 2 ? sy / 2 : 0),
+        fx: tile.style === "mirror" && i % 2 !== 0,
+        fy: tile.style === "mirror" && j % 2 !== 0,
+      });
+  return out;
 }
 
 /** 印刷檔的像素尺寸（含出血） */

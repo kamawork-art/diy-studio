@@ -7,6 +7,17 @@
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="DIY 客製商店的可點擊原型：買家在帆布袋上放圖片和文字、或一顆一顆排串珠手鍊，加入購物車、結帳，再到後台與廠商後台處理訂單。全部是假資料，不存任何東西。類似線上客製 T 恤、手作飾品網站的設計器與電商後台。">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tc@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-tc@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/huninn@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/lxgw-wenkai-tc@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/pacifico@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/lobster@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/dancing-script@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bebas-neue@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/abril-fatface@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/permanent-marker@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/press-start-2p@5/400.css">
 <style>
 /*!
  * kama-theme.css v1.12.3 — 系統開發專案共用介面主題（分工規範第十節第 14 點）
@@ -1148,6 +1159,70 @@ code { font-size: .875rem; }
 }
 @media (max-width: 991.98px) { .ds-ed-side :is(input, select, button, label) { scroll-margin-top: 48dvh; } }
 
+/* ───── 0.5.0 設計工具（使用者 12-24：設計工具多一點、先看別人的設計再一口氣優化） ───── */
+.form-range::-webkit-slider-thumb { background: var(--kama-primary); width: 1.4rem; height: 1.4rem; margin-top: -.45rem; }
+.form-range::-moz-range-thumb { background: var(--kama-primary); }
+.ds-ed-bar { display: flex; gap: .5rem; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.ds-ed-acts { display: flex; gap: .35rem; margin-left: auto; }
+.ds-mini { display: inline-flex; align-items: center; gap: .25rem; min-height: 36px; padding: 0 .6rem; border: 1px solid var(--kama-line); border-radius: 999px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; white-space: nowrap; }
+.ds-mini:disabled { opacity: .45; }
+.ds-chip-link small { margin-left: .25rem; opacity: .85; }
+.ds-ic { width: 20px; height: 20px; flex: none; }
+.ds-mini .ds-ic { width: 16px; height: 16px; }
+.ds-ed-canvas-wrap { position: relative; }
+.ds-start { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .6rem; align-items: center; justify-content: center; pointer-events: none; }
+.ds-start[hidden] { display: none; }
+.ds-start .btn { pointer-events: auto; min-width: 10rem; min-height: var(--kama-touch); border-radius: 999px; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); display: inline-flex; align-items: center; justify-content: center; }
+.ds-start .btn-light { background: #fff; border: 1px solid #111827; }
+.ds-toolbox { display: flex; flex-direction: column; gap: .75rem; }
+.ds-tools-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 32px; }
+.ds-tools-head b { overflow-wrap: anywhere; }
+.ds-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
+.ds-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-height: 58px; padding: .35rem .1rem; border: 1px solid transparent; border-radius: 10px; background: var(--ds-warm, #faf7f0); color: var(--kama-ink); font-size: .875rem; line-height: 1.3; cursor: pointer; }
+.ds-tool .kama-i { width: 20px; height: 20px; }
+.ds-tool:hover { border-color: var(--kama-primary-border, var(--kama-line)); }
+.ds-tool:focus-visible, .ds-sw:focus-visible, .ds-font:focus-visible { outline: 2px solid var(--kama-primary); outline-offset: 2px; }
+.ds-tool.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); color: var(--kama-primary-text); font-weight: 700; box-shadow: inset 0 -3px 0 var(--kama-primary); }
+.ds-props:empty, .ds-up-status:empty { display: none; }
+.ds-range { display: grid; grid-template-columns: 1fr auto; margin-top: .5rem; }
+.ds-range .form-range { grid-column: 1 / -1; }
+.ds-range output { color: var(--kama-muted); font-variant-numeric: tabular-nums; }
+.ds-sws { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .35rem; }
+.ds-sw { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); padding: 0; }
+.ds-sw.on { box-shadow: 0 0 0 3px var(--kama-surface), 0 0 0 5px var(--kama-primary); }
+.ds-sw-none { width: auto; padding: 0 .8rem; border-radius: 999px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; }
+.ds-sw-custom { display: inline-flex; align-items: center; gap: .4rem; min-height: 38px; font-size: .875rem; }
+.ds-sw-custom input { width: 42px; height: 38px; padding: 2px; border: 1px solid var(--kama-line); border-radius: 8px; background: var(--kama-surface); }
+.ds-fonts { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.ds-font { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding: .45rem .7rem; border: 1px solid var(--kama-line); border-radius: 10px; background: var(--kama-surface); color: var(--kama-ink); overflow: hidden; text-align: left; }
+.ds-font > span { font-size: 1.15rem; line-height: 1.5; white-space: nowrap; }
+.ds-font small { color: var(--kama-muted); }
+.ds-font.on, .ds-stk-item.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 0 -3px 0 var(--kama-primary); font-weight: 700; }
+.ds-masks { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+.ds-shape-ic { width: 34px; height: 34px; }
+.ds-shape-ic path { fill: #57534e; }
+.ds-stk-item canvas { width: 100%; aspect-ratio: 1; background: #faf7f0; border-radius: 6px; }
+.ds-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ds-layers { display: flex; flex-direction: column; gap: .4rem; }
+.ds-layers .ds-line { padding: .3rem .6rem; }
+.ds-layers .ds-line-t { border: 0; background: none; color: inherit; min-height: 40px; min-width: 0; overflow-wrap: anywhere; }
+.ds-crop { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ds-crop img { display: block; max-width: 100%; max-height: 52dvh; pointer-events: none; }
+.ds-crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; }
+.ds-crop-box i { position: absolute; width: 30px; height: 30px; }
+.ds-crop-box i::after { content: ""; position: absolute; inset: 8px; background: #fff; border: 2px solid var(--kama-primary); border-radius: 50%; }
+.ds-crop-box [data-h=nw] { left: -4px; top: -4px; cursor: nwse-resize; } .ds-crop-box [data-h=ne] { right: -4px; top: -4px; cursor: nesw-resize; }
+.ds-crop-box [data-h=sw] { left: -4px; bottom: -4px; cursor: nesw-resize; } .ds-crop-box [data-h=se] { right: -4px; bottom: -4px; cursor: nwse-resize; }
+@media (max-width: 575.98px) { .ds-ed-bar { gap: .25rem; flex-wrap: nowrap; } .ds-ed-views { flex-wrap: wrap; gap: .25rem; } .ds-ed-acts { gap: .25rem; } .ds-ed-pin .ds-mini, .ds-ed-pin .ds-chip-link { padding: 0 .5rem; min-height: 34px; } .ds-start { gap: .4rem; } }
+/* 首頁三步驟 */
+.ds-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin: 0 0 var(--ds-gap); padding: 0; counter-reset: s; }
+.ds-steps li { counter-increment: s; background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); padding: .75rem; }
+.ds-steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-right: .4rem; border-radius: 50%; background: var(--kama-primary); color: #fff; font-weight: 700; font-size: .875rem; }
+.ds-steps b { display: inline; }
+.ds-steps span { display: block; color: var(--kama-muted); font-size: .875rem; margin-top: .25rem; }
+@media (max-width: 575.98px) { .ds-steps { gap: .4rem; } .ds-steps li { padding: .5rem; } .ds-steps span { display: none; } .ds-steps li::before { display: grid; margin: 0 0 .2rem; } }
+.ds-card-img img { object-fit: contain; }
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <style>
@@ -1169,7 +1244,8 @@ code { font-size: .875rem; }
 .pt-hero{background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:16px;padding:1.25rem}
 .pt-hero h1{font-size:1.5rem;font-weight:700;line-height:1.35;margin:0 0 .25rem}
 .pt-hero p{margin:0;max-width:40em;color:var(--kama-muted);line-height:1.7}
-.pt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
+.pt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem}
+@media(max-width:600px){.pt-grid{grid-template-columns:1fr 1fr;gap:.6rem}}
 .pt-card{background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
 .pt-card:hover{border-color:var(--kama-primary)}
 .pt-card-img{aspect-ratio:4/3;background:#f4efe6;display:flex;align-items:center;justify-content:center}
@@ -1861,7 +1937,463 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 
 </script>
 <script>
-/* DIY 工作室：疊圖設計器（帆布袋等平面印刷）。不用外部套件；單位一律 mm，畫面上換算成像素。 */
+/* QR code 產生（自己寫的精簡版：位元組模式、容錯 M、版本 1～10，最多 213 個位元組）。 */
+window.DSQr = (() => {
+  "use strict";
+  const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26]; // 每塊的更正碼長度
+  const BLK = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5]; // 塊數
+  const ALIGN = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+  const raw = (v) => {
+    let r = (16 * v + 128) * v + 64;
+    if (v >= 2) {
+      const n = Math.floor(v / 7) + 2;
+      r -= (25 * n - 10) * n - 55;
+      if (v >= 7) r -= 36;
+    }
+    return Math.floor(r / 8);
+  };
+  const mul = (x, y) => {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) {
+      z = (z << 1) ^ ((z >>> 7) * 0x11d);
+      z ^= ((y >>> i) & 1) * x;
+    }
+    return z;
+  };
+  function divisor(n) {
+    const r = Array(n).fill(0);
+    r[n - 1] = 1;
+    let root = 1;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        r[j] = mul(r[j], root);
+        if (j + 1 < n) r[j] ^= r[j + 1];
+      }
+      root = mul(root, 2);
+    }
+    return r;
+  }
+  function remainder(data, div) {
+    const r = div.map(() => 0);
+    for (const b of data) {
+      const f = b ^ r.shift();
+      r.push(0);
+      div.forEach((c, i) => (r[i] ^= mul(c, f)));
+    }
+    return r;
+  }
+  /** 回傳二維布林陣列（true＝深色）；太長回傳 null */
+  function matrix(text) {
+    const bytes = [...new TextEncoder().encode(text)];
+    let ver = 1;
+    for (; ver <= 10; ver++) if (4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= (raw(ver) - ECC[ver] * BLK[ver]) * 8) break;
+    if (ver > 10) return null;
+    const cap = (raw(ver) - ECC[ver] * BLK[ver]) * 8;
+    const bits = [];
+    const put = (v, n) => {
+      for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1);
+    };
+    put(4, 4);
+    put(bytes.length, ver < 10 ? 8 : 16);
+    bytes.forEach((b) => put(b, 8));
+    put(0, Math.min(4, cap - bits.length));
+    put(0, (8 - (bits.length % 8)) % 8);
+    for (let p = 0xec; bits.length < cap; p ^= 0xec ^ 0x11) put(p, 8);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+    // 分塊、加更正碼、交錯
+    const nb = BLK[ver];
+    const total = raw(ver);
+    const short = nb - (total % nb);
+    const sl = Math.floor(total / nb);
+    const div = divisor(ECC[ver]);
+    const blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const d = data.slice(k, k + sl - ECC[ver] + (i < short ? 0 : 1));
+      k += d.length;
+      const e = remainder(d, div);
+      if (i < short) d.push(0);
+      blocks.push(d.concat(e));
+    }
+    const out = [];
+    for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => (i !== sl - ECC[ver] || j >= short) && out.push(b[i]));
+    // 畫格子
+    const n = ver * 4 + 17;
+    const m = Array.from({ length: n }, () => Array(n).fill(false));
+    const fn = Array.from({ length: n }, () => Array(n).fill(false));
+    const set = (x, y, v) => {
+      if (x < 0 || y < 0 || x >= n || y >= n) return;
+      m[y][x] = v;
+      fn[y][x] = true;
+    };
+    for (let i = 0; i < n; i++) {
+      set(6, i, i % 2 === 0);
+      set(i, 6, i % 2 === 0);
+    }
+    for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]])
+      for (let dy = -4; dy <= 4; dy++)
+        for (let dx = -4; dx <= 4; dx++) {
+          const d = Math.max(Math.abs(dx), Math.abs(dy));
+          set(cx + dx, cy + dy, d !== 2 && d !== 4);
+        }
+    const al = ALIGN[ver];
+    al.forEach((x, i) =>
+      al.forEach((y, j) => {
+        if ((i === 0 && j === 0) || (i === 0 && j === al.length - 1) || (i === al.length - 1 && j === 0)) return;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }),
+    );
+    const format = (mask) => {
+      const d = (0 << 3) | mask; // 容錯 M 的代碼是 0
+      let r = d;
+      for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412;
+      const bit = (i) => ((b >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+      set(8, 7, bit(6));
+      set(8, 8, bit(7));
+      set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+      set(8, n - 8, true);
+    };
+    format(0);
+    if (ver >= 7) {
+      let r = ver;
+      for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
+      const b = (ver << 12) | r;
+      for (let i = 0; i < 18; i++) {
+        const a = n - 11 + (i % 3);
+        const c = Math.floor(i / 3);
+        set(a, c, ((b >>> i) & 1) === 1);
+        set(c, a, ((b >>> i) & 1) === 1);
+      }
+    }
+    let k = 0;
+    for (let right = n - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let v = 0; v < n; v++)
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const y = ((right + 1) & 2) === 0 ? n - 1 - v : v;
+          if (!fn[y][x] && k < out.length * 8) {
+            m[y][x] = ((out[k >>> 3] >>> (7 - (k & 7))) & 1) === 1;
+            k++;
+          }
+        }
+    }
+    // 固定用遮罩 0（掃描器都能讀），不逐一評分
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fn[y][x] && (x + y) % 2 === 0) m[y][x] = !m[y][x];
+    return m;
+  }
+  function draw(c, l, w, h) {
+    const m = matrix(l.text);
+    if (l.bg) {
+      c.fillStyle = l.bg;
+      c.fillRect(0, 0, w, h);
+    }
+    if (!m) return;
+    const n = m.length + 8; // 四邊各留 4 格空白
+    c.fillStyle = l.color;
+    c.beginPath();
+    m.forEach((row, y) =>
+      row.forEach((v, x) => {
+        if (!v) return;
+        const x0 = Math.floor(((x + 4) * w) / n), y0 = Math.floor(((y + 4) * h) / n);
+        c.rect(x0, y0, Math.floor(((x + 5) * w) / n) - x0, Math.floor(((y + 5) * h) / n) - y0);
+      }),
+    );
+    c.fill();
+  }
+  return { matrix, draw };
+})();
+
+</script>
+<script>
+/* 設計稿的畫法：設計器、購物車縮圖、文字轉圖、原型的印刷檔都用這一份。
+   形狀路徑、濾鏡、重複鋪滿的算法和 shared/diy-customizer/src（shapes、filters、geometry）相同，要一起改。 */
+window.DSDraw = (() => {
+  "use strict";
+  let SHAPES = {};
+  let FONTS = {};
+  const mctx = document.createElement("canvas").getContext("2d");
+  const f2 = (n) => Math.round(n * 100) / 100;
+
+  function init({ shapes, fonts }) {
+    SHAPES = Object.fromEntries(shapes.map((s) => [s.id, s]));
+    FONTS = Object.fromEntries(fonts.map((f) => [f.id, f]));
+  }
+
+  // ───────── 形狀 ─────────
+  function shapePath(id, w, h) {
+    if (id === "rounded") {
+      const r = Math.min(w, h) * 0.14;
+      const k = r * 0.4477;
+      return `M${r} 0 L${w - r} 0 C${w - k} 0 ${w} ${k} ${w} ${r} L${w} ${h - r} C${w} ${h - k} ${w - k} ${h} ${w - r} ${h} L${r} ${h} C${k} ${h} 0 ${h - k} 0 ${h - r} L0 ${r} C0 ${k} ${k} 0 ${r} 0 Z`;
+    }
+    let isX = true;
+    return (SHAPES[id] || SHAPES.rect).d.replace(/-?\d+(?:\.\d+)?/g, (n) => {
+      const v = f2((Number(n) * (isX ? w : h)) / 100);
+      isX = !isX;
+      return v;
+    });
+  }
+
+  // ───────── 文字 ─────────
+  const fontCss = (l) => `${l.bold ? "700 " : ""}100px ${(FONTS[l.fontId] || FONTS.sans).css}`;
+  /** 下載這段文字用到的字型小檔；失敗就用裝置內建字型 */
+  async function loadFont(l) {
+    if (!document.fonts?.load) return;
+    const first = (FONTS[l.fontId] || FONTS.sans).css.split(",");
+    await Promise.race([
+      Promise.all(first.filter((x) => x.includes('"')).map((x) => document.fonts.load(`${l.bold ? "700 " : ""}40px ${x}`, l.text).catch(() => null))),
+      new Promise((r) => setTimeout(r, 6000)),
+    ]);
+  }
+  /** 以 100px 字級排好每段字的位置；w、h 是外框（含外框線與陰影需要的空間） */
+  function textLayout(l) {
+    mctx.font = fontCss(l);
+    const ls = (l.letterSpacing || 0) * 100;
+    const lh = (l.lineHeight || 1.2) * 100;
+    const pad = 6 + ((l.strokeEm || 0) + (l.shadowEm || 0)) * 100;
+    const lines = l.text.split("\n");
+    const width = (s) => mctx.measureText(s).width;
+    const items = [];
+    if (l.arrange === "vertical") {
+      const step = 104 + ls;
+      const n = Math.max(1, ...lines.map((s) => Array.from(s).length));
+      const w = (lines.length - 1) * lh + 110 + 2 * pad;
+      const h = n * step + 2 * pad;
+      lines.forEach((s, c) => Array.from(s).forEach((ch, i) => items.push({ s: ch, x: w - pad - 55 - c * lh, y: pad + (i + 0.5) * step, r: 0 })));
+      return { w, h, items };
+    }
+    if (l.arrange === "arc" && Math.abs(l.arcBend) > 0.02) {
+      const chars = Array.from(lines.join(" "));
+      const ws = chars.map((ch) => Math.max(4, width(ch) + ls));
+      const T = ws.reduce((a, b) => a + b, 0) || 100;
+      const A = Math.abs(l.arcBend) * Math.PI * 1.9;
+      const r = T / A;
+      const up = l.arcBend > 0;
+      const w = 2 * r * Math.sin(Math.min(A, Math.PI) / 2) + 110 + 2 * pad;
+      const h = r * (1 - Math.cos(A / 2)) + 120 + 2 * pad;
+      const cy = up ? pad + 60 + r : h - pad - 60 - r;
+      let acc = 0;
+      chars.forEach((ch, i) => {
+        const th = -A / 2 + ((acc + ws[i] / 2) / T) * A;
+        acc += ws[i];
+        items.push({ s: ch, x: w / 2 + r * Math.sin(th), y: up ? cy - r * Math.cos(th) : cy + r * Math.cos(th), r: up ? th : -th });
+      });
+      return { w, h, items };
+    }
+    const lw = lines.map((s) => (ls ? Array.from(s).reduce((a, ch) => a + width(ch) + ls, 0) - ls : width(s)));
+    const W = Math.max(20, ...lw);
+    const w = W + 2 * pad;
+    const h = (lines.length - 1) * lh + 124 + 2 * pad;
+    lines.forEach((s, i) => {
+      const y = pad + 62 + i * lh;
+      const x0 = pad + (l.align === "left" ? 0 : l.align === "right" ? W - lw[i] : (W - lw[i]) / 2);
+      if (!ls) items.push({ s, x: x0 + lw[i] / 2, y, r: 0 });
+      else {
+        let x = x0;
+        for (const ch of Array.from(s)) {
+          const cw = width(ch);
+          items.push({ s: ch, x: x + cw / 2, y, r: 0 });
+          x += cw + ls;
+        }
+      }
+    });
+    return { w, h, items };
+  }
+  function drawText(c, l, w, h) {
+    const L = textLayout(l);
+    c.save();
+    c.scale(w / L.w, h / L.h);
+    c.font = fontCss(l);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    const each = (dx, dy, fn) => {
+      for (const it of L.items) {
+        c.save();
+        c.translate(it.x + dx, it.y + dy);
+        if (it.r) c.rotate(it.r);
+        fn(it.s);
+        c.restore();
+      }
+    };
+    const stroke = (l.strokeEm || 0) * 200;
+    if (l.shadowEm) {
+      const d = l.shadowEm * 100;
+      c.fillStyle = c.strokeStyle = l.shadowColor;
+      c.lineWidth = stroke;
+      each(d, d, (s) => {
+        if (stroke) c.strokeText(s, 0, 0);
+        c.fillText(s, 0, 0);
+      });
+    }
+    if (stroke) {
+      c.strokeStyle = l.strokeColor || "#ffffff";
+      c.lineWidth = stroke;
+      each(0, 0, (s) => c.strokeText(s, 0, 0));
+    }
+    c.fillStyle = l.color;
+    each(0, 0, (s) => c.fillText(s, 0, 0));
+    c.restore();
+  }
+
+  // ───────── 濾鏡（直接改像素；iPhone Safari 不支援 ctx.filter） ─────────
+  function applyFilters(d, filters) {
+    for (const f of filters) {
+      const v = f.value;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (f.kind === "brightness") (d[i] = r * v), (d[i + 1] = g * v), (d[i + 2] = b * v);
+        else if (f.kind === "contrast") (d[i] = (r - 128) * v + 128), (d[i + 1] = (g - 128) * v + 128), (d[i + 2] = (b - 128) * v + 128);
+        else if (f.kind === "sepia") (d[i] = 0.393 * r + 0.769 * g + 0.189 * b), (d[i + 1] = 0.349 * r + 0.686 * g + 0.168 * b), (d[i + 2] = 0.272 * r + 0.534 * g + 0.131 * b);
+        else {
+          const s = f.kind === "grayscale" ? 0 : v;
+          const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          (d[i] = y + (r - y) * s), (d[i + 1] = y + (g - y) * s), (d[i + 2] = y + (b - y) * s);
+        }
+      }
+    }
+  }
+  const cache = new Map(); // 圖層 id → { key, canvas }
+  function filtered(l, img, max) {
+    if (!l.filters?.length) return img;
+    const key = `${l.assetId}|${max}|${JSON.stringify(l.filters)}`;
+    const hit = cache.get(l.id);
+    if (hit?.key === key) return hit.canvas;
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    applyFilters(d.data, l.filters);
+    g.putImageData(d, 0, 0);
+    cache.set(l.id, { key, canvas: c });
+    return c;
+  }
+
+  // ───────── 重複鋪滿 ─────────
+  function tileOffsets(l, tile, area) {
+    const D = Math.hypot(area.widthMm + 2 * area.bleedMm, area.heightMm + 2 * area.bleedMm);
+    const R = D / 2 + Math.hypot(l.cx - area.widthMm / 2, l.cy - area.heightMm / 2);
+    const sx = Math.max(l.widthMm + tile.gapMm, D / 24);
+    const sy = Math.max(l.heightMm + tile.gapMm, D / 24);
+    const nx = Math.min(40, Math.ceil(R / sx) + 1);
+    const ny = Math.min(40, Math.ceil(R / sy) + 1);
+    const out = [];
+    for (let j = -ny; j <= ny; j++)
+      for (let i = -nx; i <= nx; i++)
+        out.push({ x: i * sx + (tile.style === "brick" && j % 2 ? sx / 2 : 0), y: j * sy + (tile.style === "half" && i % 2 ? sy / 2 : 0), fx: tile.style === "mirror" && i % 2 !== 0, fy: tile.style === "mirror" && j % 2 !== 0 });
+    return out;
+  }
+  /** 底色與鋪滿的圖避開禁印區 */
+  function clipZones(c, area, s) {
+    if (!area.noPrintZones.length) return;
+    c.beginPath();
+    c.rect(-area.bleedMm * s - 1, -area.bleedMm * s - 1, (area.widthMm + 2 * area.bleedMm) * s + 2, (area.heightMm + 2 * area.bleedMm) * s + 2);
+    for (const z of area.noPrintZones) c.rect(z.x * s, z.y * s, z.width * s, z.height * s);
+    c.clip("evenodd");
+  }
+
+  // ───────── 圖層 ─────────
+  function body(c, l, w, h, s, img, o) {
+    if (l.type === "text") return drawText(c, l, w, h);
+    if (l.type === "qr") return window.DSQr.draw(c, l, w, h);
+    const p = new Path2D(shapePath(l.type === "shape" ? l.shape : l.mask || "rect", w, h));
+    if (l.type === "shape") {
+      if (l.slot) {
+        c.fillStyle = "#e7e5e4";
+        c.fill(p);
+        c.strokeStyle = "#78716c";
+        c.setLineDash([5, 4]);
+        c.lineWidth = 1.5;
+        c.stroke(p);
+        c.setLineDash([]);
+        c.fillStyle = "#44403c";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        const t = Math.min(16, w / 4.6);
+        c.font = `600 ${t}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`;
+        if (t > 5) c.fillText("放入照片", w / 2, h / 2);
+        return;
+      }
+      if (l.fill) {
+        c.fillStyle = l.fill;
+        c.fill(p);
+      }
+    } else if (img) {
+      const src = filtered(l, img, o.max || 1100);
+      const W = src.naturalWidth || src.width;
+      const H = src.naturalHeight || src.height;
+      const k = l.crop || { x: 0, y: 0, width: 1, height: 1 };
+      c.save();
+      if (l.mask) c.clip(p);
+      c.drawImage(src, k.x * W, k.y * H, k.width * W, k.height * H, 0, 0, w, h);
+      c.restore();
+    } else {
+      c.fillStyle = "rgba(0,0,0,.08)";
+      c.fill(p);
+    }
+    if (l.borderMm) {
+      c.save();
+      c.clip(p);
+      c.strokeStyle = l.borderColor;
+      c.lineJoin = "round";
+      c.lineWidth = l.borderMm * s * 2;
+      c.stroke(p);
+      c.restore();
+    }
+  }
+  /** 原點在可印範圍左上角；s＝每 mm 幾個像素 */
+  function layer(c, l, s, area, img, o = {}) {
+    const w = l.widthMm * s;
+    const h = l.heightMm * s;
+    c.save();
+    if (l.tile) clipZones(c, area, s);
+    c.translate(l.cx * s, l.cy * s);
+    c.rotate((l.rotationDeg * Math.PI) / 180);
+    c.globalAlpha = l.opacity;
+    const reach = Math.hypot(area.widthMm / 2 + area.bleedMm, area.heightMm / 2 + area.bleedMm) + Math.hypot(l.widthMm, l.heightMm) / 2;
+    const rad = (l.rotationDeg * Math.PI) / 180;
+    for (const t of l.tile ? tileOffsets(l, l.tile, area) : [{ x: 0, y: 0, fx: false, fy: false }]) {
+      if (l.tile) {
+        const X = l.cx + t.x * Math.cos(rad) - t.y * Math.sin(rad) - area.widthMm / 2;
+        const Y = l.cy + t.x * Math.sin(rad) + t.y * Math.cos(rad) - area.heightMm / 2;
+        if (Math.hypot(X, Y) > reach) continue;
+      }
+      c.save();
+      c.translate(t.x * s, t.y * s);
+      c.scale(l.flipX !== t.fx ? -1 : 1, l.flipY !== t.fy ? -1 : 1);
+      c.translate(-w / 2, -h / 2);
+      body(c, l, w, h, s, img, o);
+      c.restore();
+    }
+    c.restore();
+  }
+  /** 一整面（底色＋圖層） */
+  function view(c, vd, s, area, getImg, o = {}) {
+    if (vd.background) {
+      c.save();
+      clipZones(c, area, s);
+      c.fillStyle = vd.background;
+      c.fillRect(-area.bleedMm * s, -area.bleedMm * s, (area.widthMm + 2 * area.bleedMm) * s, (area.heightMm + 2 * area.bleedMm) * s);
+      c.restore();
+    }
+    for (const l of vd.layers) if (!(o.print && l.slot)) layer(c, l, s, area, l.type === "image" ? getImg(l.assetId) : null, o);
+  }
+  return { init, shapePath, textLayout, drawText, loadFont, layer, view, fontCss: (id) => (FONTS[id] || FONTS.sans).css };
+})();
+
+</script>
+<script>
+/* DIY 工作室：疊圖設計器（帆布袋、馬克杯等平面印刷）。不用外部套件；單位一律 mm，畫面上換算成像素。
+   畫法在 draw.js、QR code 在 qr.js、去背在 cutout.js。工具一次只開一組（上方按鈕、下方內容），手機不用一直往下捲。 */
 window.__dsMountPrint = () => {
   "use strict";
   const boot = window.__boot || JSON.parse(document.getElementById("ds-boot").textContent);
@@ -1873,15 +2405,18 @@ window.__dsMountPrint = () => {
   const root = document.getElementById("ds-editor");
   const cfg = boot.config;
   const views = cfg.views;
+  const D = window.DSDraw;
+  D.init({ shapes: boot.shapes, fonts: cfg.editor.fonts });
   const MM_PER_IN = 25.4;
-  const FONTS = Object.fromEntries(cfg.editor.fonts.map((f) => [f.id, f]));
   const FILTER_LABEL = { grayscale: "黑白", sepia: "復古", brightness: "亮度", contrast: "對比", saturation: "鮮豔度" };
+  const COLORS = ["#111827", "#ffffff", "#6b7280", "#dc2626", "#ea580c", "#f59e0b", "#16a34a", "#0891b2", "#2563eb", "#7c3aed", "#db2777", "#7c2d12"];
 
   // ───────── 狀態 ─────────
   const doc = boot.doc && boot.doc.mode === "print" ? boot.doc : { mode: "print", views: [] };
   for (const v of views) if (!doc.views.find((x) => x.viewId === v.id)) doc.views.push({ viewId: v.id, printAreaId: v.printArea.id, layers: [] });
   let viewIdx = 0;
   let selected = null; // 圖層 id
+  let tab = ""; // 目前打開的工具
   let variantId = doc.variantId || (boot.variants.find((v) => !v.soldOut) || {}).id || null;
   const undo = [];
   const redo = [];
@@ -1891,29 +2426,53 @@ window.__dsMountPrint = () => {
   const curDoc = () => doc.views.find((x) => x.viewId === curView().id);
   const curLayers = () => curDoc().layers;
   const findLayer = (id) => curLayers().find((l) => l.id === id) || null;
+  const sel = () => (selected ? findLayer(selected) : null);
   const uid = () => "L" + Math.random().toString(36).slice(2, 10);
+  const area = () => curView().printArea;
+  const base = () => ({ id: uid(), rotationDeg: 0, flipX: false, flipY: false, opacity: 1 });
+  const getImg = (id) => {
+    const i = images.get(id);
+    return i && i.complete && i.naturalWidth ? i : null;
+  };
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  }
+  const ic = (n) => `<span class="kama-i kama-i-${n}" aria-hidden="true"></span>`;
+  /** 線條圖示（共用圖示沒有的，自己畫） */
+  const SVG = {
+    text: "M5 6V4h14v2M12 4v16M9 20h6",
+    shape: "M4 14h7v7H4zM17 21a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 3l4 7H8z",
+    fill: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z",
+    qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-6v-2h4z",
+    layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+    crop: "M6 2v16h16M2 6h16v16",
+    cut: "M20 4L8.500 15.500M8.500 8.500L20 20M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+    adjust: "M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4",
+    border: "M4 4h16v16H4zM8 8h8v8H8z",
+    tile: "M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z",
+    pos: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+    arrange: "M3 16C6 8 18 8 21 16M7 20h10",
+    font: "M3 19L9 5l6 14M5.500 14h7M17 12.500a3 3 0 1 1 0 6 3 3 0 0 1 0-6M20.500 12v7",
+    fx: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 17v4M17 19h4",
+    dup: "M9 9h11v11H9zM5 15H4V4h11v1",
+    undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+    redo: "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
+    zoom: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4M11 8v6M8 11h6",
+  };
+  const sv = (n) => `<svg class="ds-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${SVG[n]}"/></svg>`;
 
   // ───────── 畫面 ─────────
   root.innerHTML = `
   <div class="ds-ed">
     <div class="ds-ed-stage ds-ed-pin">
-      <div class="ds-ed-views kama-chips" role="tablist"></div>
-      <div class="ds-ed-canvas-wrap"><canvas class="ds-ed-canvas" aria-label="設計畫面"></canvas></div>
-      <div class="ds-ed-hint small text-muted">拖曳可移動，拖曳四角可縮放，拖曳上方圓點可旋轉；觸控裝置可用兩指縮放與旋轉。</div>
+      <div class="ds-ed-bar"><div class="ds-ed-views kama-chips" role="tablist"></div>
+        <div class="ds-ed-acts"><button class="ds-mini ds-undo" type="button">${sv("undo")}<span>復原</span></button><button class="ds-mini ds-redo" type="button">${sv("redo")}<span>重做</span></button><button class="ds-mini ds-zoom" type="button">${sv("zoom")}<span>放大</span></button></div></div>
+      <div class="ds-ed-canvas-wrap"><canvas class="ds-ed-canvas" aria-label="設計畫面"></canvas>
+        <div class="ds-start" hidden>${cfg.editor.allowUpload ? `<label class="btn btn-dark">上傳照片<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>` : ""}<button type="button" class="btn btn-light" data-tool="templates">選擇版型</button><button type="button" class="btn btn-light" data-tool="addtext">加入文字</button></div></div>
+      <div class="ds-ed-hint small text-muted">拖曳可移動；四個角分別為刪除、旋轉、複製、縮放。觸控裝置可用兩指縮放與旋轉。</div>
     </div>
     <div class="ds-ed-side">
-      <div class="ds-panel">
-        <div class="d-flex gap-2 flex-wrap">
-          ${cfg.editor.allowUpload ? `<label class="btn btn-outline-primary mb-0">上傳圖片<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>` : ""}
-          ${stickers.length ? `<button class="btn btn-outline-primary ds-add-sticker" type="button">加入貼圖</button>` : ""}
-          <button class="btn btn-outline-primary ds-add-text" type="button">加入文字</button>
-          <button class="btn btn-outline-secondary ds-undo" type="button">復原</button>
-          <button class="btn btn-outline-secondary ds-redo" type="button">重做</button>
-        </div>
-        <div class="ds-up-status small text-muted mt-2" aria-live="polite"></div>
-      </div>
-      <div class="ds-panel ds-props"></div>
-      <div class="ds-panel"><h2 class="ds-h3">圖層</h2><div class="ds-layers"></div></div>
+      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools"></div><div class="ds-props"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
       <div class="ds-panel ds-buy">
         ${boot.variants.length ? `<label class="form-label" for="ds-variant">款式</label><select class="form-select ds-variant mb-2" id="ds-variant">${boot.variants.map((v) => `<option value="${v.id}" ${v.soldOut ? "disabled" : ""}>${esc(v.name)}${v.delta ? `（${v.delta > 0 ? "+" : ""}${v.delta}）` : ""}${v.soldOut ? "（售完）" : ""}</option>`).join("")}</select>` : ""}
         <div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
@@ -1928,52 +2487,79 @@ window.__dsMountPrint = () => {
   const $ = (s) => root.querySelector(s);
   const canvas = $(".ds-ed-canvas");
   const ctx = canvas.getContext("2d");
+  const status = (t) => ($(".ds-up-status").textContent = t);
   if (boot.variants.length && variantId) $(".ds-variant").value = variantId;
-
-  function esc(s) {
-    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  }
 
   // ───────── 視角分頁 ─────────
   function renderViewTabs() {
     $(".ds-ed-views").innerHTML = views
       .map((v, i) => {
         const n = doc.views.find((x) => x.viewId === v.id).layers.length;
-        return `<button type="button" class="ds-chip-link ${i === viewIdx ? "on" : ""}" data-i="${i}" role="tab" aria-selected="${i === viewIdx}">${esc(v.name)}${n ? `（${n}）` : ""}</button>`;
+        return `<button type="button" class="ds-chip-link ${i === viewIdx ? "on" : ""}" data-i="${i}" role="tab" aria-selected="${i === viewIdx}">${esc(v.name)}${n ? ` <small>${n}</small>` : ""}</button>`;
       })
       .join("");
   }
   $(".ds-ed-views").addEventListener("click", (e) => {
     const b = e.target.closest("[data-i]");
     if (!b) return;
-    viewIdx = Number(b.dataset.i);
-    selected = null;
-    loadBlank();
-    refresh();
+    goView(Number(b.dataset.i));
   });
+  function goView(i) {
+    viewIdx = i;
+    selected = null;
+    zoom = 1;
+    loadBlank();
+    refresh(false);
+  }
 
-  // ───────── 畫布大小與換算 ─────────
-  let scale = 1; // 畫面像素 / mm
+  // ───────── 畫布大小、放大、換算 ─────────
+  let scale = 1; // 畫面像素 / mm（含放大倍率）
+  let zoom = 1;
+  let ox = 0; // 放大後左上角的位移（像素）
+  let oy = 0;
+  let CW = 1;
+  let CH = 1;
   let blankImg = null;
   function fit() {
     const wrap = $(".ds-ed-canvas-wrap");
     const v = curView();
-    const w = Math.max(240, wrap.clientWidth);
+    const w = Math.max(240, wrap.clientWidth - 2);
     // 手機：畫面固定在上方（調整時一直看得到），所以高度只用螢幕的三分之一多一點
     const narrow = window.innerWidth < 992;
     const maxH = narrow ? Math.max(200, window.innerHeight * 0.36) : Math.max(320, window.innerHeight * 0.72);
-    scale = Math.min(w / v.blankWidthMm, maxH / v.blankHeightMm);
+    const k = Math.min(w / v.blankWidthMm, maxH / v.blankHeightMm);
+    CW = v.blankWidthMm * k;
+    CH = v.blankHeightMm * k;
+    scale = k * zoom;
+    clampPan();
     const dpr = window.devicePixelRatio || 1;
-    canvas.style.width = `${v.blankWidthMm * scale}px`;
-    canvas.style.height = `${v.blankHeightMm * scale}px`;
-    canvas.width = Math.round(v.blankWidthMm * scale * dpr);
-    canvas.height = Math.round(v.blankHeightMm * scale * dpr);
+    canvas.style.width = `${CW}px`;
+    canvas.style.height = `${CH}px`;
+    canvas.width = Math.round(CW * dpr);
+    canvas.height = Math.round(CH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     draw();
   }
+  function clampPan() {
+    ox = Math.min(Math.max(0, ox), CW * (zoom - 1));
+    oy = Math.min(Math.max(0, oy), CH * (zoom - 1));
+  }
+  $(".ds-zoom").addEventListener("click", () => {
+    const l = sel();
+    const a = area();
+    const cx = a.x + (l ? l.cx : a.widthMm / 2);
+    const cy = a.y + (l ? l.cy : a.heightMm / 2);
+    zoom = zoom >= 3 ? 1 : zoom + 1;
+    const k = CW / curView().blankWidthMm;
+    ox = cx * k * zoom - CW / 2;
+    oy = cy * k * zoom - CH / 2;
+    $(".ds-zoom span").textContent = zoom > 1 ? `${zoom} 倍` : "放大";
+    fit();
+  });
   function loadBlank() {
     const v = curView();
     blankImg = null;
+    $(".ds-zoom span").textContent = "放大";
     if (v.blankFileId) {
       const img = new Image();
       img.onload = () => {
@@ -1987,185 +2573,122 @@ window.__dsMountPrint = () => {
   onWin("resize", fit);
 
   // 印刷區座標（mm）→ 畫面像素
-  const area = () => curView().printArea;
-  const toPx = (xMm, yMm) => [(area().x + xMm) * scale, (area().y + yMm) * scale];
+  const toPx = (xMm, yMm) => [(area().x + xMm) * scale - ox, (area().y + yMm) * scale - oy];
 
-  // ───────── 文字 ─────────
-  const fontCss = (l, px) => `${px}px ${(FONTS[l.fontId] || FONTS.sans).css}`;
-  /** 量文字在 100px 字級下的寬高比，用來決定文字框比例 */
-  function textAspect(l) {
-    const m = document.createElement("canvas").getContext("2d");
-    m.font = fontCss(l, 100);
-    const chars = Array.from(l.text);
-    if (l.arrange === "vertical") return 100 / (chars.length * 110);
-    const w = Math.max(...l.text.split("\n").map((line) => m.measureText(line).width), 10);
-    if (l.arrange === "arc") {
-      const a = arcMetrics(l);
-      return a.w / a.h;
-    }
-    return w / 120;
+  // ───────── 文字框：字級不變，框跟著內容變 ─────────
+  const textAspect = (l) => {
+    const t = D.textLayout(l);
+    return t.w / t.h;
+  };
+  const fontMm = (l) => l.heightMm / D.textLayout(l).h;
+  function changeText(l, fn) {
+    const k = fontMm(l);
+    fn();
+    const t = D.textLayout(l);
+    // 太寬就縮小字級，不讓字跑出可印範圍
+    const m = Math.min(k, (area().widthMm * 1.02) / t.w, (area().heightMm * 1.02) / t.h);
+    l.widthMm = t.w * m;
+    l.heightMm = t.h * m;
+    delete l.rasterAssetId;
   }
-  /** 弧形文字在 100px 字級下的外框（寬、高） */
-  function arcMetrics(l) {
-    const m = document.createElement("canvas").getContext("2d");
-    m.font = fontCss(l, 100);
-    const T = Math.max(10, m.measureText(l.text.replace(/\n/g, "")).width);
-    const A = Math.max(0.05, Math.abs(l.arcBend) * Math.PI * 0.9);
-    const r = T / A;
-    return { w: 2 * r * Math.sin(Math.min(A, Math.PI) / 2) + 110, h: r * (1 - Math.cos(Math.min(A, Math.PI) / 2)) + 130 };
-  }
-  /** 在 (0,0)～(w,h) 的框裡畫文字；畫面和印刷檔用同一個函式 */
-  function drawText(c, l, w, h) {
-    const chars = Array.from(l.text);
-    c.textBaseline = "middle";
-    c.textAlign = "center";
-    c.lineJoin = "round";
-    const stroke = l.strokeColor && l.strokeWidthMm > 0;
-    const paint = (s, x, y) => {
-      if (stroke) {
-        c.strokeStyle = l.strokeColor;
-        c.lineWidth = (l.strokeWidthMm / l.heightMm) * h * 2;
-        c.strokeText(s, x, y);
+  const fontReady = new Set();
+  function ensureFont(l, save) {
+    const key = `${l.fontId}|${l.bold}|${l.text}`;
+    if (l.type !== "text" || fontReady.has(key)) return;
+    fontReady.add(key);
+    D.loadFont(l).then(() => {
+      // 字型下載完，寬度會變；高度不變，重算寬度
+      if (!root.isConnected) return;
+      const w = l.heightMm * textAspect(l);
+      if (Math.abs(w - l.widthMm) > 0.05) {
+        l.widthMm = w;
+        delete l.rasterAssetId;
+        if (save) scheduleSave();
       }
-      c.fillStyle = l.color;
-      c.fillText(s, x, y);
-    };
-    if (l.arrange === "vertical") {
-      const size = Math.min(w, h / chars.length / 1.1);
-      c.font = fontCss(l, size);
-      chars.forEach((ch, i) => paint(ch, w / 2, (i + 0.5) * (h / chars.length)));
-      return;
-    }
-    if (l.arrange === "arc" && Math.abs(l.arcBend) > 0.02) {
-      const m = arcMetrics(l);
-      const size = 100 * Math.min(w / m.w, h / m.h);
-      c.font = fontCss(l, size);
-      const widths = chars.map((ch) => c.measureText(ch).width);
-      const total = widths.reduce((a, b) => a + b, 0) || 1;
-      const A = Math.abs(l.arcBend) * Math.PI * 0.9;
-      const r = total / A;
-      const up = l.arcBend > 0;
-      const cx = w / 2;
-      const cy = up ? size * 0.6 + r : h - size * 0.6 - r;
-      let acc = 0;
-      chars.forEach((ch, i) => {
-        const th = -A / 2 + ((acc + widths[i] / 2) / total) * A;
-        acc += widths[i];
-        c.save();
-        c.translate(cx + r * Math.sin(th), up ? cy - r * Math.cos(th) : cy + r * Math.cos(th));
-        c.rotate(up ? th : -th);
-        paint(ch, 0, 0);
-        c.restore();
-      });
-      return;
-    }
-    const lines = l.text.split("\n");
-    const size = h / lines.length / 1.2;
-    c.font = fontCss(l, size);
-    const maxW = Math.max(...lines.map((s) => c.measureText(s).width), 1);
-    c.save();
-    c.translate(w / 2, 0);
-    c.scale(Math.min(1, w / maxW), 1);
-    lines.forEach((s, i) => paint(s, 0, (i + 0.5) * (h / lines.length)));
-    c.restore();
+      draw();
+    });
   }
 
   // ───────── 畫 ─────────
-  function filterCss(l) {
-    if (l.type !== "image" || !l.filters.length) return "none";
-    return l.filters
-      .map((f) => (f.kind === "grayscale" ? "grayscale(1)" : f.kind === "sepia" ? "sepia(1)" : f.kind === "brightness" ? `brightness(${f.value})` : f.kind === "contrast" ? `contrast(${f.value})` : `saturate(${f.value})`))
-      .join(" ");
-  }
-  function drawLayer(c, l, s) {
-    c.save();
-    c.translate(l.cx * s, l.cy * s);
-    c.rotate((l.rotationDeg * Math.PI) / 180);
-    c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
-    c.globalAlpha = l.opacity;
-    const w = l.widthMm * s;
-    const h = l.heightMm * s;
-    if (l.type === "image") {
-      const img = images.get(l.assetId);
-      if (img && img.complete) {
-        c.filter = filterCss(l);
-        c.drawImage(img, -w / 2, -h / 2, w, h);
-        c.filter = "none";
-      } else {
-        c.fillStyle = "rgba(0,0,0,.08)";
-        c.fillRect(-w / 2, -h / 2, w, h);
-      }
-    } else {
-      c.translate(-w / 2, -h / 2);
-      drawText(c, l, w, h);
-    }
-    c.restore();
-  }
-  const HANDLE = 10;
+  let guides = [];
+  const BTN = 13; // 角落按鈕半徑
   function draw() {
+    ctx.clearRect(0, 0, CW, CH);
+    ctx.save();
+    ctx.translate(-ox, -oy);
     const v = curView();
-    const W = v.blankWidthMm * scale;
-    const H = v.blankHeightMm * scale;
-    ctx.clearRect(0, 0, W, H);
-    if (blankImg) ctx.drawImage(blankImg, 0, 0, W, H);
+    const a = area();
+    if (blankImg) ctx.drawImage(blankImg, 0, 0, v.blankWidthMm * scale, v.blankHeightMm * scale);
     else {
       ctx.fillStyle = "#efe8dc";
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, CW * zoom, CH * zoom);
     }
-    const a = area();
     // 圖層（裁在印刷區＋出血範圍內，跟成品一樣）
     ctx.save();
-    ctx.beginPath();
-    ctx.rect((a.x - a.bleedMm) * scale, (a.y - a.bleedMm) * scale, (a.widthMm + 2 * a.bleedMm) * scale, (a.heightMm + 2 * a.bleedMm) * scale);
-    ctx.clip();
     ctx.translate(a.x * scale, a.y * scale);
-    for (const l of curLayers()) drawLayer(ctx, l, scale);
+    ctx.beginPath();
+    ctx.rect(-a.bleedMm * scale, -a.bleedMm * scale, (a.widthMm + 2 * a.bleedMm) * scale, (a.heightMm + 2 * a.bleedMm) * scale);
+    ctx.clip();
+    D.view(ctx, curDoc(), scale, a, getImg);
     ctx.restore();
     // 印刷區框、禁印區
-    ctx.save();
     ctx.setLineDash([6, 4]);
     ctx.strokeStyle = "rgba(180,83,9,.85)";
     ctx.lineWidth = 1.5;
     ctx.strokeRect(a.x * scale, a.y * scale, a.widthMm * scale, a.heightMm * scale);
     ctx.setLineDash([]);
     for (const z of a.noPrintZones) {
-      const [x, y] = toPx(z.x, z.y);
       ctx.fillStyle = "rgba(220,38,38,.18)";
-      ctx.fillRect(x, y, z.width * scale, z.height * scale);
       ctx.strokeStyle = "rgba(220,38,38,.7)";
-      ctx.strokeRect(x, y, z.width * scale, z.height * scale);
+      const r = [(a.x + z.x) * scale, (a.y + z.y) * scale, z.width * scale, z.height * scale];
+      ctx.fillRect(...r);
+      ctx.strokeRect(...r);
     }
     ctx.restore();
-    // 選取框
-    const l = selected && findLayer(selected);
-    if (l) {
-      const corners = cornersPx(l);
-      ctx.save();
-      ctx.strokeStyle = "#2563eb";
-      ctx.lineWidth = 1.5;
+    // 對齊輔助線
+    ctx.strokeStyle = "#db2777";
+    ctx.lineWidth = 1;
+    for (const g of guides) {
       ctx.beginPath();
-      corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fillStyle = "#fff";
-      for (const [x, y] of corners) {
-        ctx.beginPath();
-        ctx.rect(x - HANDLE / 2, y - HANDLE / 2, HANDLE, HANDLE);
-        ctx.fill();
-        ctx.stroke();
+      if (g.x !== undefined) {
+        const [x] = toPx(g.x, 0);
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, CH);
+      } else {
+        const [, y] = toPx(0, g.y);
+        ctx.moveTo(0, y);
+        ctx.lineTo(CW, y);
       }
-      const [rx, ry] = rotHandlePx(l);
-      const [tx, ty] = [(corners[0][0] + corners[1][0]) / 2, (corners[0][1] + corners[1][1]) / 2];
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(rx, ry);
       ctx.stroke();
+    }
+    // 選取框與四角按鈕（左上刪除、右上旋轉、右下縮放、左下複製）
+    const l = sel();
+    if (!l) return;
+    const cs = cornersPx(l);
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    cs.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.stroke();
+    if (drag && drag.mode === "move" && drag.moved) return;
+    handles(l).forEach(([x, y], i) => {
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "rgba(0,0,0,.25)";
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(rx, ry, HANDLE / 1.6, 0, Math.PI * 2);
+      ctx.arc(x, y, BTN, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.save();
+      ctx.translate(x - 8, y - 8);
+      ctx.scale(16 / 24, 16 / 24);
+      ctx.strokeStyle = i === 0 ? "#dc2626" : "#111827";
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.stroke(new Path2D(["M5 5l14 14M19 5L5 19", "M20 11a8 8 0 1 0-2.500 6.500M20 4v7h-7", "M5 5l14 14M5 11V5h6M19 13v6h-6", SVG.dup][i]));
       ctx.restore();
-    }
+    });
   }
   function cornersPx(l) {
     const rad = (l.rotationDeg * Math.PI) / 180;
@@ -2180,18 +2703,24 @@ window.__dsMountPrint = () => {
       [-hw, hh],
     ].map(([x, y]) => toPx(l.cx + x * cos - y * sin, l.cy + x * sin + y * cos));
   }
-  function rotHandlePx(l) {
-    const rad = (l.rotationDeg * Math.PI) / 180;
-    const d = l.heightMm / 2 + 24 / scale;
-    return toPx(l.cx + d * Math.sin(rad), l.cy - d * Math.cos(rad));
+  /** 四個按鈕的位置：角落往外推一點，太靠近畫布邊緣就往內收，東西很小時也不會疊在一起 */
+  function handles(l) {
+    const cs = cornersPx(l);
+    const [mx, my] = toPx(l.cx, l.cy);
+    return cs.map(([x, y]) => {
+      const d = Math.hypot(x - mx, y - my) || 1;
+      const k = Math.max(d + 6, 30) / d;
+      return [Math.min(CW - BTN - 1, Math.max(BTN + 1, mx + (x - mx) * k)), Math.min(CH - BTN - 1, Math.max(BTN + 1, my + (y - my) * k))];
+    });
   }
 
   // ───────── 滑鼠與觸控 ─────────
   const pointers = new Map();
   let drag = null;
+  const norm = (d) => ((Math.round(d * 10) / 10) % 360 + 360) % 360;
   function eventMm(e) {
     const r = canvas.getBoundingClientRect();
-    return [(e.clientX - r.left) / scale - area().x, (e.clientY - r.top) / scale - area().y];
+    return [(e.clientX - r.left + ox) / scale - area().x, (e.clientY - r.top + oy) / scale - area().y];
   }
   function hit(l, xMm, yMm) {
     const rad = (-l.rotationDeg * Math.PI) / 180;
@@ -2201,95 +2730,127 @@ window.__dsMountPrint = () => {
     const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
     return Math.abs(lx) <= l.widthMm / 2 && Math.abs(ly) <= l.heightMm / 2;
   }
-  const near = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
   canvas.addEventListener("pointerdown", (e) => {
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {}
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     const r = canvas.getBoundingClientRect();
     const px = [e.clientX - r.left, e.clientY - r.top];
-    const tol = e.pointerType === "touch" ? 22 : 10;
-    const l = selected && findLayer(selected);
+    const tol = e.pointerType === "touch" ? 22 : 15;
+    const l = sel();
     if (pointers.size === 2 && l) {
       const [a, b] = [...pointers.values()];
-      drag = { mode: "pinch", start: snapshot(), dist: Math.hypot(a[0] - b[0], a[1] - b[1]), ang: Math.atan2(b[1] - a[1], b[0] - a[0]), w: l.widthMm, h: l.heightMm, rot: l.rotationDeg };
+      drag = { mode: "pinch", start: drag?.start || snapshot(), dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), l0: JSON.parse(JSON.stringify(l)) };
       return;
     }
     if (l) {
-      if (near(px, rotHandlePx(l), tol)) {
-        drag = { mode: "rotate", start: snapshot(), id: l.id };
-        return;
-      }
-      const ci = cornersPx(l).findIndex((c) => near(px, c, tol));
-      if (ci >= 0) {
+      const hs = handles(l).map((p) => Math.hypot(p[0] - px[0], p[1] - px[1]));
+      const i = hs.indexOf(Math.min(...hs));
+      if (hs[i] <= tol) {
+        if (i === 0) return void (pointers.clear(), removeLayer(l.id));
+        if (i === 3) return void (pointers.clear(), duplicate(l));
         const [mx, my] = eventMm(e);
-        drag = { mode: "scale", start: snapshot(), id: l.id, d0: Math.hypot(mx - l.cx, my - l.cy), w: l.widthMm, h: l.heightMm };
+        drag = i === 1 ? { mode: "rotate", start: snapshot(), a0: Math.atan2(my - l.cy, mx - l.cx), rot: l.rotationDeg } : { mode: "scale", start: snapshot(), d0: Math.hypot(mx - l.cx, my - l.cy) || 1, l0: JSON.parse(JSON.stringify(l)) };
         return;
       }
     }
     const [xm, ym] = eventMm(e);
-    const top = [...curLayers()].reverse().find((x) => hit(x, xm, ym));
-    selected = top ? top.id : null;
+    const top = [...curLayers()].reverse().find((x) => hit(x, xm, ym)) || [...curLayers()].reverse().find((x) => x.tile);
     if (top) drag = { mode: "move", start: snapshot(), id: top.id, ox: xm - top.cx, oy: ym - top.cy };
-    refresh(false);
+    else if (zoom > 1) drag = { mode: "pan", x: e.clientX, y: e.clientY, ox, oy };
+    if ((top ? top.id : null) !== selected) select(top ? top.id : null);
   });
+  function resize(l, l0, k) {
+    k = Math.max(k, 3 / Math.min(l0.widthMm, l0.heightMm));
+    l.widthMm = l0.widthMm * k;
+    l.heightMm = l0.heightMm * k;
+    if (l0.borderMm) l.borderMm = l0.borderMm * k;
+  }
   canvas.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (!drag) return;
-    const l = findLayer(selected);
+    if (drag.mode === "pan") {
+      ox = drag.ox - (e.clientX - drag.x);
+      oy = drag.oy - (e.clientY - drag.y);
+      clampPan();
+      return draw();
+    }
+    const l = sel();
     if (!l) return;
-    if (drag.mode === "pinch" && pointers.size >= 2) {
+    if (drag.mode === "pinch") {
+      if (pointers.size < 2) return;
       const [a, b] = [...pointers.values()];
-      const k = Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.dist;
-      l.widthMm = Math.max(3, drag.w * k);
-      l.heightMm = Math.max(3, drag.h * k);
-      l.rotationDeg = norm(drag.rot + ((Math.atan2(b[1] - a[1], b[0] - a[0]) - drag.ang) * 180) / Math.PI);
+      resize(l, drag.l0, Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.dist);
+      l.rotationDeg = norm(drag.l0.rotationDeg + ((Math.atan2(b[1] - a[1], b[0] - a[0]) - drag.ang) * 180) / Math.PI);
     } else {
       const [xm, ym] = eventMm(e);
       if (drag.mode === "move") {
+        drag.moved = true;
         l.cx = xm - drag.ox;
         l.cy = ym - drag.oy;
-        snapCenter(l);
-      } else if (drag.mode === "scale") {
-        const k = Math.max(0.05, Math.hypot(xm - l.cx, ym - l.cy) / Math.max(1, drag.d0));
-        l.widthMm = Math.max(3, drag.w * k);
-        l.heightMm = Math.max(3, drag.h * k);
-      } else if (drag.mode === "rotate") {
-        let deg = (Math.atan2(xm - l.cx, -(ym - l.cy)) * 180) / Math.PI;
-        for (const snap of [0, 90, 180, 270, 360]) if (Math.abs(norm(deg) - snap) < 3) deg = snap;
+        snap(l);
+      } else if (drag.mode === "scale") resize(l, drag.l0, Math.hypot(xm - l.cx, ym - l.cy) / drag.d0);
+      else {
+        let deg = norm(drag.rot + ((Math.atan2(ym - l.cy, xm - l.cx) - drag.a0) * 180) / Math.PI);
+        for (const s of [0, 45, 90, 135, 180, 225, 270, 315, 360]) if (Math.abs(deg - s) < 3) deg = s;
         l.rotationDeg = norm(deg);
       }
     }
-    if (l.type === "text") delete l.rasterAssetId;
+    delete l.rasterAssetId;
     draw();
-    renderProps();
+    renderLive();
   });
   const end = (e) => {
-    pointers.delete(e.pointerId);
-    if (drag && pointers.size === 0) {
-      if (JSON.stringify(drag.start) !== JSON.stringify(doc.views)) commit(drag.start);
-      drag = null;
-    }
+    if (!pointers.delete(e.pointerId) || pointers.size || !drag) return;
+    const d = drag;
+    drag = null;
+    guides = [];
+    if (d.start && JSON.stringify(d.start) !== JSON.stringify(doc.views.map(plain))) commit(d.start);
+    else draw();
   };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
-  const norm = (d) => ((Math.round(d * 10) / 10) % 360 + 360) % 360;
-  function snapCenter(l) {
+
+  /** 靠近可印範圍的中線、邊緣，或其他圖層的中線、邊緣時吸附，並畫出輔助線 */
+  function snap(l) {
+    guides = [];
     const a = area();
-    if (Math.abs(l.cx - a.widthMm / 2) < 3 / scale * 3) l.cx = a.widthMm / 2;
-    if (Math.abs(l.cy - a.heightMm / 2) < 3 / scale * 3) l.cy = a.heightMm / 2;
+    const tol = 6 / scale;
+    const box = (x) => {
+      const rad = (x.rotationDeg * Math.PI) / 180;
+      const hw = (Math.abs(x.widthMm * Math.cos(rad)) + Math.abs(x.heightMm * Math.sin(rad))) / 2;
+      const hh = (Math.abs(x.widthMm * Math.sin(rad)) + Math.abs(x.heightMm * Math.cos(rad))) / 2;
+      return { hw, hh };
+    };
+    const others = curLayers().filter((x) => x !== l && !x.tile);
+    const me = box(l);
+    const run = (key, half, size) => {
+      const targets = [a[size] / 2, 0, a[size], ...others.flatMap((x) => [x[key], x[key] - box(x)[half], x[key] + box(x)[half]])];
+      let best = null;
+      for (const t of targets) for (const off of [0, -me[half], me[half]]) {
+        const d = t - (l[key] + off);
+        if (Math.abs(d) < tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t };
+      }
+      if (!best) return;
+      l[key] += best.d;
+      guides.push(key === "cx" ? { x: best.t } : { y: best.t });
+    };
+    run("cx", "hw", "widthMm");
+    run("cy", "hh", "heightMm");
   }
 
   // 鍵盤：方向鍵微調、Delete 刪除
   onWin("keydown", (e) => {
     if (!root.isConnected || document.querySelector("dialog[open]")) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
-    const l = selected && findLayer(selected);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       e.shiftKey ? doRedo() : doUndo();
       return;
     }
+    const l = sel();
     if (!l) return;
     const step = e.shiftKey ? 5 : 1;
     const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
@@ -2302,30 +2863,27 @@ window.__dsMountPrint = () => {
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       removeLayer(l.id);
-    }
+    } else if (e.key === "Escape") select(null);
   });
 
   // ───────── 復原、儲存 ─────────
-  const snapshot = () => JSON.parse(JSON.stringify(doc.views));
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  const snapshot = () => plain(doc.views);
   function commit(before) {
     undo.push(before);
     if (undo.length > 60) undo.shift();
     redo.length = 0;
     refresh();
   }
-  function doUndo() {
-    if (!undo.length) return;
-    redo.push(snapshot());
-    doc.views = undo.pop();
+  function travel(from, to) {
+    if (!from.length) return;
+    to.push(snapshot());
+    doc.views = from.pop();
     if (selected && !findLayer(selected)) selected = null;
     refresh();
   }
-  function doRedo() {
-    if (!redo.length) return;
-    undo.push(snapshot());
-    doc.views = redo.pop();
-    refresh();
-  }
+  const doUndo = () => travel(undo, redo);
+  const doRedo = () => travel(redo, undo);
   $(".ds-undo").addEventListener("click", doUndo);
   $(".ds-redo").addEventListener("click", doRedo);
 
@@ -2351,23 +2909,35 @@ window.__dsMountPrint = () => {
   }
   function renderIssues() {
     $(".ds-issues").innerHTML = lastIssues
-      .filter((i) => i.code !== "empty" || curLayers().length === 0)
+      .filter((i) => i.code !== "empty" || !doc.views.some((v) => v.layers.length || v.background))
       .map((i) => (i.code === "empty" ? `<div class="text-muted">${esc(i.message)}</div>` : `<div class="${i.level === "error" ? "text-danger" : "text-warning-emphasis"}"><b>${i.level === "error" ? "須修正：" : "提醒："}</b>${esc(i.message)}</div>`))
       .join("");
   }
 
   // ───────── 圖層 ─────────
+  function select(id) {
+    selected = id;
+    tab = "";
+    refresh(false);
+  }
   function addLayer(l) {
     const s = snapshot();
     curLayers().push(l);
     selected = l.id;
+    tab = "";
     commit(s);
   }
   function removeLayer(id) {
     const s = snapshot();
     curDoc().layers = curLayers().filter((x) => x.id !== id);
     if (selected === id) selected = null;
+    tab = "";
+    drag = null;
     commit(s);
+  }
+  function duplicate(l) {
+    const d = Math.min(8, area().widthMm * 0.06);
+    addLayer({ ...plain(l), id: uid(), cx: l.cx + d, cy: l.cy + d });
   }
   function fitBox(aspect, frac = 0.6) {
     const a = area();
@@ -2379,30 +2949,53 @@ window.__dsMountPrint = () => {
     }
     return { cx: a.widthMm / 2, cy: a.heightMm / 2, widthMm: w, heightMm: h };
   }
+  /** 從圖的中央裁出指定比例 */
+  function centerCrop(pw, ph, aspect) {
+    const k = Math.min(1, (aspect * ph) / pw);
+    const height = Math.min(1, pw / aspect / ph);
+    return k > 0.999 && height > 0.999 ? undefined : { x: (1 - k) / 2, y: (1 - height) / 2, width: k, height };
+  }
 
-  // 上傳：先在瀏覽器縮小（長邊最多 4000px、檔案 3.5 MB 內），再送伺服器
-  $(".ds-up")?.addEventListener("change", async (e) => {
+  // 上傳：先在瀏覽器縮小（長邊最多 4000px、檔案 3.5 MB 內），再送伺服器。選到版型的照片位置時，直接放進去。
+  root.addEventListener("change", async (e) => {
+    if (!e.target.matches(".ds-up")) return;
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    const status = $(".ds-up-status");
-    status.textContent = "圖片處理中…";
+    toWork();
+    const slotId = sel()?.slot ? selected : null;
+    status("圖片處理中…");
     try {
       const img = await loadFileImage(file);
       const keepPng = file.type === "image/png" || file.type === "image/webp";
       const blob = await shrink(img, 4000, keepPng, 3.5 * 1024 * 1024);
-      status.textContent = "上傳中…";
-      const fd = new FormData();
-      fd.append("file", blob, keepPng ? "image.png" : "image.jpg");
-      fd.append("kind", "upload");
-      const r = await fetch("/api/uploads", { method: "POST", body: fd });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "上傳失敗，請稍後再試。");
+      status("上傳中…");
+      const j = await uploadBlob(blob, keepPng ? "image.png" : "image.jpg");
       await cacheImage(j.id);
-      addLayer({ id: uid(), type: "image", assetId: j.id, pixelWidth: j.width, pixelHeight: j.height, filters: [], rotationDeg: 0, flipX: false, flipY: false, opacity: 1, ...fitBox(j.width / j.height) });
-      status.textContent = `已加入（${j.width} × ${j.height} 像素）`;
+      const pic = { type: "image", assetId: j.id, pixelWidth: j.width, pixelHeight: j.height, filters: [] };
+      const slot = slotId && findLayer(slotId);
+      if (slot) {
+        const s = snapshot();
+        const arr = curLayers();
+        const crop = centerCrop(j.width, j.height, slot.widthMm / slot.heightMm);
+        const l = { ...slot, ...pic, ...(crop ? { crop } : {}), ...(slot.shape !== "rect" ? { mask: slot.shape } : {}) };
+        delete l.slot;
+        delete l.shape;
+        delete l.fill;
+        arr[arr.indexOf(slot)] = l;
+        selected = l.id;
+        // 還有空的照片位置就直接選下一個，連續放比較快
+        const next = arr.find((x) => x.slot);
+        if (next) selected = next.id;
+        tab = "";
+        commit(s);
+        status(next ? "已放入照片，請繼續放入下一張。" : "已放入照片。");
+      } else {
+        addLayer({ ...base(), ...pic, ...fitBox(j.width / j.height) });
+        status(`已加入（${j.width} × ${j.height} 像素）`);
+      }
     } catch (err) {
-      status.textContent = err.message || "上傳失敗，請稍後再試。";
+      status(err.message || "上傳失敗，請稍後再試。");
     }
   });
   function loadFileImage(file) {
@@ -2454,62 +3047,14 @@ window.__dsMountPrint = () => {
     return j;
   }
 
-  // ───────── 貼圖 ─────────
-  $(".ds-add-sticker")?.addEventListener("click", () => {
-    const cats = [...new Set(stickers.map((x) => x.category).filter(Boolean))];
-    const dlg = document.createElement("dialog");
-    dlg.className = "ds-stk";
-    dlg.setAttribute("aria-label", "貼圖");
-    let cat = "";
-    let pg = 0;
-    const per = window.innerWidth < 576 ? 9 : 14;
-    const render = () => {
-      const list = stickers.filter((x) => !cat || x.category === cat);
-      const pages = Math.max(1, Math.ceil(list.length / per));
-      pg = Math.min(pg, pages - 1);
-      dlg.innerHTML = `<div class="ds-stk-head"><h2 class="ds-h2 mb-0">加入貼圖</h2><button type="button" class="btn btn-sm btn-outline-secondary" data-close>關閉</button></div>
-        <div class="ds-stk-body">${cats.length > 1 ? `<div class="kama-chips mb-2"><button type="button" class="ds-chip-link ${cat ? "" : "on"}" data-cat="">全部</button>${cats.map((c) => `<button type="button" class="ds-chip-link ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}
-        <div class="ds-stk-grid">${list
-          .slice(pg * per, pg * per + per)
-          .map((x) => `<button type="button" class="ds-stk-item" data-stk="${esc(x.id)}"><img src="${esc(fileUrl(x.fileId))}" alt="" loading="lazy"><span class="small">${esc(x.name)}</span></button>`)
-          .join("")}</div>${pages > 1 ? `<div class="ds-stk-pager"><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="-1" ${pg ? "" : "disabled"}>上一頁</button><span class="small">第 ${pg + 1}／${pages} 頁</span><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="1" ${pg < pages - 1 ? "" : "disabled"}>下一頁</button></div>` : ""}<div class="small text-muted mt-2">點選貼圖即可加入，之後可拖曳、縮放與旋轉。</div></div>`;
-    };
-    dlg.addEventListener("click", async (e) => {
-      if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
-      const c = e.target.closest("[data-cat]");
-      if (c) {
-        cat = c.dataset.cat;
-        pg = 0;
-        return render();
-      }
-      const p = e.target.closest("[data-pg]");
-      if (p) {
-        pg += Number(p.dataset.pg);
-        return render();
-      }
-      const b = e.target.closest("[data-stk]");
-      if (!b) return;
-      const x = stickers.find((k) => k.id === b.dataset.stk);
-      dlg.close();
-      await cacheImage(x.fileId);
-      addLayer({ id: uid(), type: "image", assetId: x.fileId, pixelWidth: x.width, pixelHeight: x.height, filters: [], rotationDeg: 0, flipX: false, flipY: false, opacity: 1, ...fitBox(x.width / x.height, 0.35) });
-      canvas.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    });
-    dlg.addEventListener("close", () => dlg.remove());
-    render();
-    document.body.appendChild(dlg);
-    dlg.showModal();
-  });
-
   // ───────── 去背 ─────────
   async function startCutout(l) {
-    const status = $(".ds-up-status");
-    if (!window.DSCutout) return (status.textContent = "去背工具尚未載入，請重新整理頁面。");
-    status.textContent = "正在準備去背…";
+    if (!window.DSCutout) return status("去背工具尚未載入，請重新整理頁面。");
+    status("正在準備去背…");
     const cur = await cacheImage(l.assetId);
     const orig = l.origAssetId ? await cacheImage(l.origAssetId) : cur;
-    status.textContent = "";
-    if (!cur) return (status.textContent = "無法開啟此圖片，請重新上傳。");
+    status("");
+    if (!cur) return status("無法開啟此圖片，請重新上傳。");
     const layerId = l.id;
     try {
       window.DSCutout.open({
@@ -2526,12 +3071,12 @@ window.__dsMountPrint = () => {
           t.pixelWidth = j.width;
           t.pixelHeight = j.height;
           selected = t.id;
-          status.textContent = "已完成去背。";
+          status("已完成去背。");
           commit(s);
         },
       });
     } catch (err) {
-      status.textContent = "此圖片無法去背，請改用其他圖片。";
+      status("此圖片無法去背，請改用其他圖片。");
     }
   }
   async function undoCutout(l) {
@@ -2545,146 +3090,530 @@ window.__dsMountPrint = () => {
     commit(s);
   }
 
-  $(".ds-add-text").addEventListener("click", () => {
-    const l = { id: uid(), type: "text", text: "輸入文字", fontId: "sans", color: "#1f2937", strokeColor: null, strokeWidthMm: 0, arrange: "horizontal", arcBend: 0, rotationDeg: 0, flipX: false, flipY: false, opacity: 1 };
-    Object.assign(l, fitBox(textAspect(l), 0.5));
+  // ───────── 視窗（貼圖、形狀、版型、QR code） ─────────
+  function openDialog(title, render, onClick) {
+    const dlg = document.createElement("dialog");
+    dlg.className = "ds-stk";
+    dlg.setAttribute("aria-label", title);
+    const paint = () => {
+      dlg.innerHTML = `<div class="ds-stk-head"><h2 class="ds-h2 mb-0">${title}</h2><button type="button" class="btn btn-sm btn-outline-secondary" data-close>關閉</button></div><div class="ds-stk-body">${render()}</div>`;
+      dlg.dispatchEvent(new Event("painted"));
+    };
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+      onClick(e, dlg, paint);
+    });
+    dlg.addEventListener("close", () => dlg.remove());
+    document.body.appendChild(dlg);
+    paint();
+    dlg.showModal();
+    return dlg;
+  }
+  /** 分類＋分頁的選單；items 要有 category */
+  function picker(title, items, cell, onPick, { per, hint, after }) {
+    const cats = [...new Set(items.map((x) => x.category).filter(Boolean))];
+    let cat = "";
+    let pg = 0;
+    let shown = [];
+    const dlg = openDialog(
+      title,
+      () => {
+        const list = items.filter((x) => !cat || x.category === cat);
+        const pages = Math.max(1, Math.ceil(list.length / per));
+        pg = Math.min(pg, pages - 1);
+        shown = list.slice(pg * per, pg * per + per);
+        return `${cats.length > 1 ? `<div class="kama-chips mb-2">${["", ...cats].map((c) => `<button type="button" class="ds-chip-link ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c || "全部")}</button>`).join("")}</div>` : ""}
+          <div class="ds-stk-grid">${shown.map((x, i) => `<button type="button" class="ds-stk-item" data-pick="${i}">${cell(x, i)}<span>${esc(x.name)}</span></button>`).join("")}</div>
+          ${pages > 1 ? `<div class="ds-stk-pager"><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="-1" ${pg ? "" : "disabled"}>上一頁</button><span class="small">第 ${pg + 1}／${pages} 頁</span><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="1" ${pg < pages - 1 ? "" : "disabled"}>下一頁</button></div>` : ""}<div class="small text-muted mt-2">${hint}</div>`;
+      },
+      (e, d, paint) => {
+        const c = e.target.closest("[data-cat]");
+        const p = e.target.closest("[data-pg]");
+        const b = e.target.closest("[data-pick]");
+        if (c) {
+          cat = c.dataset.cat;
+          pg = 0;
+          paint();
+        } else if (p) {
+          pg += Number(p.dataset.pg);
+          paint();
+        } else if (b) {
+          d.close();
+          onPick(shown[Number(b.dataset.pick)]);
+        }
+      },
+    );
+    if (after) {
+      const run = () => dlg.querySelectorAll("canvas[data-c]").forEach((c) => after(c, shown[Number(c.dataset.c)]));
+      dlg.addEventListener("painted", run);
+      run();
+    }
+    return dlg;
+  }
+  const small = () => window.innerWidth < 576;
+  const openStickers = () =>
+    picker("加入貼圖", stickers, (x) => `<img src="${esc(fileUrl(x.fileId))}" alt="" loading="lazy">`, async (x) => {
+      await cacheImage(x.fileId);
+      addLayer({ ...base(), type: "image", assetId: x.fileId, pixelWidth: x.width, pixelHeight: x.height, filters: [], ...fitBox(x.width / x.height, 0.35) });
+    }, { per: small() ? 9 : 14, hint: "點選貼圖即可加入，之後可拖曳、縮放與旋轉。" });
+  const shapeSvg = (id) => `<svg class="ds-shape-ic" viewBox="-4 -4 108 108" aria-hidden="true"><path d="${D.shapePath(id, 100, 100)}"/></svg>`;
+  const openShapes = (replace) =>
+    picker(replace ? "更換形狀" : "加入形狀", boot.shapes, (x) => shapeSvg(x.id), (x) => {
+      const l = sel();
+      if (replace && l) {
+        const s = snapshot();
+        l.shape = x.id;
+        return commit(s);
+      }
+      addLayer({ ...base(), type: "shape", shape: x.id, fill: "#b45309", ...fitBox(x.id === "ribbon" ? 3 : x.id === "arrow" ? 1.5 : 1, 0.4) });
+    }, { per: small() ? 15 : 14, hint: "加入後可更換顏色、加外框、重複鋪滿。" });
+
+  // ───────── 版型 ─────────
+  /** 把版型排進可印範圍（等比置中，留 4% 邊） */
+  function buildTemplate(t, a) {
+    const k = (Math.min(a.widthMm, a.heightMm) / 100) * 0.92;
+    const X = (v) => a.widthMm / 2 + (v - 50) * k;
+    const Y = (v) => a.heightMm / 2 + (v - 50) * k;
+    return t.items.map((it) => {
+      const b = { ...base(), cx: X(it.cx), cy: Y(it.cy), widthMm: it.w * k, heightMm: it.h * k, rotationDeg: it.rot || 0 };
+      if (it.t === "slot") return { ...b, type: "shape", shape: it.shape, fill: "#e7e5e4", slot: true };
+      if (it.t === "shape") return { ...b, type: "shape", shape: it.shape, fill: it.fill, ...(it.strokePct ? { borderColor: it.strokeColor, borderMm: it.strokePct * k } : {}) };
+      const l = { ...b, type: "text", text: it.text, fontId: it.font, color: it.color, strokeColor: it.strokeColor || null, strokeEm: it.strokeEm || 0, arrange: it.bend ? "arc" : "horizontal", arcBend: it.bend || 0, letterSpacing: it.letterSpacing || 0, lineHeight: it.lineHeight || 1.2, bold: !!it.bold, align: "center" };
+      const L = D.textLayout(l);
+      const m = Math.min(b.widthMm / L.w, b.heightMm / L.h);
+      return { ...l, widthMm: L.w * m, heightMm: L.h * m };
+    });
+  }
+  const fonts4 = (layers) => Promise.all(layers.filter((l) => l.type === "text").map((l) => D.loadFont(l)));
+  function paintThumb(c, t) {
+    const a = { x: 0, y: 0, widthMm: 100, heightMm: 100, bleedMm: 0, noPrintZones: [] };
+    const go = () => {
+      const g = c.getContext("2d");
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, c.width, c.height);
+      D.view(g, { layers: buildTemplate(t, a) }, c.width / 100, a, () => null);
+    };
+    go();
+    fonts4(buildTemplate(t, a)).then(go);
+  }
+  const openTemplates = () =>
+    picker("選擇版型", boot.templates, (x, i) => `<canvas data-c="${i}" width="220" height="220"></canvas>`, async (t) => {
+      if ((curLayers().length || curDoc().background) && !(await window.dsAsk("套用版型將取代此面目前的內容；套用後仍可點選「復原」。", "套用版型"))) return;
+      await fonts4(buildTemplate(t, area()));
+      const s = snapshot();
+      curDoc().layers = buildTemplate(t, area());
+      delete curDoc().background;
+      const slot = curLayers().find((l) => l.slot);
+      selected = slot ? slot.id : null;
+      tab = "";
+      commit(s);
+      status(slot ? "已套用版型，請放入照片。" : "已套用版型，點選文字即可修改。");
+    }, { per: small() ? 6 : 14, hint: "套用後，文字、顏色與位置皆可修改；灰色區塊為照片位置。", after: paintThumb });
+
+  // ───────── QR code ─────────
+  function openQr() {
+    const dlg = openDialog(
+      "加入 QR code",
+      () => `<form><label class="form-label" for="ds-qr-t">網址或文字</label><input class="form-control" id="ds-qr-t" maxlength="200" placeholder="例如：https://example.com" required><div class="small text-danger mt-1" role="alert"></div><div class="small text-muted mt-1 mb-3">印製後無法更改內容，請先確認網址正確；建議印製寬度至少 2 公分。</div><button class="btn btn-primary">加入 QR code</button></form>`,
+      () => {},
+    );
+    dlg.querySelector("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = dlg.querySelector("#ds-qr-t").value.trim();
+      if (!text || !window.DSQr.matrix(text)) return (dlg.querySelector("[role=alert]").textContent = "內容過長，請縮短後再試。");
+      dlg.close();
+      addLayer({ ...base(), type: "qr", text, color: "#111111", bg: "#ffffff", ...fitBox(1, 0.35) });
+    });
+  }
+
+  // ───────── 裁切 ─────────
+  async function openCrop(l) {
+    const img = await cacheImage(l.assetId);
+    if (!img) return status("無法開啟此圖片，請重新上傳。");
+    const W = img.naturalWidth;
+    const H = img.naturalHeight;
+    const lock = l.mask && l.mask !== "rounded" ? l.widthMm / l.heightMm : 0;
+    let ratio = lock;
+    let c = { ...(l.crop || { x: 0, y: 0, width: 1, height: 1 }) };
+    const k0 = l.widthMm / (c.width * W); // 每個原圖像素幾 mm，裁切後維持不變
+    const presets = [["自由", 0], ["1:1", 1], ["4:3", 4 / 3], ["3:4", 3 / 4], ["16:9", 16 / 9]];
+    const dlg = openDialog(
+      "裁切圖片",
+      () => `${lock ? `<div class="small text-muted mb-2">已設定照片外形，裁切比例維持不變。</div>` : `<div class="kama-chips mb-2">${presets.map(([t, r]) => `<button type="button" class="ds-chip-link ${r === ratio ? "on" : ""}" data-r="${r}">${t}</button>`).join("")}</div>`}
+        <div class="ds-crop"><img src="${esc(img.src)}" alt="" draggable="false"><div class="ds-crop-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+        <div class="d-flex gap-2 mt-3 flex-wrap"><button type="button" class="btn btn-primary" data-ok>套用裁切</button><button type="button" class="btn btn-outline-secondary" data-full>使用整張圖片</button></div>`,
+      (e, d, paint) => {
+        const r = e.target.closest("[data-r]");
+        if (r) {
+          ratio = Number(r.dataset.r);
+          if (ratio) c = centerCrop(W, H, ratio) || { x: 0, y: 0, width: 1, height: 1 };
+          paint();
+          place();
+        } else if (e.target.closest("[data-full]")) {
+          c = (lock && centerCrop(W, H, lock)) || { x: 0, y: 0, width: 1, height: 1 };
+          place();
+        } else if (e.target.closest("[data-ok]")) {
+          const s = snapshot();
+          l.widthMm = c.width * W * k0;
+          l.heightMm = c.height * H * k0;
+          if (c.width > 0.999 && c.height > 0.999) delete l.crop;
+          else l.crop = { ...c };
+          d.close();
+          commit(s);
+        }
+      },
+    );
+    const place = () => {
+      const b = dlg.querySelector(".ds-crop-box").style;
+      b.left = `${c.x * 100}%`;
+      b.top = `${c.y * 100}%`;
+      b.width = `${c.width * 100}%`;
+      b.height = `${c.height * 100}%`;
+    };
+    place();
+    let g = null;
+    dlg.addEventListener("pointerdown", (e) => {
+      const box = e.target.closest(".ds-crop-box");
+      if (!box) return;
+      e.preventDefault();
+      g = { h: e.target.dataset.h || "", x: e.clientX, y: e.clientY, c: { ...c }, r: dlg.querySelector(".ds-crop").getBoundingClientRect(), id: e.pointerId };
+      box.setPointerCapture(e.pointerId);
+    });
+    dlg.addEventListener("pointermove", (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = (e.clientX - g.x) / g.r.width;
+      const dy = (e.clientY - g.y) / g.r.height;
+      const o = g.c;
+      if (!g.h) {
+        c.x = Math.min(1 - o.width, Math.max(0, o.x + dx));
+        c.y = Math.min(1 - o.height, Math.max(0, o.y + dy));
+        return place();
+      }
+      const west = g.h[1] === "w";
+      const north = g.h[0] === "n";
+      const maxW = west ? o.x + o.width : 1 - o.x;
+      const maxH = north ? o.y + o.height : 1 - o.y;
+      let w = Math.min(maxW, Math.max(0.08, o.width + (west ? -dx : dx)));
+      let h = Math.min(maxH, Math.max(0.08, o.height + (north ? -dy : dy)));
+      if (ratio) {
+        h = (w * W) / ratio / H;
+        if (h > maxH) {
+          h = maxH;
+          w = (h * H * ratio) / W;
+        }
+      }
+      c = { x: west ? o.x + o.width - w : o.x, y: north ? o.y + o.height - h : o.y, width: w, height: h };
+      place();
+    });
+    const up = () => (g = null);
+    dlg.addEventListener("pointerup", up);
+    dlg.addEventListener("pointercancel", up);
+  }
+  function setMask(l, id) {
+    if (!id || id === "rounded") {
+      if (id) l.mask = id;
+      else delete l.mask;
+      return;
+    }
+    l.mask = id;
+    // 外形是正方形的框：從目前範圍中央裁成正方形，圖不會變形
+    const c = l.crop || { x: 0, y: 0, width: 1, height: 1 };
+    const pw = c.width * l.pixelWidth;
+    const ph = c.height * l.pixelHeight;
+    const side = Math.min(pw, ph);
+    const width = side / l.pixelWidth;
+    const height = side / l.pixelHeight;
+    l.crop = { x: c.x + (c.width - width) / 2, y: c.y + (c.height - height) / 2, width, height };
+    l.widthMm = l.heightMm = Math.min(l.widthMm, l.heightMm);
+  }
+
+  // ───────── 工具列 ─────────
+  const NAME = { image: "圖片", text: "文字", shape: "形狀", qr: "QR code" };
+  const nameOf = (l) => (l.slot ? "照片位置" : l.type === "text" ? `文字：${l.text.replace(/\n/g, " ").slice(0, 10)}` : l.type === "shape" ? `形狀：${boot.shapes.find((x) => x.id === l.shape)?.name || ""}` : NAME[l.type]);
+  function toolsFor(l) {
+    if (!l)
+      return [
+        cfg.editor.allowUpload && ["upload", ic("upload"), "上傳照片"],
+        ["addtext", sv("text"), "文字"],
+        stickers.length && ["stickers", ic("star"), "貼圖"],
+        ["shapes", sv("shape"), "形狀"],
+        ["templates", ic("layout"), "版型"],
+        ["bg", sv("fill"), "底色"],
+        ["qr", sv("qr"), "QR code"],
+        ["layers", sv("layers"), "圖層"],
+      ].filter(Boolean);
+    if (l.slot) return [["slot", ic("upload"), "放入照片"], ["mask", sv("shape"), "外形"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
+    if (l.type === "text") return [["content", ic("edit"), "內容"], ["font", sv("font"), "字型"], ["color", sv("fill"), "顏色"], ["arrange", sv("arrange"), "排列"], ["fx", sv("fx"), "效果"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
+    if (l.type === "image") return [["crop", sv("crop"), "裁切"], ["cutout", sv("cut"), "去背"], ["mask", sv("shape"), "外形"], ["adjust", sv("adjust"), "調色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
+    if (l.type === "shape") return [["swap", sv("shape"), "換形狀"], ["color", sv("fill"), "顏色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
+    return [["content", ic("edit"), "內容"], ["color", sv("fill"), "顏色"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
+  }
+  const DEFAULT_TAB = { text: "content", image: "adjust", shape: "color", qr: "content" };
+  const curTab = () => {
+    const l = sel();
+    return tab || (l ? (l.slot ? "slot" : DEFAULT_TAB[l.type]) : "");
+  };
+  function renderTools() {
+    const l = sel();
+    const on = curTab();
+    $(".ds-tools-head").innerHTML = l ? `<b>${esc(nameOf(l))}</b><button type="button" class="btn btn-sm btn-outline-secondary" data-tool="done">完成，返回工具</button>` : `<b>設計工具</b>`;
+    $(".ds-tools").innerHTML = toolsFor(l)
+      .map(([id, icon, name]) =>
+        id === "upload"
+          ? `<label class="ds-tool" tabindex="0">${icon}<span>${name}</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>`
+          : `<button type="button" class="ds-tool ${id === on ? "on" : ""}" data-tool="${id}" ${id === on ? 'aria-pressed="true"' : ""}>${icon}<span>${name}</span></button>`,
+      )
+      .join("");
+  }
+  const addText = () => {
+    const l = { ...base(), type: "text", text: "輸入文字", fontId: "sans", color: "#111827", strokeColor: null, strokeEm: 0, arrange: "horizontal", arcBend: 0, letterSpacing: 0, lineHeight: 1.2, bold: false, align: "center" };
+    Object.assign(l, fitBox(textAspect(l), 0.6));
     addLayer(l);
+    const t = $(".ds-props textarea");
+    // 電腦直接進入輸入；手機不自動彈鍵盤，免得畫面被推走
+    if (window.matchMedia("(pointer: fine)").matches && t) {
+      t.focus({ preventScroll: true });
+      t.select();
+    }
+  };
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tool]");
+    if (!b) return;
+    const id = b.dataset.tool;
+    const l = sel();
+    status("");
+    toWork();
+    const act = { done: () => select(null), addtext: addText, stickers: openStickers, shapes: () => openShapes(false), swap: () => openShapes(true), templates: openTemplates, qr: openQr, crop: () => openCrop(l), cutout: () => startCutout(l) }[id];
+    if (act) return void act();
+    tab = tab === id && !l ? "" : id;
+    renderTools();
+    renderProps(true);
   });
 
-  // ───────── 屬性面板 ─────────
-  function renderProps() {
-    const l = selected && findLayer(selected);
+  /** 手機：開始用工具時，把設計畫面捲到最上面固定住，工具剛好在下面 */
+  function toWork() {
+    if (window.innerWidth >= 992) return;
+    const top = parseFloat(getComputedStyle($(".ds-ed-pin")).top) || 0;
+    const y = root.getBoundingClientRect().top + window.scrollY - top;
+    if (Math.abs(window.scrollY - y) > 4) window.scrollTo({ top: y, behavior: "smooth" });
+  }
+
+  // ───────── 工具內容 ─────────
+  const range = (k, label, min, max, step, v, fmt) => `<div class="ds-range"><label for="p-${k}">${label}</label><output data-out="${k}">${fmt ? fmt(v) : ""}</output><input type="range" class="form-range" id="p-${k}" min="${min}" max="${max}" step="${step}" data-k="${k}" value="${v}"></div>`;
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  const swatches = (k, v, none) =>
+    `<div class="ds-sws" role="group">${none ? `<button type="button" class="ds-sw ds-sw-none ${v == null ? "on" : ""}" data-sw="" data-swk="${k}" aria-label="${none}">${none}</button>` : ""}${COLORS.map((c) => `<button type="button" class="ds-sw ${c === v ? "on" : ""}" style="background:${c}" data-sw="${c}" data-swk="${k}" aria-label="顏色 ${c}"></button>`).join("")}<label class="ds-sw-custom">自訂<input type="color" data-k="${k}" value="${v || "#b45309"}" aria-label="自訂顏色"></label></div>`;
+  const chips = (k, v, opts) => `<div class="kama-chips">${opts.map(([id, t]) => `<button type="button" class="ds-chip-link ${id === v ? "on" : ""}" data-set="${k}" data-v="${id}" aria-pressed="${id === v}">${t}</button>`).join("")}</div>`;
+  const btn = (act, t, cls = "btn-outline-secondary", dis) => `<button type="button" class="btn btn-sm ${cls}" data-act="${act}" ${dis ? "disabled" : ""}>${t}</button>`;
+  const maxBorder = (l) => Math.min(l.widthMm, l.heightMm) * 0.2;
+
+  const PANEL = {
+    slot: () => `<label class="btn btn-primary w-100">從相簿選擇照片<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label><div class="small text-muted mt-2">照片將自動裁切為此位置的形狀，放入後可再調整。</div>`,
+    content: (l) =>
+      l.type === "qr"
+        ? `<label class="form-label" for="p-qr">網址或文字</label><input class="form-control" id="p-qr" data-k="text" maxlength="200" value="${esc(l.text)}"><div class="small text-muted mt-1">印製後無法更改，請先確認內容正確；目前寬度 ${(l.widthMm / 10).toFixed(1)} 公分，建議至少 2 公分。</div>`
+        : `<label class="form-label" for="p-text">文字內容</label><textarea class="form-control" id="p-text" data-k="text" rows="2" maxlength="120">${esc(l.text)}</textarea><div class="small text-muted mt-1">按 Enter 可換行；弧形文字會合併為一行。</div>`,
+    font: (l) => `<div class="ds-fonts">${cfg.editor.fonts.map((f) => `<button type="button" class="ds-font ${f.id === l.fontId ? "on" : ""}" data-set="fontId" data-v="${f.id}" aria-pressed="${f.id === l.fontId}"><span style='font-family:${f.css}'>${f.latin ? "Hello 12" : "文字 Abc"}</span><small>${esc(f.name)}${f.latin ? "（英數）" : ""}</small></button>`).join("")}</div>`,
+    color: (l) =>
+      l.type === "qr"
+        ? `<div class="form-label">圖樣顏色</div>${swatches("color", l.color)}<div class="form-label mt-3">背景</div>${swatches("bg", l.bg, "透明")}<div class="small text-muted mt-2">圖樣須比背景深，手機才能掃描。</div>`
+        : swatches(l.type === "text" ? "color" : "fill", l.type === "text" ? l.color : l.fill, l.type === "shape" ? "無" : ""),
+    arrange: (l) => `${chips("arrange", l.arrange, [["horizontal", "橫排"], ["vertical", "直排"], ["arc", "弧形"]])}
+      ${l.arrange === "arc" ? range("arcBend", "彎曲", -1, 1, 0.02, l.arcBend, pct) : l.arrange === "horizontal" ? `<div class="mt-2">${chips("align", l.align || "center", [["left", "靠左"], ["center", "置中"], ["right", "靠右"]])}</div>` : ""}
+      ${range("letterSpacing", "字距", -0.05, 0.6, 0.01, l.letterSpacing || 0, pct)}${l.arrange === "arc" ? "" : range("lineHeight", "行距", 0.9, 2, 0.05, l.lineHeight || 1.2, (v) => Number(v).toFixed(2))}`,
+    fx: (l) => `<label class="ds-chip mb-2"><input type="checkbox" data-k="bold" ${l.bold ? "checked" : ""}><span>粗體</span></label>
+      ${range("strokeEm", "外框粗細", 0, 0.2, 0.01, l.strokeEm || 0, pct)}${l.strokeEm ? swatches("strokeColor", l.strokeColor || "#ffffff") : ""}
+      ${range("shadowEm", "陰影距離", 0, 0.2, 0.01, l.shadowEm || 0, pct)}${l.shadowEm ? swatches("shadowColor", l.shadowColor || "#6b7280") : ""}`,
+    mask: (l) => {
+      const cur = l.slot ? l.shape : l.mask || "";
+      const list = [{ id: l.slot ? "rect" : "", name: "原形", d: 1 }, ...boot.shapes.filter((x) => x.mask)];
+      return `<div class="ds-masks">${list.map((x) => `<button type="button" class="ds-stk-item ${x.id === cur ? "on" : ""}" data-set="${l.slot ? "shape" : "mask"}" data-v="${x.id}" aria-pressed="${x.id === cur}">${shapeSvg(x.id || "rect")}<span>${x.name}</span></button>`).join("")}</div>`;
+    },
+    adjust: (l) => {
+      const fs = cfg.editor.filters;
+      const val = (k) => l.filters.find((f) => f.kind === k)?.value ?? 1;
+      const has = (k) => l.filters.some((f) => f.kind === k);
+      return `${l.origAssetId ? `<div class="mb-2">${btn("uncut", "還原去背前的圖片")}</div>` : ""}<div class="d-flex flex-wrap gap-2 align-items-center mb-1">${fs.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}${btn("nofilter", "還原原色", "btn-outline-secondary", !l.filters.length)}</div>
+        ${fs.filter((f) => ["brightness", "contrast", "saturation"].includes(f)).map((f) => `<div class="ds-range"><label for="p-${f}">${FILTER_LABEL[f]}</label><output data-out="${f}">${pct(val(f))}</output><input type="range" class="form-range" id="p-${f}" min="0.3" max="1.7" step="0.02" data-filter="${f}" value="${val(f)}"></div>`).join("")}
+        <div class="small text-muted">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>`;
+    },
+    border: (l) => `${range("borderPct", "外框粗細", 0, 1, 0.02, (l.borderMm || 0) / maxBorder(l), pct)}${swatches("borderColor", l.borderColor || "#ffffff")}`,
+    tile: (l) => `${chips("tile", l.tile?.style || "", [["", "不重複"], ["grid", "整齊"], ["brick", "左右交錯"], ["half", "上下交錯"], ["mirror", "鏡射"]])}
+      ${l.tile ? `${range("tileGap", "間距", 0, 1, 0.02, Math.min(1, l.tile.gapMm / l.widthMm), pct)}${range("tileSize", "大小", 0.05, 0.6, 0.01, Math.min(0.6, l.widthMm / area().widthMm), pct)}` : `<div class="small text-muted mt-2">選擇排法後，此圖案將重複鋪滿整個可印範圍。</div>`}`,
+    pos: (l) => {
+      const arr = curLayers();
+      const i = arr.indexOf(l);
+      return `<div class="ds-btns">${btn("cx", "左右置中")}${btn("cy", "上下置中")}${btn("fit", "放到最大")}${btn("flipX", "左右翻轉")}${btn("flipY", "上下翻轉")}${btn("up", "上移一層", undefined, i === arr.length - 1)}${btn("down", "下移一層", undefined, i === 0)}${views.length > 1 ? btn("copyview", `複製到${esc(views[(viewIdx + 1) % views.length].name)}`) : ""}</div>
+        <div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="p-w">寬度（公分）</label><input class="form-control" id="p-w" type="number" inputmode="decimal" step="0.1" min="0.3" data-num="w" value="${(l.widthMm / 10).toFixed(1)}"></div><div class="col-6"><label class="form-label" for="p-r">角度（度）</label><input class="form-control" id="p-r" type="number" inputmode="decimal" step="1" data-num="r" value="${Math.round(l.rotationDeg)}"></div></div>
+        ${range("opacity", "不透明度", 0.1, 1, 0.05, l.opacity, pct)}<div class="small text-muted">大小 <span data-live="size">${live(l, "size")}</span></div>`;
+    },
+    layers: () => {
+      const arr = curLayers();
+      return arr.length
+        ? `<div class="ds-layers">${[...arr].reverse().map((l) => `<div class="ds-line ${l.id === selected ? "on" : ""}"><button type="button" class="ds-line-t flex-grow-1 text-start" data-pick-layer="${l.id}">${esc(nameOf(l))}</button><button type="button" class="ds-mini" data-lup="${l.id}" ${l === arr[arr.length - 1] ? "disabled" : ""}>上移</button><button type="button" class="ds-mini" data-ldn="${l.id}" ${l === arr[0] ? "disabled" : ""}>下移</button></div>`).join("")}</div>${views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : ""}`
+        : `<div class="text-muted small">此面尚未加入任何內容。</div>`;
+    },
+    bg: () => `<div class="form-label">可印範圍底色</div>${swatches("background", curDoc().background ?? null, "無")}<div class="small text-muted mt-2">底色將印滿整個可印範圍；選「無」則保留商品原本的顏色。</div>`,
+  };
+  let propsKey = "";
+  function renderProps(force) {
+    const l = sel();
+    const t = curTab();
     const el = $(".ds-props");
-    if (!l) {
-      el.innerHTML = `<div class="text-muted small">請點選畫面上的圖片或文字以進行調整。</div>`;
-      return;
-    }
-    if (el.dataset.for === l.id && el.contains(document.activeElement)) {
-      // 正在輸入時只更新數字
-      el.querySelectorAll("[data-live]").forEach((x) => (x.textContent = live(l, x.dataset.live)));
-      return;
-    }
-    el.dataset.for = l.id;
-    const filters = cfg.editor.filters;
-    const has = (k) => l.filters?.find((f) => f.kind === k);
-    el.innerHTML = `<h2 class="ds-h3">${l.type === "image" ? "圖片" : "文字"}</h2>
-      ${
-        l.type === "text"
-          ? `<textarea class="form-control mb-2" data-k="text" rows="2" maxlength="60">${esc(l.text)}</textarea>
-        <div class="row g-2 mb-2"><div class="col-6"><select class="form-select" data-k="fontId">${cfg.editor.fonts.map((f) => `<option value="${f.id}" ${l.fontId === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></div>
-        <div class="col-6"><select class="form-select" data-k="arrange"><option value="horizontal">橫排</option><option value="vertical" ${l.arrange === "vertical" ? "selected" : ""}>直排</option><option value="arc" ${l.arrange === "arc" ? "selected" : ""}>弧形</option></select></div>
-        <div class="col-4"><label class="small">顏色</label><input type="color" class="form-control form-control-color w-100" data-k="color" value="${l.color}"></div>
-        <div class="col-4"><label class="small">描邊</label><input type="color" class="form-control form-control-color w-100" data-k="strokeColor" value="${l.strokeColor || "#ffffff"}"></div>
-        <div class="col-4"><label class="small">描邊粗細</label><input type="range" class="form-range" min="0" max="3" step="0.1" data-k="strokeWidthMm" value="${l.strokeWidthMm}"></div>
-        ${l.arrange === "arc" ? `<div class="col-12"><label class="small">彎曲</label><input type="range" class="form-range" min="-1" max="1" step="0.05" data-k="arcBend" value="${l.arcBend}"></div>` : ""}</div>`
-          : `<div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-act="cutout">去背</button>${l.origAssetId ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-act="uncut">還原為原圖</button>` : ""}</div>
-        <div class="small text-muted mb-2">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>
-        ${filters.length ? `<div class="kama-chips mb-2">${filters.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}</div>` : ""}
-        ${filters.filter((f) => ["brightness", "contrast", "saturation"].includes(f)).map((f) => `<label class="small">${FILTER_LABEL[f]}</label><input type="range" class="form-range" min="0.3" max="1.7" step="0.05" data-filter="${f}" value="${has(f)?.value ?? 1}">`).join("")}`
-      }
-      <label class="small">透明度</label><input type="range" class="form-range" min="0.1" max="1" step="0.05" data-k="opacity" value="${l.opacity}">
-      <div class="small text-muted mb-2">大小 <span data-live="size">${live(l, "size")}</span>・角度 <span data-live="rot">${live(l, "rot")}</span></div>
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="center">置中</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="fit">填滿印刷區</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="rot0">角度歸零</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="flipX">左右翻轉</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="flipY">上下翻轉</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="up">上移一層</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="down">下移一層</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="dup">複製</button>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-act="del">刪除</button>
-      </div>`;
+    const key = `${selected}|${t}`;
+    if (!force && key === propsKey && el.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return renderLive();
+    propsKey = key;
+    el.innerHTML = t && PANEL[t] ? PANEL[t](l) : `<div class="text-muted small">請選擇工具加入內容；點選畫面上的圖片或文字即可調整。</div>`;
   }
   function live(l, k) {
     if (k === "size") return `${(l.widthMm / 10).toFixed(1)} × ${(l.heightMm / 10).toFixed(1)} 公分`;
-    if (k === "rot") return `${Math.round(l.rotationDeg)}°`;
-    if (k === "dpi") return Math.floor(Math.min(l.pixelWidth / (l.widthMm / MM_PER_IN), l.pixelHeight / (l.heightMm / MM_PER_IN)));
+    if (k === "dpi") return Math.floor(Math.min((l.pixelWidth * (l.crop?.width ?? 1)) / (l.widthMm / MM_PER_IN), (l.pixelHeight * (l.crop?.height ?? 1)) / (l.heightMm / MM_PER_IN)));
     return "";
   }
-  let propStart = null;
-  $(".ds-props").addEventListener("focusin", () => (propStart = snapshot()));
-  $(".ds-props").addEventListener("input", (e) => {
-    const l = findLayer(selected);
+  function renderLive() {
+    const l = sel();
     if (!l) return;
-    const t = e.target;
-    if (!propStart) propStart = snapshot();
-    if (t.dataset.k) {
-      const k = t.dataset.k;
-      const v = t.type === "range" ? Number(t.value) : t.value;
-      if (k === "strokeColor") l.strokeColor = v;
-      else l[k] = v;
-      if (k === "strokeWidthMm" && v > 0 && !l.strokeColor) l.strokeColor = "#ffffff";
-      if (l.type === "text" && ["text", "fontId", "arrange", "arcBend"].includes(k)) {
-        if (!l.text.trim()) return;
-        const h = l.arrange === "vertical" ? l.heightMm : l.heightMm;
-        const asp = textAspect(l);
-        if (l.arrange === "vertical") l.heightMm = Math.min(l.widthMm / asp, area().heightMm * 1.2);
-        l.widthMm = l.heightMm * asp;
-        void h;
-      }
-    } else if (t.dataset.filter) {
-      const k = t.dataset.filter;
-      l.filters = (l.filters || []).filter((f) => f.kind !== k);
-      if (t.type === "checkbox" ? t.checked : Number(t.value) !== 1) l.filters.push(t.type === "checkbox" ? { kind: k } : { kind: k, value: Number(t.value) });
-    }
-    if (l.type === "text") delete l.rasterAssetId;
-    draw();
-    if (t.dataset.k === "arrange") {
-      $(".ds-props").dataset.for = "";
-      renderProps();
-    }
-    scheduleSave();
-  });
-  $(".ds-props").addEventListener("change", () => {
-    if (propStart) commit(propStart);
-    propStart = null;
-  });
-  $(".ds-props").addEventListener("click", (e) => {
-    const act = e.target.closest("[data-act]")?.dataset.act;
-    const l = findLayer(selected);
-    if (!act || !l) return;
-    if (act === "cutout") return void startCutout(l);
-    if (act === "uncut") return void undoCutout(l);
-    const s = snapshot();
-    const a = area();
-    const arr = curLayers();
-    const i = arr.indexOf(l);
-    if (act === "center") Object.assign(l, { cx: a.widthMm / 2, cy: a.heightMm / 2 });
-    else if (act === "fit") Object.assign(l, fitBox(l.widthMm / l.heightMm, 1), { rotationDeg: 0 });
-    else if (act === "rot0") l.rotationDeg = 0;
-    else if (act === "flipX") l.flipX = !l.flipX;
-    else if (act === "flipY") l.flipY = !l.flipY;
-    else if (act === "up" && i < arr.length - 1) [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]];
-    else if (act === "down" && i > 0) [arr[i], arr[i - 1]] = [arr[i - 1], arr[i]];
-    else if (act === "dup") {
-      const c = { ...JSON.parse(JSON.stringify(l)), id: uid(), cx: l.cx + 8, cy: l.cy + 8 };
-      arr.push(c);
-      selected = c.id;
-    } else if (act === "del") {
-      removeLayer(l.id);
+    root.querySelectorAll("[data-live]").forEach((x) => (x.textContent = live(l, x.dataset.live)));
+    const set = (n, v) => {
+      const x = root.querySelector(`[data-num=${n}]`);
+      if (x && x !== document.activeElement) x.value = v;
+    };
+    set("w", (l.widthMm / 10).toFixed(1));
+    set("r", Math.round(l.rotationDeg));
+  }
+
+  /** 改一個屬性；文字會影響外框大小的屬性，字級維持不變 */
+  function setProp(l, k, v) {
+    if (k === "background") {
+      if (v) curDoc().background = v;
+      else delete curDoc().background;
       return;
     }
-    if (l.type === "text") delete l.rasterAssetId;
-    $(".ds-props").dataset.for = "";
+    if (!l) return;
+    if (l.type === "text" && ["text", "fontId", "arrange", "arcBend", "letterSpacing", "lineHeight", "bold", "align", "strokeEm", "shadowEm"].includes(k)) {
+      if (k === "text" && !v.trim()) return;
+      changeText(l, () => {
+        l[k] = v;
+        if (k === "arrange" && v === "arc" && !l.arcBend) l.arcBend = 0.3;
+        if (k === "strokeEm" && v > 0 && !l.strokeColor) l.strokeColor = "#ffffff";
+        if (k === "shadowEm" && v > 0 && !l.shadowColor) l.shadowColor = "#6b7280";
+      });
+      ensureFont(l, true);
+    } else if (k === "mask") setMask(l, v);
+    else if (k === "borderPct") {
+      if (v > 0) Object.assign(l, { borderMm: v * maxBorder(l), borderColor: l.borderColor || "#ffffff" });
+      else delete l.borderMm;
+    } else if (k === "borderColor") Object.assign(l, { borderColor: v, borderMm: l.borderMm || maxBorder(l) * 0.2 });
+    else if (k === "tile") {
+      if (!v) delete l.tile;
+      else {
+        if (!l.tile) resize(l, plain(l), Math.min(1, (area().widthMm * 0.22) / l.widthMm));
+        l.tile = { style: v, gapMm: l.tile ? l.tile.gapMm : l.widthMm * 0.2 };
+      }
+    } else if (k === "tileGap") l.tile.gapMm = v * l.widthMm;
+    else if (k === "tileSize") {
+      const g = l.tile.gapMm / l.widthMm;
+      resize(l, plain(l), (v * area().widthMm) / l.widthMm);
+      l.tile.gapMm = g * l.widthMm;
+    } else if (k === "text" && !(v.trim() && window.DSQr.matrix(v.trim()))) return;
+    else l[k] = v;
+    delete l.rasterAssetId;
+  }
+  let propStart = null;
+  const props = $(".ds-props");
+  props.addEventListener("input", (e) => {
+    const t = e.target;
+    const l = sel();
+    if (!t.dataset.k && !t.dataset.filter && !t.dataset.num) return;
+    if (!propStart) propStart = snapshot();
+    if (t.dataset.num) {
+      const v = Number(t.value);
+      if (!l || !Number.isFinite(v) || t.value === "") return;
+      if (t.dataset.num === "w" && v >= 0.3) resize(l, plain(l), (v * 10) / l.widthMm);
+      if (t.dataset.num === "r") l.rotationDeg = norm(v);
+      delete l.rasterAssetId;
+      renderLive();
+    } else if (t.dataset.k) {
+      const v = t.type === "range" ? Number(t.value) : t.type === "checkbox" ? t.checked : t.value;
+      setProp(l, t.dataset.k, v);
+    } else {
+      const k = t.dataset.filter;
+      l.filters = l.filters.filter((f) => f.kind !== k);
+      if (t.type === "checkbox" ? t.checked : Number(t.value) !== 1) l.filters.push(t.type === "checkbox" ? { kind: k } : { kind: k, value: Number(t.value) });
+    }
+    const out = t.type === "range" && props.querySelector(`[data-out="${t.dataset.k || t.dataset.filter}"]`);
+    if (out) out.textContent = t.dataset.k === "lineHeight" ? Number(t.value).toFixed(2) : pct(Number(t.value));
+    draw();
+    scheduleSave();
+  });
+  props.addEventListener("change", (e) => {
+    if (e.target.matches(".ds-up") || !propStart) return;
+    const s = propStart;
+    propStart = null;
+    // 外框、陰影從 0 拉開後要多出顏色選項；文字輸入中則不重畫，免得游標跳掉
+    if (!e.target.matches("textarea")) document.activeElement?.blur?.();
     commit(s);
   });
-
-  function renderLayers() {
-    const arr = curLayers();
-    $(".ds-layers").innerHTML = arr.length
-      ? [...arr]
-          .reverse()
-          .map((l) => `<button type="button" class="ds-line w-100 text-start ${l.id === selected ? "on" : ""}" data-id="${l.id}">${l.type === "image" ? "圖片" : `文字：${esc(l.text.slice(0, 12))}`}</button>`)
-          .join("")
-      : `<div class="text-muted small">此面尚未加入任何內容。</div>`;
-  }
-  $(".ds-layers").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-id]");
-    if (!b) return;
-    selected = b.dataset.id;
-    refresh(false);
+  props.addEventListener("click", (e) => {
+    const l = sel();
+    const set = e.target.closest("[data-set]");
+    const sw = e.target.closest("[data-swk]");
+    const pick = e.target.closest("[data-pick-layer]");
+    const move = e.target.closest("[data-lup],[data-ldn]");
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (pick) {
+      selected = pick.dataset.pickLayer;
+      return refresh(false);
+    }
+    if (!set && !sw && !move && !act) return;
+    if (act === "uncut") return void undoCutout(l);
+    const s = snapshot();
+    if (set) setProp(l, set.dataset.set, set.dataset.v);
+    else if (sw) setProp(l, sw.dataset.swk, sw.dataset.sw || null);
+    else if (move) swapLayer(findLayer(move.dataset.lup || move.dataset.ldn), move.dataset.lup ? 1 : -1);
+    else doAct(act, l);
+    commit(s);
   });
+  function swapLayer(l, d) {
+    const arr = curLayers();
+    const i = arr.indexOf(l);
+    if (arr[i + d]) [arr[i], arr[i + d]] = [arr[i + d], arr[i]];
+  }
+  /** 換到另一面：位置依可印範圍的比例換算 */
+  function toOther(l) {
+    const a = area();
+    const b = views[(viewIdx + 1) % views.length].printArea;
+    const k = Math.min(b.widthMm / a.widthMm, b.heightMm / a.heightMm);
+    const c = { ...plain(l), id: uid(), cx: b.widthMm / 2 + (l.cx - a.widthMm / 2) * k, cy: b.heightMm / 2 + (l.cy - a.heightMm / 2) * k };
+    resize(c, plain(c), k);
+    if (c.tile) c.tile.gapMm *= k;
+    if (k !== 1) delete c.rasterAssetId;
+    return c;
+  }
+  function doAct(act, l) {
+    const a = area();
+    const other = views.length > 1 && doc.views.find((v) => v.viewId === views[(viewIdx + 1) % views.length].id);
+    if (act === "cx") l.cx = a.widthMm / 2;
+    else if (act === "cy") l.cy = a.heightMm / 2;
+    else if (act === "fit") {
+      const f = fitBox(l.widthMm / l.heightMm, 1);
+      resize(l, plain(l), f.widthMm / l.widthMm);
+      Object.assign(l, { cx: f.cx, cy: f.cy, rotationDeg: 0 });
+    } else if (act === "flipX") l.flipX = !l.flipX;
+    else if (act === "flipY") l.flipY = !l.flipY;
+    else if (act === "up") swapLayer(l, 1);
+    else if (act === "down") swapLayer(l, -1);
+    else if (act === "nofilter") l.filters = [];
+    else if (act === "copyview") {
+      other.layers.push(toOther(l));
+      status(`已複製到${views[(viewIdx + 1) % views.length].name}。`);
+    } else if (act === "copyall") {
+      other.layers.push(...curLayers().map(toOther));
+      if (curDoc().background) other.background = curDoc().background;
+      status(`已複製到${views[(viewIdx + 1) % views.length].name}。`);
+    }
+    if (l) delete l.rasterAssetId;
+  }
 
   $(".ds-variant")?.addEventListener("change", (e) => {
     variantId = e.target.value;
@@ -2693,45 +3622,49 @@ window.__dsMountPrint = () => {
 
   function refresh(save = true) {
     renderViewTabs();
-    renderLayers();
-    $(".ds-props").dataset.for = "";
-    renderProps();
+    renderTools();
+    renderProps(true);
+    $(".ds-start").hidden = curLayers().length > 0 || !!curDoc().background;
+    $(".ds-undo").disabled = !undo.length;
+    $(".ds-redo").disabled = !redo.length;
+    for (const l of curLayers()) ensureFont(l, false);
     draw();
     renderIssues();
     if (save) scheduleSave();
   }
 
-  // ───────── 加入購物車：先把文字依印刷解析度畫成透明 PNG 上傳 ─────────
+  // ───────── 加入購物車：先把文字、QR code 依印刷解析度畫成透明 PNG 上傳 ─────────
+  async function rasterize(l, dpi) {
+    if (l.type === "text") {
+      await D.loadFont(l);
+      l.widthMm = l.heightMm * textAspect(l);
+    }
+    const k = Math.min(1, 5000 / Math.max((l.widthMm / MM_PER_IN) * dpi, (l.heightMm / MM_PER_IN) * dpi));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round((l.widthMm / MM_PER_IN) * dpi * k));
+    c.height = Math.max(1, Math.round((l.heightMm / MM_PER_IN) * dpi * k));
+    const g = c.getContext("2d");
+    if (l.type === "text") D.drawText(g, l, c.width, c.height);
+    else window.DSQr.draw(g, l, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const fd = new FormData();
+    fd.append("file", blob, "text.png");
+    fd.append("kind", "text_raster");
+    const r = await fetch("/api/uploads", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "文字處理失敗，請稍後再試。");
+    l.rasterAssetId = j.id;
+  }
   $(".ds-cart").addEventListener("click", async () => {
-    const btn = $(".ds-cart");
-    if (btn.disabled) return;
-    btn.disabled = true;
-    const old = btn.textContent;
-    btn.textContent = "處理中…";
+    const b = $(".ds-cart");
+    if (b.disabled) return;
+    b.disabled = $(".ds-cart2").disabled = true;
+    b.textContent = $(".ds-cart2").textContent = "處理中…";
+    clearTimeout(saveTimer);
     try {
       for (const vd of doc.views) {
         const pv = views.find((v) => v.id === vd.viewId);
-        for (const l of vd.layers) {
-          if (l.type !== "text" || l.rasterAssetId) continue;
-          const dpi = pv.printArea.printDpi;
-          let w = Math.round((l.widthMm / MM_PER_IN) * dpi);
-          let h = Math.round((l.heightMm / MM_PER_IN) * dpi);
-          const k = Math.min(1, 6000 / Math.max(w, h));
-          w = Math.max(1, Math.round(w * k));
-          h = Math.max(1, Math.round(h * k));
-          const c = document.createElement("canvas");
-          c.width = w;
-          c.height = h;
-          drawText(c.getContext("2d"), l, w, h);
-          const blob = await new Promise((r) => c.toBlob(r, "image/png"));
-          const fd = new FormData();
-          fd.append("file", blob, "text.png");
-          fd.append("kind", "text_raster");
-          const r = await fetch("/api/uploads", { method: "POST", body: fd });
-          const j = await r.json();
-          if (!r.ok) throw new Error(j.error || "文字處理失敗，請稍後再試。");
-          l.rasterAssetId = j.id;
-        }
+        for (const l of vd.layers) if ((l.type === "text" || l.type === "qr") && !l.rasterAssetId) await rasterize(l, pv.printArea.printDpi);
       }
       const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId, qty: Number($(".ds-qty").value) || 1 }) });
       const j = await r.json();
@@ -2743,8 +3676,8 @@ window.__dsMountPrint = () => {
       location.href = j.next;
     } catch (e) {
       $(".ds-saved").textContent = e.message;
-      btn.disabled = false;
-      btn.textContent = old;
+      b.disabled = $(".ds-cart2").disabled = false;
+      b.textContent = $(".ds-cart2").textContent = "加入購物車";
       if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" });
     }
   });
@@ -3066,17 +3999,17 @@ const STICKERS = [{"name":"星星","category":"形狀","w":300,"h":300,"url":"da
 STICKERS.forEach((x, i) => files.set(`stk-${i}`, x.url));
 
 // 其他範例商品（組頁面時由 src/sample-products.ts 放進來；白胚是 SVG 示意圖）
-const CATALOG = [{"slug":"mug","name":"客製馬克杯","summary":"杯身兩面皆可印製，適合照片與短句","description":"陶瓷馬克杯，容量約 330 毫升。每面可印範圍約 6.4 × 7 公分，正面與背面可分別設計。","how":"可上傳圖片、加入貼圖或文字，於杯面拖曳、縮放、旋轉；正面與背面可分別設計。","price":320,"variants":[],"views":[{"id":"front","name":"正面","w":140,"h":120,"area":{"x":28,"y":30,"w":64,"h":70},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20140%20120%22%20width%3D%22140%22%20height%3D%22120%22%3E%3Crect%20width%3D%22140%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cg%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22%23e3e3e3%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%2292%22%20rx%3D%228%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.2%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"},{"id":"back","name":"背面","w":140,"h":120,"area":{"x":48,"y":30,"w":64,"h":70},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20140%20120%22%20width%3D%22140%22%20height%3D%22120%22%3E%3Crect%20width%3D%22140%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cg%20transform%3D%22translate(140%200)%20scale(-1%201)%22%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22%23e3e3e3%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%2292%22%20rx%3D%228%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.2%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"}]},{"slug":"tshirt","name":"客製短袖 T 恤","summary":"胸前與背後皆可印製，提供四種尺寸","description":"純棉短袖 T 恤。可印範圍約 23 × 30 公分，正面與背面可分別設計。","how":"可上傳圖片、加入貼圖或文字，於衣面拖曳、縮放、旋轉；正面與背面可分別設計。","price":490,"variants":[{"name":"S","delta":0},{"name":"M","delta":0},{"name":"L","delta":0},{"name":"XL","delta":0}],"views":[{"id":"front","name":"正面","w":560,"h":640,"area":{"x":165,"y":150,"w":230,"h":300},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20560%20640%22%20width%3D%22560%22%20height%3D%22640%22%3E%3Crect%20width%3D%22560%22%20height%3D%22640%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2092%20330%2092%20370%2040%20L470%2080%20L540%20205%20L462%20245%20L440%20205%20L440%20600%20L120%20600%20L120%20205%20L98%20245%20L20%20205%20L90%2080%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2092%20330%2092%20370%2040%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.22)%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"},{"id":"back","name":"背面","w":560,"h":640,"area":{"x":165,"y":120,"w":230,"h":300},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20560%20640%22%20width%3D%22560%22%20height%3D%22640%22%3E%3Crect%20width%3D%22560%22%20height%3D%22640%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2062%20330%2062%20370%2040%20L470%2080%20L540%20205%20L462%20245%20L440%20205%20L440%20600%20L120%20600%20L120%20205%20L98%20245%20L20%20205%20L90%2080%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2062%20330%2062%20370%2040%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.22)%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"hoodie","name":"客製連帽上衣","summary":"胸前印製，口袋上方的位置最清楚","description":"刷毛連帽上衣。胸前可印範圍約 22 × 20 公分。","how":"可上傳圖片、加入貼圖或文字，於胸前拖曳、縮放、旋轉。","price":890,"variants":[{"name":"M","delta":0},{"name":"L","delta":0},{"name":"XL","delta":0}],"views":[{"id":"front","name":"正面","w":600,"h":680,"area":{"x":190,"y":230,"w":220,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20600%20680%22%20width%3D%22600%22%20height%3D%22680%22%3E%3Crect%20width%3D%22600%22%20height%3D%22680%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M210%2070%20C230%2010%20370%2010%20390%2070%20C380%20120%20220%20120%20210%2070%20Z%22%20fill%3D%22%23e9e9ee%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M205%2075%20C250%20125%20350%20125%20395%2075%20L500%20115%20L575%20330%20L500%20360%20L460%20250%20L460%20630%20L140%20630%20L140%20250%20L100%20360%20L25%20330%20L100%20115%20Z%22%20fill%3D%22%23f3f3f6%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M200%20470%20L400%20470%20L425%20590%20L175%20590%20Z%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M270%20118%20L262%20200%20M330%20118%20L338%20200%22%20stroke%3D%22rgba(0%2C0%2C0%2C.3)%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Crect%20x%3D%22140%22%20y%3D%22605%22%20width%3D%22320%22%20height%3D%2225%22%20fill%3D%22rgba(0%2C0%2C0%2C.06)%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"phone-case","name":"客製手機殼","summary":"整面印製，鏡頭位置自動避開","description":"防摔手機殼，整面可印。左上角鏡頭開孔處無法印製，設計時請避開。","how":"可上傳圖片、加入貼圖或文字，於殼面拖曳、縮放、旋轉；鏡頭位置無法印製。","price":450,"variants":[{"name":"6.1 吋","delta":0},{"name":"6.7 吋","delta":30}],"views":[{"id":"back","name":"背面","w":90,"h":170,"area":{"x":8,"y":8,"w":74,"h":154},"zones":[{"x":4,"y":4,"width":34,"height":34}],"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2090%20170%22%20width%3D%2290%22%20height%3D%22170%22%3E%3Crect%20width%3D%2290%22%20height%3D%22170%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2274%22%20height%3D%22154%22%20rx%3D%2212%22%20fill%3D%22%23fafafa%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%2230%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%23dcdfe4%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%22.8%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2223%22%20r%3D%225%22%20fill%3D%22%239aa1ab%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2235%22%20r%3D%225%22%20fill%3D%22%239aa1ab%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"pillow","name":"客製抱枕","summary":"整面印製，適合大張照片","description":"方形抱枕，約 45 × 45 公分，含枕心。可印範圍約 38 × 38 公分。","how":"可上傳圖片、加入貼圖或文字，於枕面拖曳、縮放、旋轉。","price":520,"variants":[],"views":[{"id":"front","name":"正面","w":480,"h":480,"area":{"x":50,"y":50,"w":380,"h":380},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20480%20480%22%20width%3D%22480%22%20height%3D%22480%22%3E%3Crect%20width%3D%22480%22%20height%3D%22480%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M40%2060%20C140%2030%20340%2030%20440%2060%20C460%20150%20460%20330%20440%20420%20C340%20450%20140%20450%2040%20420%20C20%20330%2020%20150%2040%2060%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"keychain","name":"客製壓克力鑰匙圈","summary":"小巧好攜帶，適合頭像與寵物照","description":"透明壓克力鑰匙圈，約 5.4 × 5.8 公分。可印範圍約 4.6 × 4.6 公分。","how":"可上傳圖片、加入貼圖或文字，於吊牌拖曳、縮放、旋轉。","price":180,"variants":[],"views":[{"id":"front","name":"正面","w":70,"h":90,"area":{"x":12,"y":34,"w":46,"h":46},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2070%2090%22%20width%3D%2270%22%20height%3D%2290%22%3E%3Crect%20width%3D%2270%22%20height%3D%2290%22%20fill%3D%22%23f4efe6%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2211%22%20r%3D%228%22%20fill%3D%22none%22%20stroke%3D%22%23b9bcc2%22%20stroke-width%3D%222.5%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2217%22%20width%3D%226%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23b9bcc2%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%2225%22%20width%3D%2254%22%20height%3D%2258%22%20rx%3D%2210%22%20fill%3D%22%23fff%22%20stroke%3D%22%23c9d3da%22%20stroke-width%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2230%22%20r%3D%222%22%20fill%3D%22%23f4efe6%22%20stroke%3D%22%23c9d3da%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"mousepad","name":"客製滑鼠墊","summary":"整面印製，桌面上的專屬風景","description":"橡膠底布面滑鼠墊，約 26 × 20 公分。可印範圍約 25 × 19 公分。","how":"可上傳圖片、加入貼圖或文字，於墊面拖曳、縮放、旋轉。","price":280,"variants":[],"views":[{"id":"front","name":"正面","w":280,"h":230,"area":{"x":15,"y":20,"w":250,"h":190},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20280%20230%22%20width%3D%22280%22%20height%3D%22230%22%3E%3Crect%20width%3D%22280%22%20height%3D%22230%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2219%22%20width%3D%22260%22%20height%3D%22200%22%20rx%3D%2214%22%20fill%3D%22%232f2f33%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2215%22%20width%3D%22260%22%20height%3D%22200%22%20rx%3D%2214%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"coaster","name":"客製杯墊","summary":"圓形吸水杯墊，可單片訂製","description":"圓形陶瓷吸水杯墊，直徑約 10 公分。可印範圍為中央約 7 × 7 公分。","how":"可上傳圖片、加入貼圖或文字，於杯墊中央拖曳、縮放、旋轉。","price":150,"variants":[],"views":[{"id":"front","name":"正面","w":120,"h":120,"area":{"x":25,"y":25,"w":70,"h":70},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%20width%3D%22120%22%20height%3D%22120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2262%22%20r%3D%2252%22%20fill%3D%22%23d9c7a3%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2252%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"puzzle","name":"客製拼圖","summary":"將照片製成拼圖，適合送禮","description":"紙質拼圖，約 29 × 20 公分，附收納盒。整面可印。","how":"可上傳圖片、加入貼圖或文字，於拼圖面拖曳、縮放、旋轉；建議使用橫式照片。","price":420,"variants":[{"name":"40 片","delta":0},{"name":"120 片","delta":60}],"views":[{"id":"front","name":"正面","w":310,"h":220,"area":{"x":10,"y":10,"w":290,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20310%20220%22%20width%3D%22310%22%20height%3D%22220%22%3E%3Crect%20width%3D%22310%22%20height%3D%22220%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22290%22%20height%3D%22200%22%20rx%3D%223%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.1)%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M82.5%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M155%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M227.5%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M10%2076.7%20H70%20q7%20-10%2014%200%20H220%20q7%2010%2014%200%20H300%22%2F%3E%3Cpath%20d%3D%22M10%20143.3%20H70%20q7%20-10%2014%200%20H220%20q7%2010%2014%200%20H300%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"}]},{"slug":"pencil-case","name":"客製帆布筆袋","summary":"拉鍊筆袋，可印姓名與小圖案","description":"帆布拉鍊筆袋，約 22 × 9.5 公分。可印範圍約 18 × 6.5 公分。","how":"可上傳圖片、加入貼圖或文字，於袋面拖曳、縮放、旋轉。","price":260,"variants":[],"views":[{"id":"front","name":"正面","w":240,"h":130,"area":{"x":30,"y":46,"w":180,"h":65},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20130%22%20width%3D%22240%22%20height%3D%22130%22%3E%3Crect%20width%3D%22240%22%20height%3D%22130%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2224%22%20width%3D%22220%22%20height%3D%2296%22%20rx%3D%229%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M14%2036%20H226%22%20stroke%3D%22%238a8f98%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%223%202%22%2F%3E%3Crect%20x%3D%22200%22%20y%3D%2230%22%20width%3D%2220%22%20height%3D%2212%22%20rx%3D%223%22%20fill%3D%22%23b9bcc2%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"drawstring-bag","name":"客製束口袋","summary":"輕便收納袋，可印於袋身中央","description":"棉質束口袋，約 24 × 31 公分。可印範圍約 16 × 20 公分。","how":"可上傳圖片、加入貼圖或文字，於袋身拖曳、縮放、旋轉。","price":290,"variants":[],"views":[{"id":"front","name":"正面","w":320,"h":420,"area":{"x":80,"y":140,"w":160,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20420%22%20width%3D%22320%22%20height%3D%22420%22%3E%3Crect%20width%3D%22320%22%20height%3D%22420%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M70%2060%20C40%2020%20110%2040%20100%2062%20M250%2060%20C280%2020%20210%2040%20220%2062%22%20fill%3D%22none%22%20stroke%3D%22%238a6f4d%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M70%2055%20C110%2075%20210%2075%20250%2055%20L262%2085%20C290%20180%20292%20330%20280%20395%20L40%20395%20C28%20330%2030%20180%2058%2085%20Z%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M60%2088%20C110%20104%20210%20104%20260%2088%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.18)%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%226%205%22%2F%3E%3C%2Fsvg%3E"}]},{"slug":"apron","name":"客製圍裙","summary":"胸前印製，適合店名與手繪圖案","description":"帆布工作圍裙，附口袋與可調頸帶。胸前可印範圍約 20 × 20 公分。","how":"可上傳圖片、加入貼圖或文字，於胸前拖曳、縮放、旋轉。","price":480,"variants":[],"views":[{"id":"front","name":"正面","w":620,"h":820,"area":{"x":210,"y":240,"w":200,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20620%20820%22%20width%3D%22620%22%20height%3D%22820%22%3E%3Crect%20width%3D%22620%22%20height%3D%22820%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M245%20110%20C250%2020%20370%2020%20375%20110%22%20fill%3D%22none%22%20stroke%3D%22%23c9b48f%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M130%20330%20L30%20370%20M490%20330%20L590%20370%22%20stroke%3D%22%23c9b48f%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M230%20100%20L390%20100%20C400%20230%20440%20300%20500%20330%20L500%20780%20L120%20780%20L120%20330%20C180%20300%20220%20230%20230%20100%20Z%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%22210%22%20y%3D%22520%22%20width%3D%22200%22%20height%3D%22150%22%20rx%3D%226%22%20fill%3D%22rgba(0%2C0%2C0%2C.04)%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"}]}];
+const CATALOG = [{"slug":"mug","name":"客製馬克杯","summary":"杯身兩面皆可印製，適合照片與短句","description":"陶瓷馬克杯，容量約 330 毫升。每面可印範圍約 6.4 × 7 公分，正面與背面可分別設計。","how":"可上傳圖片、加入貼圖或文字，於杯面拖曳、縮放、旋轉；正面與背面可分別設計。","price":320,"variants":[],"views":[{"id":"front","name":"正面","w":140,"h":120,"area":{"x":28,"y":30,"w":64,"h":70},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20140%20120%22%20width%3D%22140%22%20height%3D%22120%22%3E%3Crect%20width%3D%22140%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cg%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22%23e3e3e3%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%2292%22%20rx%3D%228%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.2%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"},{"id":"back","name":"背面","w":140,"h":120,"area":{"x":48,"y":30,"w":64,"h":70},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20140%20120%22%20width%3D%22140%22%20height%3D%22120%22%3E%3Crect%20width%3D%22140%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cg%20transform%3D%22translate(140%200)%20scale(-1%201)%22%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22%23e3e3e3%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%2292%22%20rx%3D%228%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.2%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20140%20120%22%20width%3D%22140%22%20height%3D%22120%22%3E%3Crect%20width%3D%22140%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cg%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22%23e3e3e3%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M98%2038%20C134%2038%20134%2092%2098%2092%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%2292%22%20rx%3D%228%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.2%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2218%22%20width%3D%2280%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%2F%3E%3C%2Fg%3E%3Csvg%20x%3D%2236.96%22%20y%3D%2241.96%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2246.08%22%20height%3D%2246.08%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpath%20d%3D%22M100%20174%20C22%20118%2022%2040%2068%2040%20C88%2040%20100%2056%20100%2068%20C100%2056%20112%2040%20132%2040%20C178%2040%20178%20118%20100%20174Z%22%20fill%3D%22%23ff6b81%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"tshirt","name":"客製短袖 T 恤","summary":"胸前與背後皆可印製，提供四種尺寸","description":"純棉短袖 T 恤。可印範圍約 23 × 30 公分，正面與背面可分別設計。","how":"可上傳圖片、加入貼圖或文字，於衣面拖曳、縮放、旋轉；正面與背面可分別設計。","price":490,"variants":[{"name":"S","delta":0},{"name":"M","delta":0},{"name":"L","delta":0},{"name":"XL","delta":0}],"views":[{"id":"front","name":"正面","w":560,"h":640,"area":{"x":165,"y":150,"w":230,"h":300},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20560%20640%22%20width%3D%22560%22%20height%3D%22640%22%3E%3Crect%20width%3D%22560%22%20height%3D%22640%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2092%20330%2092%20370%2040%20L470%2080%20L540%20205%20L462%20245%20L440%20205%20L440%20600%20L120%20600%20L120%20205%20L98%20245%20L20%20205%20L90%2080%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2092%20330%2092%20370%2040%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.22)%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"},{"id":"back","name":"背面","w":560,"h":640,"area":{"x":165,"y":120,"w":230,"h":300},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20560%20640%22%20width%3D%22560%22%20height%3D%22640%22%3E%3Crect%20width%3D%22560%22%20height%3D%22640%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2062%20330%2062%20370%2040%20L470%2080%20L540%20205%20L462%20245%20L440%20205%20L440%20600%20L120%20600%20L120%20205%20L98%20245%20L20%20205%20L90%2080%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2062%20330%2062%20370%2040%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.22)%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20560%20640%22%20width%3D%22560%22%20height%3D%22640%22%3E%3Crect%20width%3D%22560%22%20height%3D%22640%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2092%20330%2092%20370%2040%20L470%2080%20L540%20205%20L462%20245%20L440%20205%20L440%20600%20L120%20600%20L120%20205%20L98%20245%20L20%20205%20L90%2080%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M190%2040%20C230%2092%20330%2092%20370%2040%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.22)%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%2F%3E%3Csvg%20x%3D%22197.2%22%20y%3D%22217.2%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22165.6%22%20height%3D%22165.6%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpath%20d%3D%22M128%2022%20A82%2082%200%201%200%20178%20132%20A64%2064%200%201%201%20128%2022Z%22%20fill%3D%22%23ffe066%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"hoodie","name":"客製連帽上衣","summary":"胸前印製，口袋上方的位置最清楚","description":"刷毛連帽上衣。胸前可印範圍約 22 × 20 公分。","how":"可上傳圖片、加入貼圖或文字，於胸前拖曳、縮放、旋轉。","price":890,"variants":[{"name":"M","delta":0},{"name":"L","delta":0},{"name":"XL","delta":0}],"views":[{"id":"front","name":"正面","w":600,"h":680,"area":{"x":190,"y":230,"w":220,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20600%20680%22%20width%3D%22600%22%20height%3D%22680%22%3E%3Crect%20width%3D%22600%22%20height%3D%22680%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M210%2070%20C230%2010%20370%2010%20390%2070%20C380%20120%20220%20120%20210%2070%20Z%22%20fill%3D%22%23e9e9ee%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M205%2075%20C250%20125%20350%20125%20395%2075%20L500%20115%20L575%20330%20L500%20360%20L460%20250%20L460%20630%20L140%20630%20L140%20250%20L100%20360%20L25%20330%20L100%20115%20Z%22%20fill%3D%22%23f3f3f6%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M200%20470%20L400%20470%20L425%20590%20L175%20590%20Z%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M270%20118%20L262%20200%20M330%20118%20L338%20200%22%20stroke%3D%22rgba(0%2C0%2C0%2C.3)%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Crect%20x%3D%22140%22%20y%3D%22605%22%20width%3D%22320%22%20height%3D%2225%22%20fill%3D%22rgba(0%2C0%2C0%2C.06)%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20600%20680%22%20width%3D%22600%22%20height%3D%22680%22%3E%3Crect%20width%3D%22600%22%20height%3D%22680%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M210%2070%20C230%2010%20370%2010%20390%2070%20C380%20120%20220%20120%20210%2070%20Z%22%20fill%3D%22%23e9e9ee%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M205%2075%20C250%20125%20350%20125%20395%2075%20L500%20115%20L575%20330%20L500%20360%20L460%20250%20L460%20630%20L140%20630%20L140%20250%20L100%20360%20L25%20330%20L100%20115%20Z%22%20fill%3D%22%23f3f3f6%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M200%20470%20L400%20470%20L425%20590%20L175%20590%20Z%22%20fill%3D%22rgba(0%2C0%2C0%2C.05)%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M270%20118%20L262%20200%20M330%20118%20L338%20200%22%20stroke%3D%22rgba(0%2C0%2C0%2C.3)%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Crect%20x%3D%22140%22%20y%3D%22605%22%20width%3D%22320%22%20height%3D%2225%22%20fill%3D%22rgba(0%2C0%2C0%2C.06)%22%2F%3E%3Csvg%20x%3D%22228%22%20y%3D%22258%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22144%22%20height%3D%22144%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cellipse%20cx%3D%22100%22%20cy%3D%22132%22%20rx%3D%2244%22%20ry%3D%2236%22%20fill%3D%22%23b08968%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2242%22%20cy%3D%2288%22%20rx%3D%2217%22%20ry%3D%2222%22%20fill%3D%22%23b08968%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2280%22%20cy%3D%2252%22%20rx%3D%2217%22%20ry%3D%2223%22%20fill%3D%22%23b08968%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%22120%22%20cy%3D%2252%22%20rx%3D%2217%22%20ry%3D%2223%22%20fill%3D%22%23b08968%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%22158%22%20cy%3D%2288%22%20rx%3D%2217%22%20ry%3D%2222%22%20fill%3D%22%23b08968%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"phone-case","name":"客製手機殼","summary":"整面印製，鏡頭位置自動避開","description":"防摔手機殼，整面可印。左上角鏡頭開孔處無法印製，設計時請避開。","how":"可上傳圖片、加入貼圖或文字，於殼面拖曳、縮放、旋轉；鏡頭位置無法印製。","price":450,"variants":[{"name":"6.1 吋","delta":0},{"name":"6.7 吋","delta":30}],"views":[{"id":"back","name":"背面","w":90,"h":170,"area":{"x":8,"y":8,"w":74,"h":154},"zones":[{"x":4,"y":4,"width":34,"height":34}],"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2090%20170%22%20width%3D%2290%22%20height%3D%22170%22%3E%3Crect%20width%3D%2290%22%20height%3D%22170%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2274%22%20height%3D%22154%22%20rx%3D%2212%22%20fill%3D%22%23fafafa%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%2230%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%23dcdfe4%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%22.8%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2223%22%20r%3D%225%22%20fill%3D%22%239aa1ab%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2235%22%20r%3D%225%22%20fill%3D%22%239aa1ab%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2090%20170%22%20width%3D%2290%22%20height%3D%22170%22%3E%3Crect%20width%3D%2290%22%20height%3D%22170%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2274%22%20height%3D%22154%22%20rx%3D%2212%22%20fill%3D%22%23fafafa%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%2230%22%20height%3D%2230%22%20rx%3D%228%22%20fill%3D%22%23dcdfe4%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%22.8%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2223%22%20r%3D%225%22%20fill%3D%22%239aa1ab%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2235%22%20r%3D%225%22%20fill%3D%22%239aa1ab%22%2F%3E%3Csvg%20x%3D%2218.36%22%20y%3D%2258.36%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2253.28%22%20height%3D%2253.28%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpath%20d%3D%22M30%2036%20H170%20a16%2016%200%200%201%2016%2016%20V116%20a16%2016%200%200%201%20-16%2016%20H96%20L60%20172%20V132%20H30%20a16%2016%200%200%201%20-16%20-16%20V52%20a16%2016%200%200%201%2016%20-16Z%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"pillow","name":"客製抱枕","summary":"整面印製，適合大張照片","description":"方形抱枕，約 45 × 45 公分，含枕心。可印範圍約 38 × 38 公分。","how":"可上傳圖片、加入貼圖或文字，於枕面拖曳、縮放、旋轉。","price":520,"variants":[],"views":[{"id":"front","name":"正面","w":480,"h":480,"area":{"x":50,"y":50,"w":380,"h":380},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20480%20480%22%20width%3D%22480%22%20height%3D%22480%22%3E%3Crect%20width%3D%22480%22%20height%3D%22480%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M40%2060%20C140%2030%20340%2030%20440%2060%20C460%20150%20460%20330%20440%20420%20C340%20450%20140%20450%2040%20420%20C20%20330%2020%20150%2040%2060%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20480%20480%22%20width%3D%22480%22%20height%3D%22480%22%3E%3Crect%20width%3D%22480%22%20height%3D%22480%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M40%2060%20C140%2030%20340%2030%20440%2060%20C460%20150%20460%20330%20440%20420%20C340%20450%20140%20450%2040%20420%20C20%20330%2020%20150%2040%2060%20Z%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%2F%3E%3Csvg%20x%3D%22103.20000000000002%22%20y%3D%22103.20000000000002%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22273.59999999999997%22%20height%3D%22273.59999999999997%22%20viewBox%3D%220%200%20200%20200%22%3E%3Ccircle%20cx%3D%22100.0%22%20cy%3D%2254.0%22%20r%3D%2230%22%20fill%3D%22%23ffa8c5%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22139.8%22%20cy%3D%2277.0%22%20r%3D%2230%22%20fill%3D%22%23ffa8c5%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22139.8%22%20cy%3D%22123.0%22%20r%3D%2230%22%20fill%3D%22%23ffa8c5%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22100.0%22%20cy%3D%22146.0%22%20r%3D%2230%22%20fill%3D%22%23ffa8c5%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2260.2%22%20cy%3D%22123.0%22%20r%3D%2230%22%20fill%3D%22%23ffa8c5%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2260.2%22%20cy%3D%2277.0%22%20r%3D%2230%22%20fill%3D%22%23ffa8c5%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2224%22%20fill%3D%22%23ffd43b%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"keychain","name":"客製壓克力鑰匙圈","summary":"小巧好攜帶，適合頭像與寵物照","description":"透明壓克力鑰匙圈，約 5.4 × 5.8 公分。可印範圍約 4.6 × 4.6 公分。","how":"可上傳圖片、加入貼圖或文字，於吊牌拖曳、縮放、旋轉。","price":180,"variants":[],"views":[{"id":"front","name":"正面","w":70,"h":90,"area":{"x":12,"y":34,"w":46,"h":46},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2070%2090%22%20width%3D%2270%22%20height%3D%2290%22%3E%3Crect%20width%3D%2270%22%20height%3D%2290%22%20fill%3D%22%23f4efe6%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2211%22%20r%3D%228%22%20fill%3D%22none%22%20stroke%3D%22%23b9bcc2%22%20stroke-width%3D%222.5%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2217%22%20width%3D%226%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23b9bcc2%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%2225%22%20width%3D%2254%22%20height%3D%2258%22%20rx%3D%2210%22%20fill%3D%22%23fff%22%20stroke%3D%22%23c9d3da%22%20stroke-width%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2230%22%20r%3D%222%22%20fill%3D%22%23f4efe6%22%20stroke%3D%22%23c9d3da%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2070%2090%22%20width%3D%2270%22%20height%3D%2290%22%3E%3Crect%20width%3D%2270%22%20height%3D%2290%22%20fill%3D%22%23f4efe6%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2211%22%20r%3D%228%22%20fill%3D%22none%22%20stroke%3D%22%23b9bcc2%22%20stroke-width%3D%222.5%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2217%22%20width%3D%226%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23b9bcc2%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%2225%22%20width%3D%2254%22%20height%3D%2258%22%20rx%3D%2210%22%20fill%3D%22%23fff%22%20stroke%3D%22%23c9d3da%22%20stroke-width%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2230%22%20r%3D%222%22%20fill%3D%22%23f4efe6%22%20stroke%3D%22%23c9d3da%22%20stroke-width%3D%22.8%22%2F%3E%3Csvg%20x%3D%2218.44%22%20y%3D%2240.44%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2233.12%22%20height%3D%2233.12%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpolygon%20points%3D%22116%2C16%2044%2C112%2092%2C112%2076%2C184%20156%2C82%20106%2C82%22%20fill%3D%22%23ffd43b%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"mousepad","name":"客製滑鼠墊","summary":"整面印製，桌面上的專屬風景","description":"橡膠底布面滑鼠墊，約 26 × 20 公分。可印範圍約 25 × 19 公分。","how":"可上傳圖片、加入貼圖或文字，於墊面拖曳、縮放、旋轉。","price":280,"variants":[],"views":[{"id":"front","name":"正面","w":280,"h":230,"area":{"x":15,"y":20,"w":250,"h":190},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20280%20230%22%20width%3D%22280%22%20height%3D%22230%22%3E%3Crect%20width%3D%22280%22%20height%3D%22230%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2219%22%20width%3D%22260%22%20height%3D%22200%22%20rx%3D%2214%22%20fill%3D%22%232f2f33%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2215%22%20width%3D%22260%22%20height%3D%22200%22%20rx%3D%2214%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20280%20230%22%20width%3D%22280%22%20height%3D%22230%22%3E%3Crect%20width%3D%22280%22%20height%3D%22230%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2219%22%20width%3D%22260%22%20height%3D%22200%22%20rx%3D%2214%22%20fill%3D%22%232f2f33%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2215%22%20width%3D%22260%22%20height%3D%22200%22%20rx%3D%2214%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3Csvg%20x%3D%2271.60000000000001%22%20y%3D%2246.60000000000001%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22136.79999999999998%22%20height%3D%22136.79999999999998%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpath%20d%3D%22M54%20150%20a34%2034%200%200%201%204%20-68%20a46%2046%200%200%201%2088%20-8%20a38%2038%200%200%201%206%2076Z%22%20fill%3D%22%23e7f5ff%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"coaster","name":"客製杯墊","summary":"圓形吸水杯墊，可單片訂製","description":"圓形陶瓷吸水杯墊，直徑約 10 公分。可印範圍為中央約 7 × 7 公分。","how":"可上傳圖片、加入貼圖或文字，於杯墊中央拖曳、縮放、旋轉。","price":150,"variants":[],"views":[{"id":"front","name":"正面","w":120,"h":120,"area":{"x":25,"y":25,"w":70,"h":70},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%20width%3D%22120%22%20height%3D%22120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2262%22%20r%3D%2252%22%20fill%3D%22%23d9c7a3%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2252%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%20width%3D%22120%22%20height%3D%22120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20fill%3D%22%23f4efe6%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2262%22%20r%3D%2252%22%20fill%3D%22%23d9c7a3%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2252%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221%22%2F%3E%3Csvg%20x%3D%2234.8%22%20y%3D%2234.8%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2250.4%22%20height%3D%2250.4%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpolygon%20points%3D%22100.0%2C20.0%20121.2%2C74.9%20179.9%2C78.0%20134.2%2C115.1%20149.4%2C172.0%20100.0%2C140.0%2050.6%2C172.0%2065.8%2C115.1%2020.1%2C78.0%2078.8%2C74.9%22%20fill%3D%22%23ffd43b%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"puzzle","name":"客製拼圖","summary":"將照片製成拼圖，適合送禮","description":"紙質拼圖，約 29 × 20 公分，附收納盒。整面可印。","how":"可上傳圖片、加入貼圖或文字，於拼圖面拖曳、縮放、旋轉；建議使用橫式照片。","price":420,"variants":[{"name":"40 片","delta":0},{"name":"120 片","delta":60}],"views":[{"id":"front","name":"正面","w":310,"h":220,"area":{"x":10,"y":10,"w":290,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20310%20220%22%20width%3D%22310%22%20height%3D%22220%22%3E%3Crect%20width%3D%22310%22%20height%3D%22220%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22290%22%20height%3D%22200%22%20rx%3D%223%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.1)%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M82.5%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M155%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M227.5%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M10%2076.7%20H70%20q7%20-10%2014%200%20H220%20q7%2010%2014%200%20H300%22%2F%3E%3Cpath%20d%3D%22M10%20143.3%20H70%20q7%20-10%2014%200%20H220%20q7%2010%2014%200%20H300%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20310%20220%22%20width%3D%22310%22%20height%3D%22220%22%3E%3Crect%20width%3D%22310%22%20height%3D%22220%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%22290%22%20height%3D%22200%22%20rx%3D%223%22%20fill%3D%22%23fff%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.1)%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M82.5%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M155%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M227.5%2010%20V70%20q10%207%200%2014%20V136%20q-10%207%200%2014%20V210%22%2F%3E%3Cpath%20d%3D%22M10%2076.7%20H70%20q7%20-10%2014%200%20H220%20q7%2010%2014%200%20H300%22%2F%3E%3Cpath%20d%3D%22M10%20143.3%20H70%20q7%20-10%2014%200%20H220%20q7%2010%2014%200%20H300%22%2F%3E%3C%2Fg%3E%3Csvg%20x%3D%2283%22%20y%3D%2238%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22144%22%20height%3D%22144%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cline%20x1%3D%22100.0%22%20y1%3D%2244.0%22%20x2%3D%22100.0%22%20y2%3D%2224.0%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%22139.6%22%20y1%3D%2260.4%22%20x2%3D%22153.7%22%20y2%3D%2246.3%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%22156.0%22%20y1%3D%22100.0%22%20x2%3D%22176.0%22%20y2%3D%22100.0%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%22139.6%22%20y1%3D%22139.6%22%20x2%3D%22153.7%22%20y2%3D%22153.7%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%22100.0%22%20y1%3D%22156.0%22%20x2%3D%22100.0%22%20y2%3D%22176.0%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%2260.4%22%20y1%3D%22139.6%22%20x2%3D%2246.3%22%20y2%3D%22153.7%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%2244.0%22%20y1%3D%22100.0%22%20x2%3D%2224.0%22%20y2%3D%22100.0%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%2260.4%22%20y1%3D%2260.4%22%20x2%3D%2246.3%22%20y2%3D%2246.3%22%20stroke%3D%22%23f59f00%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2242%22%20fill%3D%22%23ffd43b%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"pencil-case","name":"客製帆布筆袋","summary":"拉鍊筆袋，可印姓名與小圖案","description":"帆布拉鍊筆袋，約 22 × 9.5 公分。可印範圍約 18 × 6.5 公分。","how":"可上傳圖片、加入貼圖或文字，於袋面拖曳、縮放、旋轉。","price":260,"variants":[],"views":[{"id":"front","name":"正面","w":240,"h":130,"area":{"x":30,"y":46,"w":180,"h":65},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20130%22%20width%3D%22240%22%20height%3D%22130%22%3E%3Crect%20width%3D%22240%22%20height%3D%22130%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2224%22%20width%3D%22220%22%20height%3D%2296%22%20rx%3D%229%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M14%2036%20H226%22%20stroke%3D%22%238a8f98%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%223%202%22%2F%3E%3Crect%20x%3D%22200%22%20y%3D%2230%22%20width%3D%2220%22%20height%3D%2212%22%20rx%3D%223%22%20fill%3D%22%23b9bcc2%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20130%22%20width%3D%22240%22%20height%3D%22130%22%3E%3Crect%20width%3D%22240%22%20height%3D%22130%22%20fill%3D%22%23f4efe6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2224%22%20width%3D%22220%22%20height%3D%2296%22%20rx%3D%229%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M14%2036%20H226%22%20stroke%3D%22%238a8f98%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%223%202%22%2F%3E%3Crect%20x%3D%22200%22%20y%3D%2230%22%20width%3D%2220%22%20height%3D%2212%22%20rx%3D%223%22%20fill%3D%22%23b9bcc2%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%22.8%22%2F%3E%3Csvg%20x%3D%2296.6%22%20y%3D%2255.1%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2246.8%22%20height%3D%2246.8%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpath%20d%3D%22M34%20166%20C30%2070%2096%2026%20170%2030%20C174%20104%20130%20170%2034%20166Z%22%20fill%3D%22%2369db7c%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M34%20166%20C74%20126%20110%2090%20150%2050%22%20fill%3D%22none%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"drawstring-bag","name":"客製束口袋","summary":"輕便收納袋，可印於袋身中央","description":"棉質束口袋，約 24 × 31 公分。可印範圍約 16 × 20 公分。","how":"可上傳圖片、加入貼圖或文字，於袋身拖曳、縮放、旋轉。","price":290,"variants":[],"views":[{"id":"front","name":"正面","w":320,"h":420,"area":{"x":80,"y":140,"w":160,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20420%22%20width%3D%22320%22%20height%3D%22420%22%3E%3Crect%20width%3D%22320%22%20height%3D%22420%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M70%2060%20C40%2020%20110%2040%20100%2062%20M250%2060%20C280%2020%20210%2040%20220%2062%22%20fill%3D%22none%22%20stroke%3D%22%238a6f4d%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M70%2055%20C110%2075%20210%2075%20250%2055%20L262%2085%20C290%20180%20292%20330%20280%20395%20L40%20395%20C28%20330%2030%20180%2058%2085%20Z%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M60%2088%20C110%20104%20210%20104%20260%2088%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.18)%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%226%205%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20420%22%20width%3D%22320%22%20height%3D%22420%22%3E%3Crect%20width%3D%22320%22%20height%3D%22420%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M70%2060%20C40%2020%20110%2040%20100%2062%20M250%2060%20C280%2020%20210%2040%20220%2062%22%20fill%3D%22none%22%20stroke%3D%22%238a6f4d%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M70%2055%20C110%2075%20210%2075%20250%2055%20L262%2085%20C290%20180%20292%20330%20280%20395%20L40%20395%20C28%20330%2030%20180%2058%2085%20Z%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M60%2088%20C110%20104%20210%20104%20260%2088%22%20fill%3D%22none%22%20stroke%3D%22rgba(0%2C0%2C0%2C.18)%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%226%205%22%2F%3E%3Csvg%20x%3D%22102.4%22%20y%3D%22182.4%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22115.19999999999999%22%20height%3D%22115.19999999999999%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpolygon%20points%3D%2228%2C150%2028%2C62%2068%2C100%20100%2C44%20132%2C100%20172%2C62%20172%2C150%22%20fill%3D%22%23fcc419%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2258%22%20r%3D%229%22%20fill%3D%22%23ff6b81%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2240%22%20r%3D%229%22%20fill%3D%22%234dabf7%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22172%22%20cy%3D%2258%22%20r%3D%229%22%20fill%3D%22%23ff6b81%22%20stroke%3D%22%233b2f2f%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"},{"slug":"apron","name":"客製圍裙","summary":"胸前印製，適合店名與手繪圖案","description":"帆布工作圍裙，附口袋與可調頸帶。胸前可印範圍約 20 × 20 公分。","how":"可上傳圖片、加入貼圖或文字，於胸前拖曳、縮放、旋轉。","price":480,"variants":[],"views":[{"id":"front","name":"正面","w":620,"h":820,"area":{"x":210,"y":240,"w":200,"h":200},"url":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20620%20820%22%20width%3D%22620%22%20height%3D%22820%22%3E%3Crect%20width%3D%22620%22%20height%3D%22820%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M245%20110%20C250%2020%20370%2020%20375%20110%22%20fill%3D%22none%22%20stroke%3D%22%23c9b48f%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M130%20330%20L30%20370%20M490%20330%20L590%20370%22%20stroke%3D%22%23c9b48f%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M230%20100%20L390%20100%20C400%20230%20440%20300%20500%20330%20L500%20780%20L120%20780%20L120%20330%20C180%20300%20220%20230%20230%20100%20Z%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%22210%22%20y%3D%22520%22%20width%3D%22200%22%20height%3D%22150%22%20rx%3D%226%22%20fill%3D%22rgba(0%2C0%2C0%2C.04)%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"}],"cover":"data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20620%20820%22%20width%3D%22620%22%20height%3D%22820%22%3E%3Crect%20width%3D%22620%22%20height%3D%22820%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M245%20110%20C250%2020%20370%2020%20375%20110%22%20fill%3D%22none%22%20stroke%3D%22%23c9b48f%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M130%20330%20L30%20370%20M490%20330%20L590%20370%22%20stroke%3D%22%23c9b48f%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M230%20100%20L390%20100%20C400%20230%20440%20300%20500%20330%20L500%20780%20L120%20780%20L120%20330%20C180%20300%20220%20230%20230%20100%20Z%22%20fill%3D%22%23f3ead8%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%22210%22%20y%3D%22520%22%20width%3D%22200%22%20height%3D%22150%22%20rx%3D%226%22%20fill%3D%22rgba(0%2C0%2C0%2C.04)%22%20stroke%3D%22rgba(0%2C0%2C0%2C.14)%22%20stroke-width%3D%222%22%2F%3E%3Csvg%20x%3D%22238%22%20y%3D%22268%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22144%22%20height%3D%22144%22%20viewBox%3D%220%200%20200%20200%22%3E%3Cpath%20d%3D%22M24%20150%20A76%2076%200%200%201%20176%20150%22%20fill%3D%22none%22%20stroke%3D%22%23ff6b6b%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22butt%22%2F%3E%3Cpath%20d%3D%22M38%20150%20A62%2062%200%200%201%20162%20150%22%20fill%3D%22none%22%20stroke%3D%22%23ffa94d%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22butt%22%2F%3E%3Cpath%20d%3D%22M52%20150%20A48%2048%200%200%201%20148%20150%22%20fill%3D%22none%22%20stroke%3D%22%23ffd43b%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22butt%22%2F%3E%3Cpath%20d%3D%22M66%20150%20A34%2034%200%200%201%20134%20150%22%20fill%3D%22none%22%20stroke%3D%22%2369db7c%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22butt%22%2F%3E%3Cpath%20d%3D%22M80%20150%20A20%2020%200%200%201%20120%20150%22%20fill%3D%22none%22%20stroke%3D%22%234dabf7%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22butt%22%2F%3E%3C%2Fsvg%3E%3C%2Fsvg%3E"}];
+CATALOG.forEach((c) => files.set(`cover-${c.slug}`, c.cover));
 CATALOG.forEach((c) => c.views.forEach((v) => files.set(`blank-${c.slug}-${v.id}`, v.url)));
+const coverOf = (p) => files.get(`cover-${p.id}`) || blankOf(p);
 const blankOf = (p, variantId, i = 0) => files.get(p.id === "tote" ? (variantId === "black" ? "blank-black" : "blank-ivory") : p.views[i].blankFileId);
 
 const area = (id) => ({ id, x: 70, y: 120, widthMm: 240, heightMm: 260, bleedMm: 3, minDpi: 150, printDpi: 300, noPrintZones: [] });
-const FONTS = [
-  { id: "sans", name: "黑體", css: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif' },
-  { id: "serif", name: "明體", css: '"Noto Serif TC","PMingLiU","Songti TC",serif' },
-  { id: "round", name: "圓體", css: '"Arial Rounded MT Bold","Yuanti TC",sans-serif' },
-  { id: "hand", name: "手寫", css: '"Kaiti TC","DFKai-SB","BiauKai",cursive' },
-];
+const FONTS = [{"id":"sans","name":"黑體","css":"\"Noto Sans TC\",\"PingFang TC\",\"Microsoft JhengHei\",sans-serif"},{"id":"serif","name":"明體","css":"\"Noto Serif TC\",\"PMingLiU\",\"Songti TC\",serif"},{"id":"round","name":"圓體","css":"\"Huninn\",\"Yuanti TC\",\"Noto Sans TC\",sans-serif"},{"id":"hand","name":"手寫楷體","css":"\"LXGW WenKai TC\",\"Kaiti TC\",\"DFKai-SB\",cursive"},{"id":"pacifico","name":"Pacifico","css":"\"Pacifico\",\"LXGW WenKai TC\",cursive","latin":true},{"id":"lobster","name":"Lobster","css":"\"Lobster\",\"Huninn\",cursive","latin":true},{"id":"dancing","name":"Dancing Script","css":"\"Dancing Script\",\"LXGW WenKai TC\",cursive","latin":true},{"id":"bebas","name":"Bebas Neue","css":"\"Bebas Neue\",\"Noto Sans TC\",sans-serif","latin":true},{"id":"abril","name":"Abril Fatface","css":"\"Abril Fatface\",\"Noto Serif TC\",serif","latin":true},{"id":"marker","name":"Permanent Marker","css":"\"Permanent Marker\",\"Huninn\",cursive","latin":true},{"id":"pixel","name":"Press Start 2P","css":"\"Press Start 2P\",\"Noto Sans TC\",monospace","latin":true}];
+const SHAPES = [{"id":"rect","name":"方形","d":"M0 0 L100 0 L100 100 L0 100 Z"},{"id":"rounded","name":"圓角","d":"","mask":true},{"id":"circle","name":"圓形","d":"M50 0 C77.61 0 100 22.39 100 50 C100 77.61 77.61 100 50 100 C22.39 100 0 77.61 0 50 C0 22.39 22.39 0 50 0 Z","mask":true},{"id":"heart","name":"愛心","d":"M50 96 C18 72 0 52 0 29 C0 12 12 3 26 3 C37 3 46 9 50 19 C54 9 63 3 74 3 C88 3 100 12 100 29 C100 52 82 72 50 96 Z","mask":true},{"id":"star","name":"星形","d":"M50 0 L62.34 33.01 L97.55 34.55 L69.97 56.49 L79.39 90.45 L50 71 L20.61 90.45 L30.03 56.49 L2.45 34.55 L37.66 33.01 Z","mask":true},{"id":"hexagon","name":"六角形","d":"M50 0 L93.3 25 L93.3 75 L50 100 L6.7 75 L6.7 25 Z","mask":true},{"id":"flower","name":"花形","d":"M33 20.56 C22 1.5 39.4 0.11 50 0 C60.6 0.11 78 1.5 67 20.56 C78 1.5 87.9 15.87 93.3 25 C98.5 34.24 106 50 84 50 C106 50 98.5 65.76 93.3 75 C87.9 84.13 78 98.5 67 79.44 C78 98.5 60.6 99.89 50 100 C39.4 99.89 22 98.5 33 79.44 C22 98.5 12.1 84.13 6.7 75 C1.5 65.76 -6 50 16 50 C-6 50 1.5 34.24 6.7 25 C12.1 15.87 22 1.5 33 20.56 Z","mask":true},{"id":"burst","name":"爆炸","d":"M50 0 L58.68 11.98 L71.69 4.95 L74.32 19.51 L89.09 18.83 L85.14 33.08 L98.75 38.87 L89 50 L98.75 61.13 L85.14 66.92 L89.09 81.17 L74.32 80.49 L71.69 95.05 L58.68 88.02 L50 100 L41.32 88.02 L28.31 95.05 L25.68 80.49 L10.91 81.17 L14.86 66.92 L1.25 61.13 L11 50 L1.25 38.87 L14.86 33.08 L10.91 18.83 L25.68 19.51 L28.31 4.95 L41.32 11.98 Z","mask":true},{"id":"diamond","name":"菱形","d":"M50 0 L100 50 L50 100 L0 50 Z","mask":true},{"id":"arch","name":"拱門","d":"M0 100 L0 50 C0 22.39 22.39 0 50 0 C77.61 0 100 22.39 100 50 L100 100 Z","mask":true},{"id":"triangle","name":"三角形","d":"M50 0 L100 100 L0 100 Z"},{"id":"bubble","name":"對話框","d":"M12 0 L88 0 C95 0 100 5 100 12 L100 64 C100 71 95 76 88 76 L46 76 L22 100 L24 76 L12 76 C5 76 0 71 0 64 L0 12 C0 5 5 0 12 0 Z"},{"id":"ribbon","name":"緞帶","d":"M0 0 L100 0 L88 50 L100 100 L0 100 L12 50 Z"},{"id":"arrow","name":"箭頭","d":"M0 32 L58 32 L58 0 L100 50 L58 100 L58 68 L0 68 Z"}];
+const TEMPLATES = [{"id":"photo-caption","name":"照片加標題","category":"照片","items":[{"t":"slot","shape":"rounded","cx":50,"cy":40,"w":84,"h":72},{"t":"text","text":"我們的日常","font":"round","color":"#1f2937","cx":50,"cy":88,"w":80,"h":15}]},{"id":"heart-photo","name":"愛心照片","category":"照片","items":[{"t":"slot","shape":"heart","cx":50,"cy":42,"w":78,"h":78},{"t":"text","text":"Love you","font":"pacifico","color":"#c2255c","cx":50,"cy":91,"w":70,"h":18}]},{"id":"four-photos","name":"四格照片","category":"照片","items":[{"t":"slot","shape":"rect","cx":26,"cy":26,"w":46,"h":46},{"t":"slot","shape":"rect","cx":74,"cy":26,"w":46,"h":46},{"t":"slot","shape":"rect","cx":26,"cy":74,"w":46,"h":46},{"t":"slot","shape":"rect","cx":74,"cy":74,"w":46,"h":46}]},{"id":"photo-strip","name":"三連拍","category":"照片","items":[{"t":"shape","shape":"rect","fill":"#1f2937","cx":50,"cy":50,"w":40,"h":100},{"t":"slot","shape":"rect","cx":50,"cy":18,"w":34,"h":27},{"t":"slot","shape":"rect","cx":50,"cy":47,"w":34,"h":27},{"t":"slot","shape":"rect","cx":50,"cy":76,"w":34,"h":27},{"t":"text","text":"2026.12.24","font":"bebas","color":"#ffffff","cx":50,"cy":95,"w":32,"h":8}]},{"id":"pet-name","name":"寵物名牌","category":"寵物","items":[{"t":"slot","shape":"circle","cx":50,"cy":38,"w":74,"h":74},{"t":"shape","shape":"ribbon","fill":"#b45309","cx":50,"cy":84,"w":92,"h":22},{"t":"text","text":"小虎","font":"round","color":"#ffffff","cx":50,"cy":84,"w":60,"h":19}]},{"id":"round-badge","name":"圓形徽章","category":"標誌","items":[{"t":"shape","shape":"circle","fill":"#fff7ed","strokeColor":"#7c2d12","strokePct":2.5,"cx":50,"cy":50,"w":100,"h":100},{"t":"text","text":"HANDMADE STUDIO","font":"bebas","color":"#7c2d12","cx":50,"cy":28,"w":84,"h":40,"bend":0.5,"letterSpacing":0.08},{"t":"shape","shape":"star","fill":"#ea580c","cx":50,"cy":54,"w":24,"h":24},{"t":"text","text":"手作工作室","font":"serif","color":"#7c2d12","cx":50,"cy":78,"w":54,"h":13}]},{"id":"team-number","name":"隊名背號","category":"標誌","items":[{"t":"text","text":"TIGERS","font":"abril","color":"#1d4ed8","cx":50,"cy":20,"w":92,"h":36,"bend":0.22,"letterSpacing":0.04},{"t":"text","text":"24","font":"abril","color":"#1d4ed8","strokeColor":"#fbbf24","strokeEm":0.05,"cx":50,"cy":66,"w":90,"h":68}]},{"id":"big-slogan","name":"大字標語","category":"文字","items":[{"t":"text","text":"慢慢來\n比較快","font":"sans","color":"#111827","bold":true,"lineHeight":1.15,"cx":50,"cy":44,"w":92,"h":76},{"t":"shape","shape":"rect","fill":"#b45309","cx":50,"cy":90,"w":60,"h":4}]},{"id":"bubble-talk","name":"對話框","category":"文字","items":[{"t":"shape","shape":"bubble","fill":"#fef08a","strokeColor":"#1f2937","strokePct":2,"cx":50,"cy":50,"w":96,"h":80},{"t":"text","text":"今天也要\n好好吃飯","font":"hand","color":"#1f2937","cx":50,"cy":41,"w":74,"h":44}]},{"id":"birthday","name":"生日快樂","category":"節日","items":[{"t":"shape","shape":"burst","fill":"#fda4af","cx":50,"cy":50,"w":100,"h":100},{"t":"text","text":"Happy Birthday","font":"lobster","color":"#ffffff","strokeColor":"#9f1239","strokeEm":0.06,"cx":50,"cy":41,"w":72,"h":24},{"t":"text","text":"生日快樂","font":"round","color":"#9f1239","cx":50,"cy":64,"w":50,"h":16}]},{"id":"anniversary","name":"紀念日","category":"節日","items":[{"t":"slot","shape":"arch","cx":50,"cy":38,"w":60,"h":76},{"t":"text","text":"Our Day","font":"dancing","color":"#7c2d12","cx":50,"cy":85,"w":60,"h":17},{"t":"text","text":"2026.12.24","font":"serif","color":"#7c2d12","cx":50,"cy":97,"w":36,"h":8}]},{"id":"polaroid","name":"拍立得","category":"照片","items":[{"t":"shape","shape":"rect","fill":"#ffffff","strokeColor":"#d1d5db","strokePct":0.8,"cx":50,"cy":50,"w":78,"h":96,"rot":356},{"t":"slot","shape":"rect","cx":49.3,"cy":41,"w":68,"h":68,"rot":356},{"t":"text","text":"旅行的一天","font":"hand","color":"#374151","cx":52.6,"cy":87,"w":56,"h":13,"rot":356}]}];
+DSDraw.init({ shapes: SHAPES, fonts: FONTS });
 const S = {
   vendors: [
     { id: "v1", name: "大印刷廠", contact: "02-0000-0000（範例）", format: "png", dpi: 300, bleed: "", fields: ["position", "name", "color", "glyph", "charm"], active: true },
@@ -3157,11 +4090,13 @@ function checkLayers(a, layers, viewName) {
   const out = [], o = { x: -a.bleedMm, y: -a.bleedMm, w: a.widthMm + 2 * a.bleedMm, h: a.heightMm + 2 * a.bleedMm };
   const op = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
   for (const l of layers) {
+    if (l.slot) { out.push({ level: "error", message: `${viewName}：版型的照片位置尚未放入照片；請放入照片，或刪除該位置。` }); continue; }
     const c = corners(l);
+    if (l.tile) continue;
     if (!overlap(c, op)) { out.push({ level: "error", message: `${viewName}：此圖層完全位於可印刷範圍之外。` }); continue; }
     if (!c.every((p) => p.x >= o.x - 1e-6 && p.y >= o.y - 1e-6 && p.x <= o.x + o.w + 1e-6 && p.y <= o.y + o.h + 1e-6)) out.push({ level: "warning", message: `${viewName}：部分內容超出可印刷範圍，超出部分不會印製。` });
     for (const z of a.noPrintZones) if (overlap(c, [{ x: z.x, y: z.y }, { x: z.x + z.width, y: z.y }, { x: z.x + z.width, y: z.y + z.height }, { x: z.x, y: z.y + z.height }])) { out.push({ level: "error", message: `${viewName}：內容與禁印區重疊，請移開。` }); break; }
-    if (l.type === "image") { const dpi = Math.min(l.pixelWidth / (l.widthMm / 25.4), l.pixelHeight / (l.heightMm / 25.4)); if (dpi < a.minDpi) out.push({ level: "warning", message: `${viewName}：圖片放大後解析度不足，印製後可能模糊（約 ${Math.floor(dpi)} dpi）。` }); }
+    if (l.type === "image") { const dpi = Math.min((l.pixelWidth * (l.crop?.width ?? 1)) / (l.widthMm / 25.4), (l.pixelHeight * (l.crop?.height ?? 1)) / (l.heightMm / 25.4)); if (dpi < a.minDpi) out.push({ level: "warning", message: `${viewName}：圖片放大後解析度不足，印製後可能模糊（約 ${Math.floor(dpi)} dpi）。` }); }
   }
   return out;
 }
@@ -3171,7 +4106,7 @@ function priceOf(p, doc, variantId) {
   if (p.variants.length) { const v = p.variants.find((x) => x.id === variantId); if (!v) issues.push({ level: "error", message: "請先選擇款式。" }); else unit += v.delta; }
   if (p.mode === "print") {
     let n = 0;
-    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length; issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
+    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length + (vd.background ? 1 : 0); issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
     if (!n) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
     return { price: unit, issues, beads: null };
   }
@@ -3218,6 +4153,11 @@ window.fetch = async (url, init = {}) => {
   return reply({ error: "not_found" }, 404);
 };
 
+const loadImg = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+async function loadAll(vd) {
+  await Promise.all(vd.layers.filter((l) => l.type === "text").map((l) => DSDraw.loadFont(l)));
+  return new Map(await Promise.all(vd.layers.filter((l) => l.type === "image").map(async (l) => [l.assetId, await loadImg(files.get(l.assetId))])));
+}
 // 購物車縮圖：在瀏覽器把設計畫在白胚上（正式系統是伺服器畫）
 async function thumbOf(p, doc, variantId) {
   const c = document.createElement("canvas");
@@ -3227,18 +4167,12 @@ async function thumbOf(p, doc, variantId) {
     doc.slots.forEach((s, i) => { const a = -Math.PI / 2 - (i / n) * Math.PI * 2; g.beginPath(); g.arc(100 + 75 * Math.cos(a), 100 + 75 * Math.sin(a), Math.min(11, Math.max(4, 235 / n)), 0, 7); g.fillStyle = part(s.beadId)?.color || "#ccc"; g.fill(); g.strokeStyle = "#6b5b45"; g.stroke(); });
     return c.toDataURL();
   }
-  const v = p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
-  const g = c.getContext("2d");
-  const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
-  const blank = await load(blankOf(p, variantId));
+  const used = (v) => doc.views.find((x) => x.viewId === v.id && (x.layers.length || x.background));
+  const v = p.views.find(used) || p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
+  const g = c.getContext("2d"), a = v.printArea, vd = used(v);
+  const blank = await loadImg(blankOf(p, variantId, p.views.indexOf(v)));
   if (blank) g.drawImage(blank, 0, 0, c.width, c.height);
-  const a = v.printArea;
-  for (const l of doc.views.find((x) => x.viewId === v.id)?.layers || []) {
-    const src = l.type === "image" ? files.get(l.assetId) : files.get(l.rasterAssetId);
-    const img = src && (await load(src)); if (!img) continue;
-    g.save(); g.translate((a.x + l.cx) * k, (a.y + l.cy) * k); g.rotate((l.rotationDeg * Math.PI) / 180); g.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); g.globalAlpha = l.opacity;
-    g.drawImage(img, (-l.widthMm / 2) * k, (-l.heightMm / 2) * k, l.widthMm * k, l.heightMm * k); g.restore();
-  }
+  if (vd) { const imgs = await loadAll(vd); g.save(); g.translate(a.x * k, a.y * k); g.beginPath(); g.rect(0, 0, a.widthMm * k, a.heightMm * k); g.clip(); DSDraw.view(g, vd, k, a, (id) => imgs.get(id), { print: true }); g.restore(); }
   return c.toDataURL();
 }
 
@@ -3262,13 +4196,13 @@ const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = 
 
 // ───────── 買家頁面 ─────────
 const R = {};
-R.home = () => show(frame("shop", "home", "", `<section class="pt-hero"><div><h1>上傳圖片，製作專屬於您的客製商品</h1><p>選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div></section>
-  <div class="pt-grid">${S.products.filter((p) => p.active).map((p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${p.mode === "print" ? `<img src="${blankOf(p)}" alt="">` : beadsArt()}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`).join("")}</div>`));
+R.home = () => show(frame("shop", "home", "", `<section class="pt-hero"><div><h1>上傳圖片，製作專屬於您的客製商品</h1><p>選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div></section><ol class="ds-steps"><li><b>選擇商品</b><span>挑選款式與尺寸</span></li><li><b>線上設計</b><span>照片、文字、版型自由編排</span></li><li><b>下單製作</b><span>工廠製作後寄送到府或門市</span></li></ol>
+  <div class="pt-grid">${S.products.filter((p) => p.active).map((p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${p.mode === "print" ? `<img src="${coverOf(p)}" alt="">` : beadsArt()}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`).join("")}</div>`));
 function beadsArt() { const c = ["#f9c6d0", "#eef2f7", "#9b6dc6", "#eef2f7", "#d4a017"]; return `<svg viewBox="0 0 200 150" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return `<circle cx="${100 + 55 * Math.cos(a)}" cy="${75 + 55 * Math.sin(a)}" r="9" fill="${c[i % 5]}" stroke="#6b5b45"/>`; }).join("")}</svg>`; }
 
 function productPage(p) {
   return show(frame("shop", "home", `<a href="#home">商品</a> › ${esc(p.name)}`, `<div class="pt-two">
-    <div class="pt-gallery">${p.mode === "print" ? `<img src="${blankOf(p)}" alt="">` : beadsArt()}</div>
+    <div class="pt-gallery">${p.mode === "print" ? `<img src="${coverOf(p)}" alt="">` : beadsArt()}</div>
     <div><h1 class="ds-h1">${esc(p.name)}</h1><div class="pt-price fs-5 mb-2">${money(p.price)} <small class="text-muted">起</small></div>
       <p class="text-muted">${p.mode === "print" ? esc(p.how || "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。") : "可逐顆挑選珠子並排列順序，加入字母珠、選擇手圍，亦可於吊牌放置照片。"}</p>
       <p>${esc(p.desc)}</p>
@@ -3303,7 +4237,7 @@ R.design = () => {
     doc: d.doc,
     config: p.mode === "print" ? { views, editor: { allowUpload: true, fonts: FONTS, filters: ["grayscale", "sepia", "brightness", "contrast", "saturation"], maxUploadMb: 4 } } : p.cfg,
     parts: S.parts.filter((x) => x.active).map((x) => ({ ...x, soldOut: x.stock === 0 })),
-    stickers: S.stickers.filter((x) => x.active),
+    stickers: S.stickers.filter((x) => x.active), shapes: SHAPES, templates: TEMPLATES,
   };
   (p.mode === "print" ? window.__dsMountPrint : window.__dsMountBeads)();
 };
@@ -3449,17 +4383,12 @@ async function makePrint(key) {
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
   const p = product(it.pid), parts = [];
   for (const vd of it.doc.views) {
-    if (!vd.layers.length) continue;
+    if (!vd.layers.length && !vd.background) continue;
     const pv = p.views.find((x) => x.id === vd.viewId), a = pv.printArea, k = dpi / 25.4;
     const c = document.createElement("canvas"); c.width = Math.round((a.widthMm + 2 * a.bleedMm) * k); c.height = Math.round((a.heightMm + 2 * a.bleedMm) * k);
     const g = c.getContext("2d");
-    for (const l of vd.layers) {
-      const img = await new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = files.get(l.type === "image" ? l.assetId : l.rasterAssetId); });
-      if (!img) continue;
-      g.save(); g.translate((l.cx + a.bleedMm) * k, (l.cy + a.bleedMm) * k); g.rotate((l.rotationDeg * Math.PI) / 180); g.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); g.globalAlpha = l.opacity;
-      if (l.type === "image" && l.filters?.length) g.filter = l.filters.map((f) => f.kind === "grayscale" ? "grayscale(1)" : f.kind === "sepia" ? "sepia(1)" : f.kind === "brightness" ? `brightness(${f.value})` : f.kind === "contrast" ? `contrast(${f.value})` : `saturate(${f.value})`).join(" ");
-      g.drawImage(img, (-l.widthMm / 2) * k, (-l.heightMm / 2) * k, l.widthMm * k, l.heightMm * k); g.restore();
-    }
+    const imgs = await loadAll(vd); g.translate(a.bleedMm * k, a.bleedMm * k);
+    DSDraw.view(g, vd, k, a, (id) => imgs.get(id), { print: true, max: 4000 });
     parts.push({ name: pv.name, url: c.toDataURL("image/png"), w: c.width, h: c.height });
   }
   o.events.push([now(), "管理員", "產生印刷檔"]);

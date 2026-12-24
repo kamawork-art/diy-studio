@@ -3,3 +3,6 @@ export * from "./types.js";
 export * from "./geometry.js";
 export * from "./beads.js";
 export * from "./validate.js";
+export * from "./shapes.js";
+export * from "./templates.js";
+export * from "./filters.js";

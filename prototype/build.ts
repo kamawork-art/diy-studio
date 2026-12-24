@@ -6,7 +6,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 import { SAMPLE_STICKERS } from "../src/sample-stickers.js";
-import { SAMPLE_PRODUCTS } from "../src/sample-products.js";
+import { FONTS } from "../src/product.js";
+import { SHAPES, TEMPLATES } from "../shared/diy-customizer/src/index.js";
+import { coverSvg, SAMPLE_PRODUCTS } from "../src/sample-products.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), "utf8");
@@ -22,16 +24,18 @@ const stickers = await Promise.all(
   }),
 );
 
-const catalog = SAMPLE_PRODUCTS.map((p) => ({ ...p, views: p.views.map(({ svg, ...v }) => ({ ...v, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` })) }));
+const catalog = SAMPLE_PRODUCTS.map((p, i) => ({ ...p, cover: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(coverSvg(p, i))}`, views: p.views.map(({ svg, ...v }) => ({ ...v, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` })) }));
 
 const parts: Record<string, string> = {
   "/*__THEME__*/": read("public/kama-theme.css"),
   "/*__SHOP__*/": read("public/diy-studio.css"),
   "/*__SITE__*/": read("public/site.js"),
   "/*__CUTOUT__*/": read("public/cutout.js"),
+  "/*__QR__*/": read("public/qr.js"),
+  "/*__DRAW__*/": read("public/draw.js"),
   "/*__DESIGNER__*/": read("public/designer.js"),
   "/*__BEADS__*/": read("public/beads.js"),
-  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)),
+  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)),
 };
 let html = read("prototype/shell.html");
 for (const [mark, body] of Object.entries(parts)) {
@@ -39,6 +43,9 @@ for (const [mark, body] of Object.entries(parts)) {
   if (/<\/script/i.test(body) && mark !== "/*__THEME__*/" && mark !== "/*__SHOP__*/") throw new Error(`${mark} 的內容有 </script，不能直接放進頁面`);
   html = html.replace(mark, () => body);
 }
+// 字型從 jsdelivr 載入（和 public/fonts 是同一組開放授權字型）
+const FONT_PKGS = ["noto-sans-tc", "noto-serif-tc", "huninn", "lxgw-wenkai-tc", "pacifico", "lobster", "dancing-script", "bebas-neue", "abril-fatface", "permanent-marker", "press-start-2p"];
+html = html.replace("<!--FONTS-->", local ? `<link rel="stylesheet" href="../../public/fonts/fonts.css">` : FONT_PKGS.map((f) => `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/${f}@5/400.css">`).join("\n"));
 if (local) html = html.replace("https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css", "bootstrap.min.css");
 mkdirSync(new URL("prototype/dist/", root), { recursive: true });
 writeFileSync(new URL(`prototype/dist/${local ? "local" : "index"}.html`, root), html);
