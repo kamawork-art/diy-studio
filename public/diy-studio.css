@@ -303,3 +303,6 @@ code { font-size: .875rem; }
 @media (max-width: 575.98px) { .ds-ed-views:has(select) { width: 100%; } .ds-ed-views select { flex: 1; } }
 @media (max-width: 991.98px) { .ds-ed-pin .ds-ed-bar:has(.ds-ed-views select) { flex-wrap: wrap; } .ds-ed-pin .ds-ed-views:has(select) { flex: 1 1 100%; } }
 .ds-k-tune { margin-top: .75rem; padding: .75rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--ds-warm, #faf7f0); }
+.ds-bk-opt { display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: 100%; min-height: 44px; padding: .4rem .9rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); color: var(--kama-ink); text-align: left; }
+.ds-bk-opt.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 4px 0 0 var(--kama-primary); font-weight: 700; }
+.ds-region { position: absolute; inset: 0; width: 100%; height: 100%; padding: .5rem; touch-action: none; cursor: crosshair; }

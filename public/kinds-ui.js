@@ -31,7 +31,11 @@
       <div class="ds-buybar"><div><div class="small text-muted">單價</div><div class="ds-price ds-unit2">—</div></div><button class="btn btn-primary ds-cart2" type="button">加入購物車</button></div>`;
     root.classList.add("ds-has-buybar");
     const $ = (s) => root.querySelector(s);
-    let last = JSON.stringify(doc), undo = [], redo = [], timer = null, tab = "";
+    let last = JSON.stringify(doc), undo = [], redo = [], timer = null, tab = "", press = false, wait = false;
+    // 打完字直接點按鈕時，輸入框會先送出變更；等這次點擊結束再重畫選項，否則按鈕被換掉、第一下沒反應
+    root.addEventListener("mousedown", () => (press = true), { capture: true, ...sig });
+    root.addEventListener("click", () => (press = false), { capture: true, ...sig });
+    window.addEventListener("mouseup", () => setTimeout(() => { press = false; if (wait) { wait = false; api.side(); } }), { capture: true, ...sig });
     const api = {
       root, $, sig,
       get tab() { return tab; },
@@ -39,6 +43,8 @@
       status: (t) => ($(".ds-saved").textContent = t),
       stage() { o.stage($(".ds-k-stage")); $(".ds-k-acts").innerHTML = o.acts ? o.acts() : ""; $(".ds-k-under").innerHTML = o.under ? o.under() : ""; },
       side() {
+        if (press) return void (wait = true);
+        wait = false;
         const ts = o.tabs();
         if (!ts.some((t) => t[0] === tab)) tab = ts[0][0];
         $(".ds-k-tabs").innerHTML = ts.map(([id, name, done]) => `<button type="button" role="tab" class="ds-chip-link ${id === tab ? "on" : ""}" aria-selected="${id === tab}" data-tab="${esc(id)}">${esc(name)}${done ? ` <small>${esc(done)}</small>` : ""}</button>`).join("");
@@ -123,7 +129,7 @@
   const cellBtn = (id, pic, name, sub, on, dis) => `<button type="button" class="ds-pal w-100 h-100 ${on ? "on" : ""}" data-pick="${esc(id)}" ${dis ? "disabled" : ""} ${on ? 'aria-pressed="true"' : ""}><span class="ds-k-pic">${pic}</span><span class="ds-k-n">${esc(name)}</span><span class="small text-muted">${sub}</span></button>`;
   const cell = (...a) => `<div class="col">${cellBtn(...a)}</div>`;
   /** 選項格：每排撐滿（row-cols）。側欄與手機一排最多 3 個、平板較寬可放 6 個；項目少時照數量，4 個排成 2×2 */
-  const grid = (html) => { const n = Math.max(2, (html.match(/<div class="col[ "]/g) || []).length), side = n === 4 ? 2 : Math.min(3, n); return `<div class="row row-cols-${side} row-cols-sm-${Math.min(4, n)} row-cols-md-${Math.min(6, n)} row-cols-lg-${side} g-2">${html}</div>`; };
+  const grid = (html) => { const n = Math.max(1, (html.match(/<div class="col[ "]/g) || []).length), side = n === 4 ? 2 : Math.min(3, n); return `<div class="row row-cols-${side} row-cols-sm-${Math.min(4, n)} row-cols-md-${Math.min(6, n)} row-cols-lg-${side} g-2">${html}</div>`; };
   const plus = (n) => (n ? `+${n} 元` : "不加價");
   const dot = (hex) => `<span class="ds-swatch" style="background:${hex}"></span>`;
   const act = (id, t, cls = "btn-outline-secondary") => `<button type="button" class="btn btn-sm ${cls}" data-act="${id}">${t}</button>`;
@@ -157,6 +163,7 @@
   }
   const upBtn = (cls, t, busy, look = "btn-primary") => `<label class="btn ${look} w-100 ${busy ? "disabled" : ""}">${busy ? "圖片處理中…" : t}<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="${cls}"></label>`;
   const openCut = (id, done, fail) => loadImg(fileUrl(id)).then((img) => window.DSCutout.open({ current: img, original: img, onDone: done })).catch((e) => fail(e.message));
+  Object.assign(window.DSUi, { fileUrl, loadImg, uploadImage, upBtn, openCut });
   const mount = (window.__dsMountKind = {});
 
   // ───────── 配件擺放 ─────────

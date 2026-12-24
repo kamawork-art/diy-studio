@@ -77,6 +77,21 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 .scroll{overflow-x:auto}
 .badge{align-self:flex-start}
 @media(max-width:900px){.pt-two,.pt-two-side,.pt-split{grid-template-columns:minmax(0,1fr)}.pt-split>aside,.pt-sticky{position:static;max-height:none}.pt-tabs{justify-content:flex-start;order:3;flex:1 0 100%;padding-bottom:.5rem}.pt-tabs a{padding:.4rem .6rem}.pt-gallery{aspect-ratio:4/3}}
+.pt-bd{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}
+.pt-bd-left{position:sticky;top:80px}
+.pt-bd-line{flex-wrap:wrap;padding:.35rem .5rem;gap:.35rem}
+.pt-bd-pick{flex:1 1 7rem;display:flex;flex-direction:column;align-items:flex-start;min-height:44px;justify-content:center;border:0;background:none;color:inherit;text-align:left}
+.pt-bd-add{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:.6rem .75rem;border:1px solid var(--kama-line);border-radius:10px;background:var(--kama-surface);color:inherit;min-height:44px}
+.pt-bd-add:hover{border-color:var(--kama-primary)}
+.pt-bd-opt{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.pt-bd-opt>input,.pt-bd-opt>.input-group{flex:1 1 8rem;width:auto}
+.pt-bd-thumb{width:56px;height:56px;display:grid;place-items:center;border-radius:8px;background:#f4efe6;font-size:.75rem;color:var(--kama-muted);flex:none}
+.pt-bd-thumb img{max-width:100%;max-height:100%}
+.pt-bd-ic{display:inline-flex;width:24px;height:24px;margin-right:.35rem;flex:none}
+.pt-bd-ic svg{width:100%;height:100%}
+.pt-bd-cover{width:140px;height:140px;background:#f4efe6;border-radius:8px;display:grid;place-items:center;flex:none;overflow:hidden}
+.pt-bd-cover svg{width:140px;height:140px}
+@media(max-width:900px){.pt-bd{grid-template-columns:minmax(0,1fr)}.pt-bd-left{top:0;z-index:5}.pt-bd-left .ds-k-svg{max-height:32dvh}}
 .pt-kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem}
 .pt-kind{display:flex;flex-direction:column;justify-content:center;min-height:60px;padding:.5rem .9rem;border:1px solid var(--kama-line);border-radius:12px;background:var(--kama-surface);color:var(--kama-ink);text-decoration:none}
 .pt-kind span{font-size:.875rem;color:var(--kama-muted)}
@@ -127,6 +142,9 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 </script>
 <script>
 /*__KINDSUI__*/
+</script>
+<script>
+/*__BLOCKS__*/
 </script>
 <script>
 /*__BEADS__*/
