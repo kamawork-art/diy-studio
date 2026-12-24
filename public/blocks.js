@@ -210,7 +210,7 @@
     const U = window.DSUi, boot = U.bootOf(), cfg = boot.config, doc = U.docOf(boot, "custom"), p = { mode: "custom", cfg };
     const block = (id) => find(cfg.blocks, id), cur = () => doc.items.find((i) => i.id === sel), plus = U.plus;
     const FN = boot.fonts || [], fontName = (id) => find(FN, id)?.name || id;
-    let sel = null, cat = "", busy = false, draft = "";
+    let sel = null, cat = "", busy = false, draft = "", adding = null; // adding：展開中的挑選區；null＝依有沒有內容決定
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
     /** 圖文區：中心不離開範圍；配件：整個留在範圍內 */
@@ -241,20 +241,19 @@
     const fonts = (list, on, key, sample) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${list.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${on === f ? "on" : ""}" data-act="${key}:${f}" aria-pressed="${on === f}"><span style="font-family:${esc(fontOf(f))}">${esc((sample || "文字 Abc").slice(0, 8))}</span><small>${esc(fontName(f))}</small></button></div>`).join("")}</div>`;
     const slide = (id, name, v, min, max, unit, step = 1) => `<div class="ds-range"><label for="${id}">${name}</label><output>${f1(v)} ${unit}</output><input type="range" class="form-range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
     const maxMm = (b) => Math.max(b.box.w, b.box.h) * (b.type === "art" ? 1.6 : 0.8);
-    const hasLayers = cfg.blocks.some((b) => b.type === "art" || b.type === "place");
     /** 大小上限：照片至少要能鋪滿範圍 */
     const topMm = (b, i) => Math.max(maxMm(b), b.type === "art" && i.img ? Math.max(b.box.w * Math.max(1, i.h / i.w), b.box.h * Math.max(1, i.w / i.h)) * 1.5 : 0);
     function tune(b) {
       const s = cur();
       if (!s || s.b !== b.id || s.part) return "";
       const text = s.t !== undefined;
-      return `<div class="ds-k-tune">${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", text ? "文字大小" : "圖片大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
+      return `<div>${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", "大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
         ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk ? `<div class="mt-2 d-flex flex-wrap gap-2">${b.type === "art" ? U.act("fill", "填滿範圍") + U.act("fit", "完整顯示") : ""}${window.DSCutout ? U.act("icut", "去背") : ""}</div>` : ""}</div>`;
     }
     const fixed = (i) => !!block(i.b).snap?.length, minMm = (b) => Math.max(2, Math.round(maxMm(b) * 0.05));
     const hand = U.direct({
       cur: () => (cur()?.hide ? null : cur()),
-      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && sh.tab !== s.b && sh.tab !== "layers") sh.setTab(s.b); else if (was !== sel && (sh.tab === "layers" || ["art", "place"].includes(block(sh.tab)?.type))) sh.side(); },
+      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && !s.part) adding = ""; if (s && sh.tab !== s.b) sh.setTab(s.b); else if (was !== sel && ["art", "place"].includes(block(sh.tab)?.type)) sh.side(); },
       size: (i) => dimOf(cfg, i),
       can: (i) => ({ scale: !i.part, rotate: true, dup: !fixed(i) }),
       scale: (i, mm) => (i.mm = f1(clamp(mm, minMm(block(i.b)), topMm(block(i.b), i)))),
@@ -276,9 +275,9 @@
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
       stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]).concat(hasLayers ? [["layers", "圖層", doc.items.length || ""]] : []),
+      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
       panel(t) {
-        if (t === "layers") return window.DSLayers.html(cfg.blocks.filter((b) => b.type === "art" || b.type === "place").reverse().map((b, _, l) => ({ key: b.id, title: l.length > 1 ? b.name : "", items: itemsIn(doc, b).reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? `圖片 ${f1(i.mm)} mm` : itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) })) })), sel);
+
         const b = block(t);
         if (b.type === "color") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, U.dot(c.hex), c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
@@ -288,16 +287,22 @@
           return `<label class="form-label" for="k-eng">${esc(b.name)}（最多 ${b.max} 字，${b.price ? `加 ${b.price} 元` : "不加價"}${b.required ? "，必填" : "，可留空"}）</label><input class="form-control" id="k-eng" maxlength="${b.max}" value="${esc(v.t)}" placeholder="${esc(b.ph)}">
             ${b.fonts.length > 1 ? `<div class="form-label mt-3">字型</div>${fonts(b.fonts, v.font || b.fonts[0], "efont", v.t)}` : ""}${cs.length > 1 ? `<div class="form-label mt-3">顏色</div>${sws(cs, v.c || cs[0].id, "ecol")}` : ""}`;
         }
-        const up = (txt) => U.upBtn("k-bk-up", txt, busy);
-        if (b.type === "art") return `${b.price ? `<p class="ds-sub mb-2">使用此區加 ${b.price} 元。</p>` : ""}${b.photo ? up("上傳照片") : ""}${b.words ? `<form class="k-word mt-2"><label class="form-label" for="k-word">加入文字</label><div class="d-flex gap-2"><input class="form-control" id="k-word" maxlength="30" value="${esc(draft)}" placeholder="例如：生日快樂"><button class="btn btn-outline-primary flex-shrink-0">加入文字</button></div></form>` : ""}${tune(b)}
-          ${b.stickers && boot.stickers?.length ? `<div class="form-label mt-3">貼圖</div>${U.grid(boot.stickers.slice(0, 12).map((x) => U.cell(`stk:${x.id}`, `<img src="${esc(K.urlOf(x.fileId))}" alt="" style="max-width:100%;max-height:100%">`, x.name, "不加價", false)).join(""))}` : ""}`;
-        const list = U.open(partsOf(cfg, b)), cs = [...new Set(list.map((x) => x.category))];
+        // 圖文區、擺放配件：同一個面板裡加入內容、排圖層、調整選取的那一層
+        const art = b.type === "art", items = itemsIn(doc, b), list = art ? [] : U.open(partsOf(cfg, b)), cs = [...new Set(list.map((x) => x.category))];
         if (!cs.includes(cat)) cat = cs[0];
-        return `<p class="ds-sub mb-2">已放 ${itemsIn(doc, b).length}／${b.snap?.length ? Math.min(b.max, b.snap.length) : b.max} 個${b.required ? "，至少須放 1 個" : ""}。</p>${b.photo ? `<div class="mb-3">${up("上傳自己的圖片")}${tune(b)}</div>` : ""}${cs.length > 1 ? U.cats(cs, cat, "cat") : ""}${U.grid(list.filter((x) => x.category === cat).map((x) => U.cell(x.id, partIcon(x), x.name, plus(x.price), false)).join(""))}`;
+        const ways = art ? [...(b.words ? [["text", "文字"]] : []), ...(b.stickers && boot.stickers?.length ? [["stk", "貼圖"]] : [])] : list.length ? [["parts", "配件"]] : [];
+        const on = ways.some(([k]) => k === adding) ? adding : adding === null && !items.length && !(art && b.photo) ? ways[0]?.[0] : "";
+        const box = on === "text" ? `<form class="k-word"><label class="form-label" for="k-word">輸入文字</label><div class="d-flex gap-2"><input class="form-control" id="k-word" maxlength="30" value="${esc(draft)}" placeholder="例如：生日快樂"><button class="btn btn-primary flex-shrink-0">加入文字</button></div></form>`
+          : on === "stk" ? U.grid(boot.stickers.slice(0, 12).map((x) => U.cell(`stk:${x.id}`, `<img src="${esc(K.urlOf(x.fileId))}" alt="" style="max-width:100%;max-height:100%">`, x.name, "不加價", false)).join(""))
+            : on === "parts" ? `${cs.length > 1 ? U.cats(cs, cat, "cat") : ""}${U.grid(list.filter((x) => x.category === cat).map((x) => U.cell(x.id, partIcon(x), x.name, plus(x.price), false)).join(""))}` : "";
+        const note = art ? (b.price ? `使用此區加 ${b.price} 元。` : "") : `已放 ${items.length}／${b.snap?.length ? Math.min(b.max, b.snap.length) : b.max} 個${b.required ? "，至少須放 1 個" : ""}。`;
+        const rows = items.reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? `圖片 ${f1(i.mm)} mm` : itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) }));
+        return `${note ? `<p class="ds-sub mb-2">${note}</p>` : ""}${U.addBar(ways, on, b.photo ? "k-bk-up" : "", busy)}${box ? `<div class="ds-add-box">${box}</div>` : ""}${window.DSLayers.html([{ key: b.id, items: rows }], sel, tune(b))}`;
       },
       onPick(id) {
         const b = block(sh.tab);
         if (isPick(b)) { doc.pick[b.id] = id; return sh.commit(); }
+        adding = id.startsWith("stk:") ? "stk" : "parts"; // 連續加入時，挑選區保持展開
         if (id.startsWith("stk:")) { const x = find(boot.stickers, id.slice(4)); return add(b, { img: x.fileId, stk: x.name, w: x.width, h: x.height, mm: f1(Math.min(b.box.w, b.box.h) * 0.4) }); }
         add(b, { part: id });
       },
@@ -306,6 +311,7 @@
     function onAct(a) {
       const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
       if (a.startsWith("cat:")) { cat = v; return sh.side(); }
+      if (a.startsWith("add:")) { adding = b && sh.root.querySelector(`[data-act="${a}"]`)?.getAttribute("aria-expanded") === "true" ? "" : v; return sh.side(); }
       if (a.startsWith("efont:") || a.startsWith("ecol:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), [a[1] === "f" ? "font" : "c"]: v }; return sh.commit(); }
       if (!s) return;
       if (a.startsWith("icol:")) s.c = find(cfg.lib.colors, v).hex;
@@ -326,7 +332,7 @@
       try {
         const j = await U.uploadImage(blob), old = doc.items.find((i) => i.id === id);
         await U.loadImg(U.fileUrl(j.id));
-        busy = false;
+        busy = false; adding = "";
         if (old) { Object.assign(old, { img: j.id, w: j.width, h: j.height }); return sh.commit(); }
         // 圖文區的第一張照片先鋪滿範圍；配件則取中等大小
         const r = j.width / j.height, { w, h } = b.box, fill = r >= 1 ? Math.max(w, h * r) : Math.max(h, w / r);
@@ -353,11 +359,11 @@
       e.preventDefault();
       const t = draft.trim(), b = block(sh.tab);
       if (!t) return sh.status("請先輸入文字。");
-      draft = "";
+      draft = ""; adding = "";
       add(b, { t, font: FN[0]?.id || "sans", c: "#292524", mm: f1(Math.min(b.box.h * 0.3, (b.box.w * 0.8) / textW(t))) });
     }, sh.sig);
     hand.bind(sh);
-    U.bindLayers(sh, doc, (i) => i.b, (id) => (sel = id));
+    U.bindLayers(sh, doc, (i) => i.b, (id) => { sel = id; if (id) adding = ""; });
     sh.start();
   };
 })();
