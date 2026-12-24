@@ -7,7 +7,7 @@ import { adminConfigured, adminMissing, adminPage, badge, clientIp, endAdmin, es
 import { coverSvg, SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
-import { mountAudit, passwordActor } from "./vendor/kama-audit/index.js";
+import { AUDIT_CSS, mountAudit, passwordActor } from "./vendor/kama-audit/index.js";
 import { sniffImage } from "./vendor/kama-photo/index.js";
 import {
   ORDER_STATUSES,
@@ -1041,7 +1041,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return c.redirect(`/admin/settings?ok=${encodeURIComponent("已儲存")}`, 303);
   });
 
-  mountAudit(web, { audit: app.audit, path: "/admin/audit", page: (c, title, body) => adminPage(c, { title, path: "/admin/settings", crumbs: [{ label: "設定", href: "/admin/settings" }, { label: "操作紀錄" }], body: pageHead("設定") + subTabsHtml(SETTINGS_TABS, "/admin/audit", { label: "設定", active: "/admin/audit" }) + body.replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "") }) });
+  mountAudit(web, { audit: app.audit, path: "/admin/audit", page: (c, title, body) => adminPage(c, { title, path: "/admin/settings", crumbs: [{ label: "設定", href: "/admin/settings" }, { label: "操作紀錄" }], body: pageHead("設定") + subTabsHtml(SETTINGS_TABS, "/admin/audit", { label: "設定", active: "/admin/audit" }) + `<style>${AUDIT_CSS}</style>` + body.replace(/<h1[^>]*>[\s\S]*?<\/h1>/, "") }) });
 }
 
 /** 取消訂單時把扣掉的庫存加回去 */

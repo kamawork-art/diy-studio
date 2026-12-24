@@ -5,7 +5,7 @@
 import { DEFAULT_LANG, HTML_LANG, STRINGS, isLang, stringsFor, type Lang, type LanguageLink, type Strings } from './strings.js';
 export * from './strings.js';
 
-export const LAYOUT_VERSION = '1.10.0';
+export const LAYOUT_VERSION = '1.10.1';
 /** 頁內分頁（1.5.0，第十二節）：超過 SUBTAB_LIMIT＋1 個時，前 SUBTAB_LIMIT 個直接顯示，其餘收進「更多 ▾」 */
 export const SUBTAB_LIMIT = 5;
 /** 一套線條圖示的名稱（1.5.0；樣式在共用主題 1.9.0 第 16 節）。NavLink 的 icon 寫 'i:名稱' 就會用這套。 */
@@ -377,7 +377,10 @@ function switchSectionsHtml(cfg: LayoutConfig, o: PageOptions, sec: { personal: 
     here
       ? `<div class="kama-acct-sub ${cls} kama-acct-here" role="presentation">${esc(text)}<small>${esc(s.hereNow)}</small></div>`
       : `<a class="kama-acct-sub ${cls} kama-acct-switch" href="${esc(target)}" role="menuitem">${esc(text)}<small>${esc(s.switchTo)}</small></a>`;
-  return head(!admin, 'kama-acct-home', homeSectionLabel(cfg, s, o.strings?.myPages)) + menuLinks(sec.personal) + head(admin, 'kama-acct-admin', adminLabel(s)) + menuLinks(sec.admin);
+  // 1.10.1（使用者 12-24 22:50「為什麼下拉這麼奇怪」）：另一區的小標本身就是「切換 ›」連結，底下不再重複列同一個網址
+  const notTarget = (l: NavLink[]) => l.filter((x) => x.href !== target);
+  const personal = admin ? notTarget(sec.personal) : sec.personal, adminLinks = admin ? sec.admin : notTarget(sec.admin);
+  return head(!admin, 'kama-acct-home', homeSectionLabel(cfg, s, o.strings?.myPages)) + menuLinks(personal) + head(admin, 'kama-acct-admin', adminLabel(s)) + menuLinks(adminLinks);
 }
 
 /**
@@ -493,7 +496,7 @@ function headHtml(cfg: LayoutConfig, title: string, o: PageOptions = { title, ar
   const css = [a.bootstrap ?? '/vendor/bootstrap/5.3.8/bootstrap.min.css', a.theme ?? '/kama-theme.css?v=1.12.0', ...(a.css ?? []), ...(isBase(o) ? [] : [a.appearanceCss ?? []].flat())];
   return `<!doctype html><html lang="${HTML_LANG[langOf(cfg, o)]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer">${ownTitle ? '' : `<title>${esc(title)}｜${esc(cfg.name)}</title>`}${extra}${css.map((h) => `<link rel="stylesheet" href="${esc(h)}">`).join('')}${alt}${sysHead}</head>`;
 }
-const scripts = (cfg: LayoutConfig) => (cfg.assets?.js ?? ['/kama-layout.js?v=1.10.0']).map((s) => `<script src="${esc(s)}" defer></script>`).join('');
+const scripts = (cfg: LayoutConfig) => (cfg.assets?.js ?? ['/kama-layout.js?v=1.10.1']).map((s) => `<script src="${esc(s)}" defer></script>`).join('');
 
 /**
  * 頂列下面的路徑列（1.2.0）：第一段一般畫面是「🏠 首頁」、系統管理是「🔒 管理員」（連到各自的首頁），接著各段，最後一段是目前這頁。

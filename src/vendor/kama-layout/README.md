@@ -1,4 +1,4 @@
-# 頁面外框模組 layout 1.10.0
+# 頁面外框模組 layout 1.10.1
 
 ## 1.10.0：四周留白、三欄式（使用者 12-22 13:06「我同意」用滑桿、「改」做三欄式；要搭配共用主題 1.12.0）
 - `look.inset`：`'0'`～`'64'`（每 4px 一格，後台用滑桿）。前台頁 `<body data-kama-inset="24" style="--kama-inset:24px">`，主題第 19 節把內容區畫成圓角白面板、四周淺灰；手機最多 12px。系統要在 `lookSupport.inset` 登記（可以直接給 `LOOK_OPTIONS.inset`）。
