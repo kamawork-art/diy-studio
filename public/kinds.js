@@ -156,7 +156,17 @@
 
   // ───────── 配件擺放 ─────────
   /** 擺上去的東西：一般配件，或買家自己打的字（i.g） */
-  const itemPart = (cfg, i) => (i.g ? { name: `字母「${i.g}」`, mm: cfg.text.mm, price: cfg.text.price, shape: "glyph", glyph: i.g, color: i.c || "#ffffff" } : find(cfg.parts, i.part));
+  const imgPrice = (mm) => Math.round((40 + mm) / 10) * 10; // 自訂圖片：依大小計價（示意）
+  const urlOf = (id) => (window.__fileUrl ? window.__fileUrl(id) : `/files/${id}`);
+  const CUTS = { none: "原圖外形", circle: "圓形", rounded: "圓角方形", heart: "愛心" };
+  /** 自訂圖片的畫法（半徑 1）：依外形裁切並加白邊 */
+  function imgArt(i) {
+    const a = i.w / i.h, cut = i.cut || "none", id = `cp-${i.id}`;
+    if (cut === "none") { const w = a >= 1 ? 2 : 2 * a, h = a >= 1 ? 2 / a : 2; return `<image href="${esc(urlOf(i.img))}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"/>`; }
+    const s = { circle: `<circle r=".93"/>`, rounded: `<rect x="-.93" y="-.93" width="1.860" height="1.860" rx=".25"/>`, heart: `<path d="${P.heart}" transform="translate(0 .02) scale(.92)"/>` }[cut];
+    return `<defs><clipPath id="${id}">${s}</clipPath></defs><g fill="#fff" stroke="#fff" stroke-width=".14" stroke-linejoin="round">${s}</g><image href="${esc(urlOf(i.img))}" x="-1" y="-1" width="2" height="2" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+  }
+  const itemPart = (cfg, i) => (i.img ? { name: `自訂圖片（${CUTS[i.cut || "none"]}，${i.mm} mm）`, mm: i.mm, price: imgPrice(i.mm), shape: "_img", color: "#ffffff", wall: !!cfg.horizon } : i.g ? { name: `字母「${i.g}」`, mm: cfg.text.mm, price: cfg.text.price, shape: "glyph", glyph: i.g, color: i.c || "#ffffff" } : find(cfg.parts, i.part));
   function baseArt(cfg, c, doc) {
     if (EXT.bases[cfg.base]) return EXT.bases[cfg.base](cfg, c, doc);
     const d = shade(c, -0.18), l = shade(c, 0.35);
@@ -164,6 +174,10 @@
     if (cfg.base === "clog") return `<path d="M60 8C94 8 108 40 106 78 105 110 98 128 96 150 94 172 78 180 60 180S26 172 24 150C22 128 15 110 14 78 12 40 26 8 60 8Z" fill="${c}" stroke="${d}" stroke-width="1.500"/><path d="M26 118Q60 104 94 118L92 152Q60 168 28 152Z" fill="${shade(c, -0.3)}" opacity=".55"/><path d="M20 108Q60 92 100 108" fill="none" stroke="${d}" stroke-width="7" stroke-linecap="round"/>${cfg.snap.map((s) => circle(s.x, s.y, 4.2, shade(c, -0.42))).join("")}`;
     return `<path d="M62 34C62 4 118 4 118 34" fill="none" stroke="${d}" stroke-width="7"/><path d="M18 34H162L170 176Q170 184 162 184H18Q10 184 10 176Z" fill="${c}" stroke="${d}" stroke-width="1.500"/><path d="M20 42H160" stroke="${d}" stroke-dasharray="4 3"/>`;
   }
+  /** 相框類：中間放買家的照片 */
+  const photoZone = (cfg) => (cfg.zones || []).find((z) => z.name === "照片");
+  const framePhoto = (cfg, doc) => { const z = photoZone(cfg); return z && doc.photo ? `<image href="${esc(urlOf(doc.photo.id))}" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" preserveAspectRatio="xMidYMid slice"/>` : ""; };
+  const PHOTO_PRICE = 30;
   function placeSvg(cfg, doc, o = {}) {
     const c = find(cfg.colors, doc.color) || cfg.colors[0];
     const free = o.edit && cfg.snap ? cfg.snap.filter((s) => !doc.items.some((i) => i.x === s.x && i.y === s.y)).map((s) => circle(s.x, s.y, 5.5, "none", 'stroke="#2563eb" stroke-width=".8" stroke-dasharray="2 1.500"')).join("") : "";
@@ -173,9 +187,10 @@
       const p = itemPart(cfg, i);
       if (!p) return "";
       const r = p.mm / 2;
+      if (i.img) return `<g data-id="${i.id}" class="ds-bead"><g filter="url(#ds-sh)"><g transform="translate(${f1(i.x)} ${f1(i.y)}) rotate(${f1(i.rot || 0)}) scale(${i.flip ? -r : r} ${r})">${imgArt(i)}</g></g>${o.sel === i.id ? circle(i.x, i.y, r + 2, "none", 'stroke="#2563eb" stroke-width="1.200" stroke-dasharray="3 2"') : ""}</g>`;
       return `<g data-id="${i.id}" class="ds-bead"><g filter="url(#ds-sh)">${put(i.flip ? `<g transform="scale(-1 1)">${art(p.shape, i.c || p.color, p.glyph)}</g>` : art(p.shape, i.c || p.color, p.glyph), i.x, i.y, r, i.rot || 0)}</g>${o.sel === i.id ? circle(i.x, i.y, r + 2, "none", 'stroke="#2563eb" stroke-width="1.200" stroke-dasharray="3 2"') : ""}</g>`;
     }).join("");
-    return svgWrap(cfg.w, cfg.h, `<defs><filter id="ds-sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".7" dy="1.100" stdDeviation=".7" flood-opacity=".35"/></filter></defs>` + baseArt(cfg, c.hex, doc) + free + items, o.attrs);
+    return svgWrap(cfg.w, cfg.h, `<defs><filter id="ds-sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".7" dy="1.100" stdDeviation=".7" flood-opacity=".35"/></filter></defs>` + baseArt(cfg, c.hex, doc) + framePhoto(cfg, doc) + free + items, o.attrs);
   }
 
   // ───────── 選色選材質 ─────────
@@ -306,7 +321,7 @@
       });
     } else if (p.mode === "place") {
       unit += find(c.colors, doc.color)?.price || 0;
-      unit += find(c.floors, doc.floor)?.price || 0;
+      unit += (find(c.floors, doc.floor)?.price || 0) + (doc.photo ? PHOTO_PRICE : 0);
       for (const i of doc.items) unit += itemPart(c, i)?.price || 0;
       if (!doc.items.length) err("尚未放上任何配件。", "empty");
       if (doc.items.length > c.max) err(`最多放置 ${c.max} 個配件。`);
@@ -347,7 +362,9 @@
     } else if (p.mode === "place") {
       notes.push(`${c.colorLabel || "底色"}：${find(c.colors, doc.color)?.name}${c.floors ? `；地板：${find(c.floors, doc.floor)?.name}` : ""}`);
       doc.items.forEach((i, n) => notes.push(`${n + 1}. ${itemPart(c, i)?.name}：距左 ${f1(i.x)} mm、距上 ${f1(i.y)} mm、旋轉 ${Math.round(i.rot || 0)}°`));
-      count(doc.items.filter((i) => !i.g).map((i) => find(c.parts, i.part))).forEach((n, x) => rows.push([x.name, x.color, n]));
+      count(doc.items.filter((i) => !i.g && !i.img).map((i) => find(c.parts, i.part))).forEach((n, x) => rows.push([x.name, x.color, n]));
+      doc.items.filter((i) => i.img).forEach((i) => rows.push([itemPart(c, i).name, "#ffffff", 1]));
+      if (doc.photo) rows.push(["代印相框照片", "#ffffff", 1]);
       const gl = new Map(); doc.items.filter((i) => i.g).forEach((i) => gl.set(`${i.g}|${i.c}`, (gl.get(`${i.g}|${i.c}`) || 0) + 1)); gl.forEach((n, k) => rows.push([`字母「${k.split("|")[0]}」`, k.split("|")[1], n]));
     } else if (p.mode === "recolor") {
       c.areas.forEach((a) => { const m = find(c.materials, doc.parts[a.id]); rows.push([`${a.name}：${m?.name}`, m?.hex, 1]); });
@@ -362,5 +379,5 @@
     }
     return { rows, notes };
   }
-  window.DSKinds = { EXT, P, circle, petals, put, svgWrap, itemPart, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
+  window.DSKinds = { EXT, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
 })();

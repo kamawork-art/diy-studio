@@ -310,3 +310,4 @@ code { font-size: .875rem; }
 .ds-ed-views .ds-mini { flex: none; }
 @media (max-width: 575.98px) { .ds-ed-views:has(select) { width: 100%; } .ds-ed-views select { flex: 1; } }
 @media (max-width: 991.98px) { .ds-ed-pin .ds-ed-bar:has(.ds-ed-views select) { flex-wrap: wrap; } .ds-ed-pin .ds-ed-views:has(select) { flex: 1 1 100%; } }
+.ds-k-tune { margin-top: .75rem; padding: .75rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--ds-warm, #faf7f0); }

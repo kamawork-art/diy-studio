@@ -117,7 +117,7 @@
     const pad = doc.frame === "none" ? 0.05 : doc.frame === "double" ? 0.14 : 0.1, m = Math.min(w, h) * (round ? 0.19 : pad);
     let box = { x: -w / 2 + m, y: -h / 2 + m, w: w - 2 * m, h: h - 2 * m }, icon = null, sub = null;
     if (doc.sub) { const s = Math.min(box.h * 0.16, box.w / em(doc.sub)); sub = { s, y: box.y + box.h - s / 2 }; box = { ...box, h: box.h - s * 1.35 }; }
-    if (doc.icon && doc.icon !== "none") { if (!lines.length) icon = { x: 0, y: box.y + box.h / 2, r: Math.min(box.w, box.h) * 0.44 }; else if (box.w > box.h * 1.6) { const r = box.h * 0.36; icon = { x: box.x + r, y: box.y + box.h / 2, r }; box = { ...box, x: box.x + r * 2.3, w: box.w - r * 2.3 }; } else { const r = box.h * 0.22; icon = { x: 0, y: box.y + r, r }; box = { ...box, y: box.y + r * 2.25, h: box.h - r * 2.25 }; } }
+    if (doc.icon && doc.icon !== "none") { if (!lines.length) icon = { x: 0, y: box.y + box.h / 2, r: Math.min(box.w, box.h) * 0.44 }; else if (box.w > box.h * 1.6) { const r = box.h * (doc.icon === "photo" ? 0.2 + 0.28 * (doc.photo?.size ?? 0.6) : 0.36); icon = { x: box.x + r, y: box.y + box.h / 2, r }; box = { ...box, x: box.x + r * 2.3, w: box.w - r * 2.3 }; } else { const r = box.h * (doc.icon === "photo" ? 0.16 + 0.22 * (doc.photo?.size ?? 0.6) : 0.22); icon = { x: 0, y: box.y + r, r }; box = { ...box, y: box.y + r * 2.25, h: box.h - r * 2.25 }; } }
     // 直排：由右到左、由上到下，字撐滿格子；四個字排成兩行兩列
     const glyphs = [];
     if (doc.dir === "v" && lines.length) {
@@ -138,7 +138,11 @@
       if (f === "single" || f === "soft") b += shape(doc.inv ? sw * 1.6 : sw / 2, line);
       if (f === "double") b += shape(doc.inv ? sw * 1.6 : sw / 2, line) + shape((doc.inv ? sw * 1.6 : sw / 2) + sw * 1.8, `fill="none" stroke="${fg}" stroke-width="${f1(sw * 0.45)}"`);
       if (f === "dash") b += shape(doc.inv ? sw * 1.6 : sw / 2, `${line} stroke-dasharray="${f1(sw * 2.6)} ${f1(sw * 1.4)}"`);
-      if (L.icon) b += `<g transform="translate(${f1(L.icon.x)} ${f1(L.icon.y)}) scale(${f1(L.icon.r)})" fill="${fg}" color="${fg}">${MONO[doc.icon] || ""}</g>`;
+      if (L.icon && doc.icon === "photo" && doc.photo) {
+        // 上傳的圖已轉成單色透明圖，這裡用濾鏡換成墨色
+        const q = doc.photo, k = (2 * L.icon.r) / Math.max(q.w, q.h), u = o.maskUrl || (window.__fileUrl ? window.__fileUrl(q.mask) : `/files/${q.mask}`), id = `ik${fg.slice(1)}`;
+        b += `<defs><filter id="${id}" color-interpolation-filters="sRGB"><feFlood flood-color="${fg}"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs><image href="${esc(u)}" x="${f1(L.icon.x - (q.w * k) / 2)}" y="${f1(L.icon.y - (q.h * k) / 2)}" width="${f1(q.w * k)}" height="${f1(q.h * k)}" filter="url(#${id})"/>`;
+      } else if (L.icon) b += `<g transform="translate(${f1(L.icon.x)} ${f1(L.icon.y)}) scale(${f1(L.icon.r)})" fill="${fg}" color="${fg}">${MONO[doc.icon] || ""}</g>`;
       b += L.glyphs.map((g) => `<text transform="translate(${f1(g.x)} ${f1(g.y)}) scale(${f1(g.ex * 10) / 10} ${f1(g.ey * 10) / 10})" font-size="${f1(g.s)}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="${fg}" font-family="${ff}">${esc(g.g)}</text>`).join("");
       if (L.sub) b += `<text x="0" y="${f1(L.sub.y)}" font-size="${f1(L.sub.s)}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="${fg}" font-family="${ff}">${esc(doc.sub)}</text>`;
       const none = !L.glyphs.length && !L.icon && o.edit ? `<text x="200" y="165" text-anchor="middle" font-size="16" fill="#78716c" font-family="${FONT.sans}">輸入文字或選擇圖案</text>` : "";
@@ -150,13 +154,13 @@
       const issues = [], L = stampLayout(cfg, doc), n = [...(doc.text || "").replace(/\s/g, "")].length;
       if (!n && (!doc.icon || doc.icon === "none")) issues.push({ level: "error", code: "empty", message: "請輸入文字或選擇圖案。" });
       if (n > cfg.maxText) issues.push({ level: "error", message: `文字最多 ${cfg.maxText} 字。` });
-      if (L.minMm < 1.8) issues.push({ level: "error", message: "文字過小，無法清楚刻印；請減少字數或選擇較大的尺寸。" });
+      if (L.minMm < 1.8) issues.push({ level: "error", message: "文字過小，無法清楚刻印；請減少字數、縮小圖片或選擇較大的尺寸。" });
       else if (L.minMm < 2.6) issues.push({ level: "warning", message: "文字偏小，筆畫多的字可能不清楚，建議選擇較大的尺寸。" });
       return { price: base + (L.z.price || 0) + (find(cfg.handles, doc.handle)?.price || 0), issues };
     },
     sheet(cfg, doc) {
       const L = stampLayout(cfg, doc), F = { sans: "黑體", serif: "明體", round: "圓體", hand: "楷體", abril: "Abril Fatface", pacifico: "Pacifico" }, FR = { none: "無框", single: "單框", double: "雙框", soft: "圓角框", dash: "虛線框" };
-      return { rows: [[`印面 ${L.z.w} × ${L.z.h} mm`, find(cfg.inks, doc.ink)?.hex, 1], [`握柄：${find(cfg.handles, doc.handle)?.name}`, find(cfg.handles, doc.handle)?.hex, 1]], notes: [`文字：${stampLines(doc).join("／") || "無"}${doc.sub ? `；小字：${doc.sub}` : ""}`, `字體 ${F[doc.font]}、${doc.dir === "v" ? "直排（由右至左）" : "橫排"}、${FR[doc.frame]}、${doc.inv ? "陰刻（字為白色）" : "陽刻（字為色）"}`, "雕刻時請左右反轉；示意圖為蓋印後的樣子。"] };
+      return { rows: [[`印面 ${L.z.w} × ${L.z.h} mm`, find(cfg.inks, doc.ink)?.hex, 1], [`握柄：${find(cfg.handles, doc.handle)?.name}`, find(cfg.handles, doc.handle)?.hex, 1]], notes: [`文字：${stampLines(doc).join("／") || "無"}${doc.sub ? `；小字：${doc.sub}` : ""}`, `字體 ${F[doc.font]}、${doc.dir === "v" ? "直排（由右至左）" : "橫排"}、${FR[doc.frame]}、${doc.inv ? "陰刻（字為白色）" : "陽刻（字為色）"}`, ...(doc.icon === "photo" ? ["圖案：買家上傳之圖片（已轉為單色）。"] : []), "雕刻時請左右反轉；示意圖為蓋印後的樣子。"] };
     },
   };
 
