@@ -2,7 +2,6 @@
 :root { --ds-gap: 1rem; --ds-warm: #fbf7f1; }
 body { background: var(--ds-warm); }
 /* 測試期間不串會員登入：藏起頂列的「登入」 */
-.kama-acct a[href="#no-login"] { display: none; }
 
 .ds-panel { background: var(--kama-surface); border: 1px solid var(--kama-line); border-radius: var(--kama-radius); padding: var(--ds-gap); }
 .ds-empty { background: var(--kama-surface); border: 1px dashed var(--kama-line); border-radius: var(--kama-radius); padding: 2rem; text-align: center; color: var(--kama-muted); }

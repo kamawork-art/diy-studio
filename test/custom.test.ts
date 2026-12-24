@@ -177,3 +177,21 @@ test("定期清理：只刪沒下單的舊草稿與沒人用的圖，訂單用�
   assert.equal((await db.query("SELECT count(*)::int AS n FROM ds_order_items")).rows[0]!.n, before);
   assert.ok((await db.query("SELECT 1 FROM ds_files WHERE kind = 'blank'")).rows.length, "商品圖還在");
 });
+
+test("首次使用：入口找得到、說明缺哪個設定、範例一鍵上架", { skip }, async () => {
+  const short = createApp({ ADMIN_PASSWORD: "short", SESSION_SECRET: "x".repeat(40) }, db).web;
+  const page = await (await short.request("http://localhost/admin/login")).text();
+  assert.match(page, /ADMIN_PASSWORD：長度不足/); assert.doesNotMatch(page, /SESSION_SECRET：/); assert.doesNotMatch(page, /short/);
+  await db.query("DELETE FROM ds_products");
+  const admin = client(), guest = client();
+  assert.match(await (await guest("/")).text(), /href="\/login"[^>]*>登入/);
+  const login = await (await guest("/login")).text();
+  assert.match(login, /href="\/admin\/login"[^>]*>管理員救急登入/);
+  await admin("/admin/login", { form: { password: ENV.ADMIN_PASSWORD } });
+  assert.match(await (await admin("/admin/products")).text(), /建立並上架範例商品/);
+  const r = await admin("/admin/products/sample", { form: { publish: "1" } });
+  assert.match(decodeURIComponent(r.headers.get("location")!), /已建立並上架 \d+ 款/);
+  const home = await (await guest("/")).text();
+  assert.ok((home.match(/class="ds-card /g) ?? []).length >= 5);
+  for (const slug of (home.match(/href="\/p\/[^"]+/g) ?? []).map((x) => x.slice(6))) assert.equal((await guest(slug)).status, 200, slug);
+});

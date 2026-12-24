@@ -14,8 +14,8 @@ export const L = createLayout({
   home: "/",
   adminHome: "/admin",
   homeSection: "購物頁面",
-  // 測試期間不串會員登入（使用者 12-20 決定）：頂列不放登入按鈕
-  loginHref: "#no-login",
+  // 測試期間不串會員登入（使用者 12-20 決定）：登入頁先只有說明與「管理員救急登入」（規範第十節第 34 點），之後接 auth 模組的 LINE、Google
+  loginHref: "/login",
   assets: { bootstrap: "/vendor/bootstrap/5.3.8/bootstrap.min.css", theme: "/kama-theme.css", css: [`/diy-studio.css?v=${VERSION}`], js: ["/kama-layout.js?v=1.10.0", `/site.js?v=${VERSION}`] },
   footLinks: [{ href: "/terms", label: "購物須知" }, { href: "/privacy", label: "隱私權政策" }],
 });
@@ -118,6 +118,8 @@ function sign(secret: string, payload: string) {
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
+/** 哪些設定還不合格（只說名稱與原因，不透露內容；都合格才會開放登入） */
+export const adminMissing = (env: NodeJS.ProcessEnv | Record<string, string | undefined>): string[] => ([["ADMIN_PASSWORD", 12], ["SESSION_SECRET", 32]] as const).flatMap(([k, n]) => { const v = env[k]; return !v ? [`${k}：尚未設定`] : v.length < n ? [`${k}：長度不足，須至少 ${n} 個字元`] : []; });
 export function adminConfigured(env: Record<string, string | undefined>) {
   return Boolean(env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 12 && env.SESSION_SECRET && env.SESSION_SECRET.length >= 32);
 }
