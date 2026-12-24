@@ -124,7 +124,7 @@ export async function priceDesign(db: Db, product: Product, design: Design, vari
     for (const view of design.views) {
       const pv = cfg.views.find((x) => x.id === view.viewId);
       if (!pv) continue;
-      total += view.layers.length + (view.background ? 1 : 0);
+      total += view.layers.filter((l) => !l.hidden).length + (view.background ? 1 : 0);
       issues.push(...checkLayers(pv.printArea, view.layers).map((i) => ({ ...i, message: `${pv.name}：${i.message}` })));
     }
     if (total === 0) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });

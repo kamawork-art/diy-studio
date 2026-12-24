@@ -45,6 +45,8 @@ export interface LayerBase {
   flipY: boolean;
   /** 0～1 */
   opacity: number;
+  /** 買家暫時關閉的圖層：保留在設計稿，但不顯示、不檢查、不印製 */
+  hidden?: boolean;
 }
 
 export interface ImageLayer extends LayerBase {

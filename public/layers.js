@@ -1,0 +1,75 @@
+/* DIY 工作室：圖層清單，所有設計器共用（window.DSLayers）。
+   比照 Photoshop：上方的圖層疊在上層；眼睛開關顯示；拖曳調整順序。隱藏的圖層不製作、不計價。 */
+window.DSLayers = (() => {
+  "use strict";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ic = (d, fill) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
+  const EYE = ic('<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12Z"/><circle cx="12" cy="12" r="2.800"/>'), OFF = ic('<path d="M4 4l16 16M9.500 5.800A10 10 0 0 1 12 5.500c6.400 0 10 6.500 10 6.500a17 17 0 0 1-3 3.700M6 7.600A16.500 16.500 0 0 0 2 12s3.600 6.500 10 6.500a10 10 0 0 0 4-.8"/>');
+  const GRIP = ic([6, 12, 18].map((y) => `<circle cx="9" cy="${y}" r="1.700"/><circle cx="15" cy="${y}" r="1.700"/>`).join(""), true), DEL = ic('<path d="M6 6l12 12M18 6L6 18"/>');
+  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層 */
+  function html(groups, sel, { order = true, note = "" } = {}) {
+    const list = groups.filter((g) => g.items.length);
+    if (!list.length) return `<p class="ds-sub mb-0">目前沒有圖層；加入內容後，將列於此處。</p>`;
+    const row = (l, n) => `<div class="ds-layer ${l.id === sel ? "on" : ""} ${l.hidden ? "off" : ""}" data-layer="${esc(l.id)}">
+      <button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>
+      <button type="button" class="ds-layer-t" data-ly="sel" aria-pressed="${l.id === sel}" title="${esc(l.name)}"><span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}</span></button>
+      <button type="button" class="ds-layer-b" data-ly="del" aria-label="刪除「${esc(l.name)}」" title="刪除">${DEL}</button>
+      ${order && n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : ""}</div>`;
+    return list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">${order ? "拖曳可調整順序，上方的圖層疊在上層。" : note}關閉眼睛的圖層不顯示，也不製作與計價。</div>`;
+  }
+  /** on：{ select(id), toggle(id), remove(id), order(key, ids 由上層到下層) } */
+  function bind(root, on, sig) {
+    let drag = null, skip = false;
+    const refocus = (id, k) => setTimeout(() => root.querySelector(`[data-layer="${CSS.escape(id)}"] [data-ly="${k}"]`)?.focus({ preventScroll: true }));
+    const ids = (box) => [...box.children].map((x) => x.dataset.layer);
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ly]");
+      if (!b) return;
+      if (skip) return void (skip = false);
+      const id = b.closest("[data-layer]").dataset.layer, k = b.dataset.ly;
+      if (k === "eye") on.toggle(id); else if (k === "del") return on.remove(id); else on.select(id);
+      refocus(id, k);
+    }, sig);
+    root.addEventListener("keydown", (e) => {
+      const b = e.target.closest('[data-ly="grip"]'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!b || !d) return;
+      e.preventDefault(); e.stopPropagation();
+      const row = b.closest("[data-layer]"), l = ids(row.parentElement), i = l.indexOf(row.dataset.layer);
+      if (!l[i + d]) return;
+      [l[i], l[i + d]] = [l[i + d], l[i]];
+      on.order(row.parentElement.dataset.lygroup, l); refocus(row.dataset.layer, "grip");
+    }, sig);
+    // 手指按住右側把手拖曳（其餘位置仍可捲動頁面）；滑鼠可拖曳整列
+    root.addEventListener("pointerdown", (e) => {
+      skip = false;
+      const row = e.target.closest("[data-layer]"), grip = e.target.closest('[data-ly="grip"]');
+      if (!row || e.button || !row.querySelector('[data-ly="grip"]') || (!grip && (e.pointerType !== "mouse" || !e.target.closest('[data-ly="sel"]')))) return;
+      drag = { row, box: row.parentElement, y: e.clientY, off: e.clientY - row.getBoundingClientRect().top, was: ids(row.parentElement).join(), id: e.pointerId, on: false };
+    }, sig);
+    window.addEventListener("pointermove", (e) => {
+      const d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.on) { if (Math.abs(e.clientY - d.y) < 4) return; d.on = true; d.row.classList.add("drag"); }
+      e.preventDefault();
+      // 移動的是旁邊的列，被拖的那一列留在原處，手機才不會中斷
+      const prev = d.row.previousElementSibling, next = d.row.nextElementSibling, mid = (x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; }, top = e.clientY - d.off, h = d.row.offsetHeight;
+      if (prev && top < mid(prev)) d.row.after(prev); else if (next && top + h > mid(next)) d.row.before(next);
+      d.row.style.transform = "";
+      const at = d.row.getBoundingClientRect().top, lim = d.box.getBoundingClientRect();
+      d.row.style.transform = `translateY(${Math.min(lim.bottom - h, Math.max(lim.top, top)) - at}px)`;
+    }, { passive: false, ...sig });
+    const end = (e) => {
+      const d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      drag = null;
+      if (!d.on) return;
+      d.row.classList.remove("drag"); d.row.style.transform = "";
+      skip = true; setTimeout(() => (skip = false), 60);
+      const now = ids(d.box);
+      if (now.join() !== d.was) on.order(d.box.dataset.lygroup, now);
+    };
+    window.addEventListener("pointerup", end, sig);
+    window.addEventListener("pointercancel", end, sig);
+  }
+  return { html, bind };
+})();

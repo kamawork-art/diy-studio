@@ -284,7 +284,10 @@
 
   // ───────── 對外：畫圖、算價、製作單 ─────────
   const byOf = (parts) => { const m = new Map((parts || []).map((p) => [p.id, p])); return (id) => m.get(id); };
+  /** 隱藏的圖層不畫、不計價、不製作 */
+  const shown = (doc) => (doc?.items?.some((i) => i.hide) ? { ...doc, items: doc.items.filter((i) => !i.hide) } : doc);
   function svg(p, doc, parts, o) {
+    doc = shown(doc);
     if (EXT.modes[p.mode]) return EXT.modes[p.mode].svg(p.cfg, doc, o || {});
     if (p.mode === "beads") return beadsSvg(p.cfg, doc, byOf(parts), o);
     return { place: placeSvg, recolor: recolorSvg, grid: gridSvg, combo: comboSvg }[p.mode](p.cfg, doc, o);
@@ -299,6 +302,7 @@
     return { mode: "combo", pick: Object.fromEntries(c.steps.map((s) => [s.id, []])), text: "" };
   }
   function price(p, doc, parts) {
+    doc = shown(doc);
     if (EXT.modes[p.mode]) return { beads: null, ...EXT.modes[p.mode].price(p.cfg, doc, p.price) };
     const c = p.cfg, issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     let unit = p.price, beads = null;
@@ -351,6 +355,7 @@
   }
   /** 給廠商的製作單：備料清單＋說明 */
   function sheet(p, doc, parts) {
+    doc = shown(doc);
     if (EXT.modes[p.mode]) return EXT.modes[p.mode].sheet(p.cfg, doc);
     const c = p.cfg, rows = [], notes = [];
     const count = (list) => { const m = new Map(); list.filter(Boolean).forEach((x) => m.set(x, (m.get(x) || 0) + 1)); return m; };
@@ -379,5 +384,5 @@
     }
     return { rows, notes };
   }
-  window.DSKinds = { EXT, imgArt, urlOf, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
+  window.DSKinds = { EXT, shown, imgArt, urlOf, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
 })();

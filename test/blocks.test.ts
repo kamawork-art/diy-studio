@@ -49,3 +49,11 @@ test("積木商品：設定不完整不能上架；買家輸入的文字會跳�
   const ok = make(), doc = mode.empty(ok); doc.text.b2 = { t: "<b>&" };
   assert.ok(mode.svg(ok, doc).includes("&lt;b&gt;&amp;"));
 });
+test("積木商品：關閉的圖層不計價、不列入製作單，也不算已完成必填", () => {
+  const cfg = make(), doc = mode.empty(cfg);
+  doc.text.b2 = { t: "Coco" };
+  doc.items.push({ id: "i1", b: "b3", part: "p1", x: 30, y: 120, hide: true });
+  const r = mode.price(cfg, doc, 100);
+  assert.deepEqual([r.price, r.issues.map((i: any) => i.code)], [150, ["empty"]]);
+  assert.ok(!mode.sheet(cfg, doc).rows.some((x: any) => x[0] === "掛勾"));
+});

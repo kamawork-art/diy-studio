@@ -96,6 +96,7 @@ export function checkLayers(area: PrintArea, layers: Layer[]): Issue[] {
   };
   const outerPoly = rectCorners(outer);
   for (const layer of layers) {
+    if (layer.hidden) continue;
     if (layer.type === "shape" && layer.slot) {
       issues.push({ level: "error", code: "empty_slot", message: "版型的照片位置尚未放入照片；請放入照片，或刪除該位置。", layerId: layer.id });
       continue;

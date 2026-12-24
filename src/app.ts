@@ -54,7 +54,7 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db, f
         const d = cleanPrintDesign(doc, p.id);
         const cfg = p.config as PrintConfig;
         // 第一面沒有內容時，改顯示有內容的那一面
-        const used = (id: string) => d?.views.find((v) => v.viewId === id && (v.layers.length || v.background));
+        const used = (id: string) => d?.views.find((v) => v.viewId === id && (v.layers.some((l) => !l.hidden) || v.background));
         const view = cfg.views.find((v) => used(v.id)) ?? cfg.views[0];
         if (!d || !view) return emptyPng();
         const layers = used(view.id)?.layers ?? [];

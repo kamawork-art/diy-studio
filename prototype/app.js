@@ -117,6 +117,7 @@ function checkLayers(a, layers, viewName) {
   const out = [], o = { x: -a.bleedMm, y: -a.bleedMm, w: a.widthMm + 2 * a.bleedMm, h: a.heightMm + 2 * a.bleedMm };
   const op = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
   for (const l of layers) {
+    if (l.hidden) continue;
     if (l.slot) { out.push({ level: "error", message: `${viewName}：版型的照片位置尚未放入照片；請放入照片，或刪除該位置。` }); continue; }
     const c = corners(l);
     if (l.tile) continue;
@@ -133,9 +134,9 @@ function priceOf(p, doc, variantId) {
   if (p.variants.length) { const v = p.variants.find((x) => x.id === variantId); if (!v) issues.push({ level: "error", message: "請先選擇款式。" }); else unit += v.delta; }
   if (p.mode === "print") {
     let n = 0;
-    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length + (vd.background ? 1 : 0); issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
+    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.filter((l) => !l.hidden).length + (vd.background ? 1 : 0); issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
     if (!n) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
-    else if (p.kind === "cards") { const none = p.views.filter((v) => { const d = doc.views.find((x) => x.viewId === v.id); return !d || (!d.layers.length && !d.background); }); if (none.length) issues.push({ level: "warning", message: `尚有 ${none.length} 頁空白：${none.slice(0, 4).map((v) => v.name).join("、")}${none.length > 4 ? "等" : ""}。` }); }
+    else if (p.kind === "cards") { const none = p.views.filter((v) => { const d = doc.views.find((x) => x.viewId === v.id); return !d || (!d.layers.some((l) => !l.hidden) && !d.background); }); if (none.length) issues.push({ level: "warning", message: `尚有 ${none.length} 頁空白：${none.slice(0, 4).map((v) => v.name).join("、")}${none.length > 4 ? "等" : ""}。` }); }
     return { price: unit, issues, beads: null };
   }
   const r = K.price(p, doc, S.parts);
@@ -192,7 +193,7 @@ async function loadAll(vd) {
 async function thumbOf(p, doc, variantId) {
   const c = document.createElement("canvas");
   if (p.mode !== "print") return K.svg(p, doc, S.parts);
-  const used = (v) => doc.views.find((x) => x.viewId === v.id && (x.layers.length || x.background));
+  const used = (v) => doc.views.find((x) => x.viewId === v.id && (x.layers.some((l) => !l.hidden) || x.background));
   const v = p.views.find(used) || p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
   const g = c.getContext("2d"), a = v.printArea, vd = used(v);
   const blank = await loadImg(blankOf(p, variantId, p.views.indexOf(v)));
@@ -419,7 +420,7 @@ async function makePrint(key) {
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
   const p = product(it.pid), parts = [];
   for (const vd of it.doc.views) {
-    if (!vd.layers.length && !vd.background) continue;
+    if (!vd.layers.some((l) => !l.hidden) && !vd.background) continue;
     const pv = p.views.find((x) => x.id === vd.viewId), a = pv.printArea, d = Math.min(dpi, a.printDpi || dpi), k = d / 25.4;
     const c = document.createElement("canvas"); c.width = Math.round((a.widthMm + 2 * a.bleedMm) * k); c.height = Math.round((a.heightMm + 2 * a.bleedMm) * k);
     const g = c.getContext("2d");
@@ -431,12 +432,12 @@ async function makePrint(key) {
   out.innerHTML = parts.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${x.name}印刷檔"><figcaption class="small">${x.name}：${x.w} × ${x.h} 像素、${x.d} dpi、含出血 3 mm、透明背景${v ? `（依「${esc(v.name)}」的設定${v.format === "pdf" ? "；正式版將輸出 PDF" : ""}）` : "（尚未指定廠商，採預設 300 dpi）"}</figcaption></figure>`).join("") || `<div class="small text-muted mt-2">此商品沒有需要印刷的圖案。</div>`;
 }
 /** 積木商品的圖文區：每區一個印刷檔 */
-const hasArt = (i) => { const p = product(i.pid); return p.mode === "custom" && i.doc && p.cfg.blocks.some((b) => b.type === "art" && B.itemsIn(i.doc, b).length); };
+const hasArt = (i) => { const p = product(i.pid); return p.mode === "custom" && i.doc && p.cfg.blocks.some((b) => b.type === "art" && B.itemsIn(K.shown(i.doc), b).length); };
 document.addEventListener("click", async (e) => {
   const key = e.target.dataset?.art; if (!key) return;
   const [oid, n] = key.split(":"), o = S.orders.find((x) => x.id === oid), it = o.items[n], p = product(it.pid), v = S.vendors.find((x) => x.id === o.vendor), out = $(`#out-${oid}-${n}`);
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
-  const list = []; for (const b of p.cfg.blocks) if (b.type === "art" && B.itemsIn(it.doc, b).length) list.push(await B.printArt(p.cfg, it.doc, b, v?.dpi || 300));
+  const list = []; for (const b of p.cfg.blocks) if (b.type === "art" && B.itemsIn(K.shown(it.doc), b).length) list.push(await B.printArt(p.cfg, it.doc, b, v?.dpi || 300));
   out.innerHTML = list.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${esc(x.name)}印刷檔"><figcaption class="small">${esc(x.name)}：${x.w} × ${x.h} 像素、${x.d} dpi、透明背景</figcaption></figure>`).join("");
 });
 function makeAssembly(key) {

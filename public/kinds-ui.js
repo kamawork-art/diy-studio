@@ -163,7 +163,131 @@
   }
   const upBtn = (cls, t, busy, look = "btn-primary") => `<label class="btn ${look} w-100 ${busy ? "disabled" : ""}">${busy ? "圖片處理中…" : t}<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="${cls}"></label>`;
   const openCut = (id, done, fail) => loadImg(fileUrl(id)).then((img) => window.DSCutout.open({ current: img, original: img, onDone: done })).catch((e) => fail(e.message));
-  Object.assign(window.DSUi, { fileUrl, loadImg, uploadImage, upBtn, openCut });
+  // ───────── 直接在圖上操作（配件擺放、積木商品共用；四角按鈕與圖片編輯器相同） ─────────
+  /** 只更新有變的部分：手指按住的元素不會被換掉，手機拖曳才不會中斷 */
+  function patch(a, b) {
+    if (a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length) return a.replaceWith(b);
+    if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    const kids = [...b.childNodes];
+    [...a.childNodes].forEach((x, i) => patch(x, kids[i]));
+  }
+  /** o：{ cur, select(id), size(i)→{w,h}, can(i)→{scale,rotate,dup}, scale(i,mm), inside(i), lines(i)→{x,y}, act(name), drop(i,from), locked(i) } */
+  function direct(o) {
+    const R = 13, ICON = { del: "M5 5l14 14M19 5L5 19", rotate: "M20 11a8 8 0 1 0-2.500 6.500M20 4v7h-7", scale: "M5 5l14 14M5 11V5h6M19 13v6h-6", dup: "M8 8h12v12H8zM4 16V4h12" };
+    const NAME = { del: "刪除", rotate: "拖曳旋轉", scale: "拖曳調整大小", dup: "複製" };
+    let sh = null, st = null, drag = null, guides = [];
+    const ptr = new Map(), unit = (svg) => 1 / (svg.getScreenCTM()?.a || 1);
+    /** 四角按鈕的位置：左上刪除、右上旋轉、右下縮放、左下複製；太靠邊就往內收 */
+    function corners(svg, s) {
+      const k = unit(svg), v = svg.viewBox.baseVal, { w, h } = o.size(s), a = ((s.rot || 0) * Math.PI) / 180, can = o.can(s), m = (R + 1) * k;
+      return [["del", -1, -1, true], ["rotate", 1, -1, can.rotate], ["scale", 1, 1, can.scale], ["dup", -1, 1, can.dup]].filter((c) => c[3]).map(([id, sx, sy]) => {
+        const x = (sx * w) / 2, y = (sy * h) / 2, d = Math.hypot(x, y) || 1, f = Math.max(d + 6 * k, 30 * k) / d, dx = (x * Math.cos(a) - y * Math.sin(a)) * f, dy = (x * Math.sin(a) + y * Math.cos(a)) * f;
+        return { id, x: Math.min(v.x + v.width - m, Math.max(v.x + m, s.x + dx)), y: Math.min(v.y + v.height - m, Math.max(v.y + m, s.y + dy)) };
+      });
+    }
+    function overlay(svg) {
+      const s = o.cur(), k = unit(svg), v = svg.viewBox.baseVal, n = (x) => Math.round(x * 100) / 100;
+      const lines = guides.map((g) => `<path d="${g.x !== undefined ? `M${n(g.x)} ${v.y}V${v.y + v.height}` : `M${v.x} ${n(g.y)}H${v.x + v.width}`}" stroke="#db2777" stroke-width="${n(k)}"/>`).join("");
+      if (!s) return `<g class="ds-hand">${lines}</g>`;
+      const { w, h } = o.size(s);
+      return `<g class="ds-hand">${lines}<rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" transform="translate(${n(s.x)} ${n(s.y)}) rotate(${n(s.rot || 0)})" fill="none" stroke="#2563eb" stroke-width="${n(1.5 * k)}" pointer-events="none"/>${drag?.mode === "move" && drag.moved ? "" : corners(svg, s).map((c) => `<g data-hand="${c.id}" style="cursor:${c.id === "scale" ? "nwse-resize" : c.id === "rotate" ? "grab" : "pointer"}"><title>${NAME[c.id]}</title><circle cx="${n(c.x)}" cy="${n(c.y)}" r="${n(R * k)}" fill="#fff" stroke="#000" stroke-opacity=".3" stroke-width="${n(k)}"/><path d="${ICON[c.id]}" transform="translate(${n(c.x - 8 * k)} ${n(c.y - 8 * k)}) scale(${n(k * 100 * 16 / 24) / 100})" fill="none" stroke="${c.id === "del" ? "#dc2626" : "#111827"}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`).join("")}</g>`;
+    }
+    /** 靠近中線、邊緣或其他項目的中線時自動對齊 */
+    function align(s, k) {
+      guides = [];
+      const t = o.lines?.(s);
+      if (!t) return;
+      const { w, h } = o.size(s), a = ((s.rot || 0) * Math.PI) / 180, half = { x: (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2, y: (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2 };
+      for (const q of ["x", "y"]) {
+        let best = null;
+        for (const l of t[q]) for (const off of [0, -half[q], half[q]]) { const d = l - s[q] - off; if (Math.abs(d) < 6 * k && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, l }; }
+        if (best) { s[q] += best.d; guides.push({ [q]: best.l }); }
+      }
+    }
+    return {
+      draw(el, html) {
+        const old = el.querySelector("svg");
+        if (!old) { el.innerHTML = html; const svg = el.querySelector("svg"); svg.insertAdjacentHTML("beforeend", overlay(svg)); return; }
+        const t = document.createElement("div");
+        t.innerHTML = html;
+        t.firstElementChild.insertAdjacentHTML("beforeend", overlay(old));
+        patch(old, t.firstElementChild);
+      },
+      bind(shell) {
+        sh = shell; st = sh.$(".ds-k-stage");
+        const svg = () => st.querySelector("svg"), norm = (d) => { d = ((d % 360) + 540) % 360 - 180; for (const q of [-180, -135, -90, -45, 0, 45, 90, 135, 180]) if (Math.abs(d - q) < 3) d = q; return Math.round(d); };
+        const two = () => { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+        st.addEventListener("pointerdown", (e) => {
+          if (!svg() || (e.pointerType === "mouse" && e.button)) return;
+          try { st.setPointerCapture(e.pointerId); } catch {}
+          ptr.set(e.pointerId, [e.clientX, e.clientY]);
+          const s = o.cur(), q = point(svg(), e), k = unit(svg());
+          if (ptr.size === 2 && s) { const t = two(); drag = { mode: "pinch", d: t.d, a: t.a, mm: s.mm, rot: s.rot || 0, moved: true, from: drag?.from || { x: s.x, y: s.y } }; guides = []; return; }
+          if (ptr.size > 2) return;
+          if (s) {
+            const near = corners(svg(), s).map((c) => ({ ...c, d: Math.hypot(c.x - q.x, c.y - q.y) / k })).sort((a, b) => a.d - b.d)[0];
+            if (near && near.d <= (e.pointerType === "touch" ? 22 : 15)) {
+              if (near.id === "del" || near.id === "dup") { ptr.clear(); drag = null; return void o.act(near.id); }
+              drag = near.id === "rotate" ? { mode: "rotate", a0: Math.atan2(q.y - s.y, q.x - s.x), rot: s.rot || 0 } : { mode: "scale", d0: Math.hypot(q.x - s.x, q.y - s.y) || 1, mm: s.mm };
+              return;
+            }
+          }
+          o.select(e.target.closest("[data-id]")?.dataset.id || null);
+          const c = o.cur();
+          if (c) drag = { mode: "move", dx: c.x - q.x, dy: c.y - q.y, from: { x: c.x, y: c.y }, at: q };
+          sh.stage();
+        }, sh.sig);
+        st.addEventListener("pointermove", (e) => {
+          if (!ptr.has(e.pointerId)) return;
+          ptr.set(e.pointerId, [e.clientX, e.clientY]);
+          const s = o.cur();
+          if (!drag || !s) return;
+          const q = point(svg(), e), k = unit(svg()), can = o.can(s);
+          if (drag.mode === "pinch") {
+            if (ptr.size < 2) return;
+            const t = two();
+            if (can.scale) o.scale(s, (drag.mm * t.d) / drag.d);
+            if (can.rotate) s.rot = norm(drag.rot + ((t.a - drag.a) * 180) / Math.PI);
+          } else if (drag.mode === "move") {
+            if (!drag.moved && Math.hypot(q.x - drag.at.x, q.y - drag.at.y) < 3 * k) return; // 只是點一下，不算移動
+            drag.moved = true; s.x = q.x + drag.dx; s.y = q.y + drag.dy;
+            if (!o.locked?.(s)) align(s, k);
+          } else if (drag.mode === "scale") o.scale(s, (drag.mm * Math.hypot(q.x - s.x, q.y - s.y)) / drag.d0);
+          else s.rot = norm(drag.rot + ((Math.atan2(q.y - s.y, q.x - s.x) - drag.a0) * 180) / Math.PI);
+          o.inside(s);
+          sh.stage();
+        }, sh.sig);
+        const end = (e) => {
+          if (!ptr.delete(e.pointerId) || ptr.size || !drag) return;
+          const d = drag, s = o.cur();
+          drag = null; guides = [];
+          if (s && d.from && d.moved) o.drop?.(s, d.from);
+          sh.commit();
+        };
+        st.addEventListener("pointerup", end, sh.sig);
+        st.addEventListener("pointercancel", end, sh.sig);
+        window.addEventListener("resize", () => st.isConnected && sh.stage(), sh.sig);
+        document.addEventListener("keydown", (e) => {
+          const s = o.cur(), step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+          if (!s || !st.isConnected || document.querySelector("dialog[open]") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+          if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); return void o.act("del"); }
+          if (!step || o.locked?.(s)) return;
+          e.preventDefault(); s.x += step[0] * (e.shiftKey ? 5 : 1); s.y += step[1] * (e.shiftKey ? 5 : 1); o.inside(s); sh.commit();
+        }, sh.sig);
+      },
+    };
+  }
+  Object.assign(window.DSUi, { direct, fileUrl, loadImg, uploadImage, upBtn, openCut });
+  /** 圖層清單：操作 doc.items（後面的疊在上層）；groupOf(i) 相同的才能互換順序 */
+  const bindLayers = (sh, doc, groupOf, setSel) => window.DSLayers.bind(sh.root, {
+    select(id) { setSel(id); sh.paint(); },
+    toggle(id) { const i = doc.items.find((x) => x.id === id); if (i.hide) delete i.hide; else i.hide = true; sh.commit(); },
+    remove(id) { doc.items = doc.items.filter((x) => x.id !== id); setSel(null); sh.commit(); },
+    order(key, ids) { const put = [...ids].reverse().map((id) => doc.items.find((x) => x.id === id)); doc.items = doc.items.map((x) => (groupOf(x) === key ? put.shift() : x)); sh.commit(); },
+  }, sh.sig);
+  Object.assign(window.DSUi, { bindLayers });
   const mount = (window.__dsMountKind = {});
 
   // ───────── 配件擺放 ─────────
@@ -191,17 +315,41 @@
       }
       return best;
     }
+    const hand = direct({
+      cur: () => (cur()?.hide ? null : cur()),
+      select(id) {
+        const was = sel, s = doc.items.find((i) => i.id === id);
+        sel = s ? id : null;
+        if (s?.img && !["parts", "layers"].includes(sh.tab)) sh.setTab("parts");
+        else if (was !== sel && ((s?.g && sh.tab === "text") || ["parts", "layers"].includes(sh.tab))) sh.side();
+      },
+      size: (i) => { const m = part(i).mm; return i.img && (i.cut || "none") === "none" ? { w: i.w >= i.h ? m : (m * i.w) / i.h, h: i.w >= i.h ? (m * i.h) / i.w : m } : { w: m, h: m }; },
+      can: (i) => ({ scale: !!i.img && !cfg.snap, rotate: !cfg.horizon, dup: !cfg.snap }),
+      scale: (i, mm) => (i.mm = Math.round(Math.min(maxImg, Math.max(Math.min(12, maxImg), mm)))),
+      inside,
+      locked: () => !!cfg.snap,
+      lines: (i) => { const a = cfg.area, l = doc.items.filter((x) => x !== i); return cfg.horizon ? null : { x: [a.x + a.w / 2, ...l.map((x) => x.x)], y: [a.y + a.h / 2, ...l.map((x) => x.y)] }; },
+      act: (a) => onAct(a),
+      drop(s, from) {
+        if (!cfg.snap) { s.x = Math.round(s.x * 10) / 10; s.y = Math.round(s.y * 10) / 10; return; }
+        // 扣到最近的洞；那個洞有別的鞋扣就互換
+        const to = near(cfg.snap, s.x, s.y), other = doc.items.find((i) => i !== s && i.x === to.x && i.y === to.y);
+        if (other) { other.x = from.x; other.y = from.y; }
+        s.x = to.x; s.y = to.y;
+      },
+    });
     const sh = DSShell({
       boot, doc,
-      hint: cfg.snap ? "拖曳鞋扣可換到其他洞；點選後可旋轉或刪除。" : "拖曳可移動配件；點選後可旋轉、複製、調整前後或刪除。",
+      hint: cfg.snap ? "拖曳鞋扣可換到其他洞；點選後可旋轉或刪除。" : "拖曳可移動配件；點選後，可由四角的按鈕旋轉、複製、刪除，圖片亦可調整大小。",
       keep: (d) => ({ color: d.color, ...(d.floor ? { floor: d.floor } : {}) }),
       onReplace: () => (sel = null),
       acts: () => { const s = cur(); return (cfg.horizon ? mini("flip", "左右翻轉", !s) : mini("rotL", "左轉", !s) + mini("rotR", "右轉", !s)) + (cfg.snap ? "" : mini("dup", "複製", !s) + mini("front", "移到最上", !s)) + mini("del", "刪除", !s, true); },
-      stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, sel, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' }); },
+      stage(el) { hand.draw(el, K.svg(p, doc, null, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return `<div class="small text-muted text-center">${s ? `已選取：${esc(part(s).name)}` : `已放 ${doc.items.length}／${cfg.max} 個配件`}</div>`; },
-      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["parts", cfg.partLabel || "配件"], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
+      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["parts", cfg.partLabel || "配件"], ["layers", "圖層", doc.items.length || ""], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
       panel(t) {
         if (t === "color") return grid(cfg.colors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.color === c.id)).join(""));
+        if (t === "layers") return window.DSLayers.html([{ key: "", items: [...doc.items].reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; }) }], sel, { order: !cfg.horizon && !cfg.snap, note: cfg.horizon ? "前後依擺放的高低自動決定；" : "" });
         if (t === "photo") return `${upBtn("k-frame-up", doc.photo ? "更換相框照片" : "上傳相框照片", busy, doc.photo ? "btn-outline-primary" : "btn-primary")}<div class="form-text">照片置於相框中央，由店家代印並裝入，加 ${K.PHOTO_PRICE} 元；亦可留空，收到後自行放入。</div>${doc.photo ? `<div class="mt-2">${act("nophoto", "移除照片")}</div>` : ""}`;
         if (t === "floor") return grid(cfg.floors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.floor === c.id)).join(""));
         if (t === "text") return `<form class="k-glyph"><label class="form-label" for="k-text">輸入文字（中文、英文、數字皆可，每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div><div class="form-text">自動排成一列，之後每個字都能單獨移動與換色。</div></form><div class="form-label mt-2">文字顏色</div><div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === (cur()?.g ? cur().c : gColor) ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
@@ -217,31 +365,32 @@
         add(id);
         sh.commit();
       },
-      onAct(a) {
-        if (a.startsWith("cat:")) { cat = a.slice(4); return sh.side(); }
-        if (a === "sample") { sh.replace(boot.sample); return sh.commit(); }
-        if (a === "random") {
-          const list = open(cfg.parts).filter((x) => x.shape !== "letter");
-          doc.items = [];
-          for (let i = 0; i < Math.min(cfg.max, cfg.snap ? cfg.snap.length : 12); i++) add(list[Math.floor(Math.random() * list.length)].id);
-          sel = null;
-          return sh.commit();
-        }
-        const s = cur();
-        if (a.startsWith("gcol:")) { gColor = a.slice(5); if (s?.g) { s.c = gColor; return sh.commit(); } return sh.side(); }
-        if (a === "nophoto") { delete doc.photo; return sh.commit(); }
-        if (!s) return;
-        if (a.startsWith("cut:")) s.cut = a.slice(4);
-        if (a === "icut") return void openCut(s.img, (b) => addImage(b, s.id), sh.status);
-        if (a === "flip") s.flip = !s.flip;
-        if (a === "rotL") s.rot = ((s.rot || 0) - 15) % 360;
-        if (a === "rotR") s.rot = ((s.rot || 0) + 15) % 360;
-        if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
-        if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
-        if (a === "dup" && doc.items.length < cfg.max) { const n = { ...s, id: uid(), ...spot(part(s)) }; doc.items.push(n); sel = n.id; }
-        sh.commit();
-      },
+      onAct: (a) => onAct(a),
     });
+    function onAct(a) {
+      if (a.startsWith("cat:")) { cat = a.slice(4); return sh.side(); }
+      if (a === "sample") { sh.replace(boot.sample); return sh.commit(); }
+      if (a === "random") {
+        const list = open(cfg.parts).filter((x) => x.shape !== "letter");
+        doc.items = [];
+        for (let i = 0; i < Math.min(cfg.max, cfg.snap ? cfg.snap.length : 12); i++) add(list[Math.floor(Math.random() * list.length)].id);
+        sel = null;
+        return sh.commit();
+      }
+      const s = cur();
+      if (a.startsWith("gcol:")) { gColor = a.slice(5); if (s?.g) { s.c = gColor; return sh.commit(); } return sh.side(); }
+      if (a === "nophoto") { delete doc.photo; return sh.commit(); }
+      if (!s) return;
+      if (a.startsWith("cut:")) s.cut = a.slice(4);
+      if (a === "icut") return void openCut(s.img, (b) => addImage(b, s.id), sh.status);
+      if (a === "flip") s.flip = !s.flip;
+      if (a === "rotL") s.rot = ((s.rot || 0) - 15) % 360;
+      if (a === "rotR") s.rot = ((s.rot || 0) + 15) % 360;
+      if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
+      if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
+      if (a === "dup" && doc.items.length < cfg.max) { const n = { ...s, id: uid(), ...spot(part(s)) }; doc.items.push(n); sel = n.id; }
+      sh.commit();
+    }
     function add(id) {
       if (doc.items.length >= cfg.max || (cfg.snap && !freeSnap().length)) return sh.status(cfg.snap ? "所有的洞都已扣上鞋扣，請先刪除一個。" : `最多放置 ${cfg.max} 個配件。`);
       const at = cfg.snap ? freeSnap()[0] : spot(part(id));
@@ -291,41 +440,8 @@
       sel = null;
       sh.commit();
     }, sh.sig);
-    // 拖曳
-    let drag = null;
-    const st = sh.$(".ds-k-stage");
-    st.addEventListener("pointerdown", (e) => {
-      const g = e.target.closest("[data-id]"), svg = st.querySelector("svg");
-      sel = g ? g.dataset.id : null;
-      const s = cur();
-      if (s?.img && sh.tab !== "parts") sh.setTab("parts");
-      else if ((s?.g && sh.tab === "text") || sh.tab === "parts") sh.side();
-      if (s) { const q = point(svg, e); drag = { dx: s.x - q.x, dy: s.y - q.y, x: s.x, y: s.y }; st.setPointerCapture(e.pointerId); }
-      sh.stage();
-    }, sh.sig);
-    st.addEventListener("pointermove", (e) => {
-      const s = cur();
-      if (!drag || !s) return;
-      const q = point(st.querySelector("svg"), e);
-      s.x = q.x + drag.dx;
-      s.y = q.y + drag.dy;
-      inside(s);
-      sh.stage();
-    }, sh.sig);
-    const end = () => {
-      const s = cur();
-      if (drag && s) {
-        if (cfg.snap) {
-          // 扣到最近的洞；那個洞有別的鞋扣就互換
-          const to = near(cfg.snap, s.x, s.y), other = doc.items.find((i) => i !== s && i.x === to.x && i.y === to.y);
-          if (other) { other.x = drag.x; other.y = drag.y; }
-          s.x = to.x; s.y = to.y;
-        } else { s.x = Math.round(s.x * 10) / 10; s.y = Math.round(s.y * 10) / 10; }
-      }
-      if (drag) { drag = null; sh.commit(); }
-    };
-    st.addEventListener("pointerup", end, sh.sig);
-    st.addEventListener("pointercancel", end, sh.sig);
+    hand.bind(sh);
+    bindLayers(sh, doc, () => "", (id) => (sel = id));
     sh.start();
   };
 

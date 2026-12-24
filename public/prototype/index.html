@@ -1197,8 +1197,6 @@ code { font-size: .875rem; }
 .ds-stk-item canvas { width: 100%; aspect-ratio: 1; background: #faf7f0; border-radius: 6px; }
 .ds-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
 .ds-layers { display: flex; flex-direction: column; gap: .4rem; }
-.ds-layers .ds-line { padding: .3rem .6rem; }
-.ds-layers .ds-line-t { border: 0; background: none; color: inherit; min-height: 40px; min-width: 0; overflow-wrap: anywhere; }
 .ds-crop { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ds-crop img { display: block; max-width: 100%; max-height: 52dvh; pointer-events: none; }
 .ds-crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; }
@@ -1270,6 +1268,20 @@ code { font-size: .875rem; }
 .ds-bk-opt { display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: 100%; min-height: 44px; padding: .4rem .9rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); color: var(--kama-ink); text-align: left; }
 .ds-bk-opt.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 4px 0 0 var(--kama-primary); font-weight: 700; }
 .ds-region { position: absolute; inset: 0; width: 100%; height: 100%; padding: .5rem; touch-action: none; cursor: crosshair; }
+.ds-layers { gap: 0; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); overflow: hidden; }
+.ds-layer { display: flex; align-items: center; min-height: 44px; background: var(--kama-surface); border-bottom: 1px solid var(--kama-line); position: relative; }
+.ds-layer:last-child { border-bottom: 0; }
+.ds-layer.on { background: var(--kama-primary-subtle); box-shadow: inset 4px 0 0 var(--kama-primary); }
+.ds-layer.drag { z-index: 2; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); cursor: grabbing; }
+.ds-layer-b { flex: none; width: 40px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--kama-muted); }
+.ds-layer-b:hover { color: var(--kama-ink); }
+.ds-layer-grip { cursor: grab; touch-action: none; }
+.ds-layer-t { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: .5rem; padding: 0; border: 0; background: none; color: inherit; text-align: left; user-select: none; -webkit-user-select: none; }
+.ds-layer-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-layer.on .ds-layer-n { font-weight: 700; }
+.ds-layer.off .ds-layer-t { opacity: .45; }
+.ds-layer-pic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 4px; background: #f4efe6; font-size: .8rem; overflow: hidden; pointer-events: none; }
+.ds-layer-pic img, .ds-layer-pic svg { max-width: 100%; max-height: 100%; }
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -2189,6 +2201,84 @@ window.DSQr = (() => {
 
 </script>
 <script>
+/* DIY 工作室：圖層清單，所有設計器共用（window.DSLayers）。
+   比照 Photoshop：上方的圖層疊在上層；眼睛開關顯示；拖曳調整順序。隱藏的圖層不製作、不計價。 */
+window.DSLayers = (() => {
+  "use strict";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ic = (d, fill) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
+  const EYE = ic('<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12Z"/><circle cx="12" cy="12" r="2.800"/>'), OFF = ic('<path d="M4 4l16 16M9.500 5.800A10 10 0 0 1 12 5.500c6.400 0 10 6.500 10 6.500a17 17 0 0 1-3 3.700M6 7.600A16.500 16.500 0 0 0 2 12s3.600 6.500 10 6.500a10 10 0 0 0 4-.8"/>');
+  const GRIP = ic([6, 12, 18].map((y) => `<circle cx="9" cy="${y}" r="1.700"/><circle cx="15" cy="${y}" r="1.700"/>`).join(""), true), DEL = ic('<path d="M6 6l12 12M18 6L6 18"/>');
+  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層 */
+  function html(groups, sel, { order = true, note = "" } = {}) {
+    const list = groups.filter((g) => g.items.length);
+    if (!list.length) return `<p class="ds-sub mb-0">目前沒有圖層；加入內容後，將列於此處。</p>`;
+    const row = (l, n) => `<div class="ds-layer ${l.id === sel ? "on" : ""} ${l.hidden ? "off" : ""}" data-layer="${esc(l.id)}">
+      <button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>
+      <button type="button" class="ds-layer-t" data-ly="sel" aria-pressed="${l.id === sel}" title="${esc(l.name)}"><span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}</span></button>
+      <button type="button" class="ds-layer-b" data-ly="del" aria-label="刪除「${esc(l.name)}」" title="刪除">${DEL}</button>
+      ${order && n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : ""}</div>`;
+    return list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">${order ? "拖曳可調整順序，上方的圖層疊在上層。" : note}關閉眼睛的圖層不顯示，也不製作與計價。</div>`;
+  }
+  /** on：{ select(id), toggle(id), remove(id), order(key, ids 由上層到下層) } */
+  function bind(root, on, sig) {
+    let drag = null, skip = false;
+    const refocus = (id, k) => setTimeout(() => root.querySelector(`[data-layer="${CSS.escape(id)}"] [data-ly="${k}"]`)?.focus({ preventScroll: true }));
+    const ids = (box) => [...box.children].map((x) => x.dataset.layer);
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ly]");
+      if (!b) return;
+      if (skip) return void (skip = false);
+      const id = b.closest("[data-layer]").dataset.layer, k = b.dataset.ly;
+      if (k === "eye") on.toggle(id); else if (k === "del") return on.remove(id); else on.select(id);
+      refocus(id, k);
+    }, sig);
+    root.addEventListener("keydown", (e) => {
+      const b = e.target.closest('[data-ly="grip"]'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!b || !d) return;
+      e.preventDefault(); e.stopPropagation();
+      const row = b.closest("[data-layer]"), l = ids(row.parentElement), i = l.indexOf(row.dataset.layer);
+      if (!l[i + d]) return;
+      [l[i], l[i + d]] = [l[i + d], l[i]];
+      on.order(row.parentElement.dataset.lygroup, l); refocus(row.dataset.layer, "grip");
+    }, sig);
+    // 手指按住右側把手拖曳（其餘位置仍可捲動頁面）；滑鼠可拖曳整列
+    root.addEventListener("pointerdown", (e) => {
+      skip = false;
+      const row = e.target.closest("[data-layer]"), grip = e.target.closest('[data-ly="grip"]');
+      if (!row || e.button || !row.querySelector('[data-ly="grip"]') || (!grip && (e.pointerType !== "mouse" || !e.target.closest('[data-ly="sel"]')))) return;
+      drag = { row, box: row.parentElement, y: e.clientY, off: e.clientY - row.getBoundingClientRect().top, was: ids(row.parentElement).join(), id: e.pointerId, on: false };
+    }, sig);
+    window.addEventListener("pointermove", (e) => {
+      const d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.on) { if (Math.abs(e.clientY - d.y) < 4) return; d.on = true; d.row.classList.add("drag"); }
+      e.preventDefault();
+      // 移動的是旁邊的列，被拖的那一列留在原處，手機才不會中斷
+      const prev = d.row.previousElementSibling, next = d.row.nextElementSibling, mid = (x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; }, top = e.clientY - d.off, h = d.row.offsetHeight;
+      if (prev && top < mid(prev)) d.row.after(prev); else if (next && top + h > mid(next)) d.row.before(next);
+      d.row.style.transform = "";
+      const at = d.row.getBoundingClientRect().top, lim = d.box.getBoundingClientRect();
+      d.row.style.transform = `translateY(${Math.min(lim.bottom - h, Math.max(lim.top, top)) - at}px)`;
+    }, { passive: false, ...sig });
+    const end = (e) => {
+      const d = drag;
+      if (!d || e.pointerId !== d.id) return;
+      drag = null;
+      if (!d.on) return;
+      d.row.classList.remove("drag"); d.row.style.transform = "";
+      skip = true; setTimeout(() => (skip = false), 60);
+      const now = ids(d.box);
+      if (now.join() !== d.was) on.order(d.box.dataset.lygroup, now);
+    };
+    window.addEventListener("pointerup", end, sig);
+    window.addEventListener("pointercancel", end, sig);
+  }
+  return { html, bind };
+})();
+
+</script>
+<script>
 /* 設計稿的畫法：設計器、購物車縮圖、文字轉圖、原型的印刷檔都用這一份。
    形狀路徑、濾鏡、重複鋪滿的算法和 shared/diy-customizer/src（shapes、filters、geometry）相同，要一起改。 */
 window.DSDraw = (() => {
@@ -2463,7 +2553,7 @@ window.DSDraw = (() => {
       c.fillRect(-area.bleedMm * s, -area.bleedMm * s, (area.widthMm + 2 * area.bleedMm) * s, (area.heightMm + 2 * area.bleedMm) * s);
       c.restore();
     }
-    for (const l of vd.layers) if (!(o.print && l.slot)) layer(c, l, s, area, l.type === "image" ? getImg(l.assetId) : null, o);
+    for (const l of vd.layers) if (!l.hidden && !(o.print && l.slot)) layer(c, l, s, area, l.type === "image" ? getImg(l.assetId) : null, o);
   }
   return { applyFilters, init, shapePath, textLayout, drawText, loadFont, layer, view, fontCss: (id) => (FONTS[id] || FONTS.sans).css };
 })();
@@ -2748,7 +2838,7 @@ window.__dsMountPrint = () => {
     }
     // 選取框與四角按鈕（左上刪除、右上旋轉、右下縮放、左下複製）
     const l = sel();
-    if (!l) return;
+    if (!l || l.hidden) return;
     const cs = cornersPx(l);
     ctx.strokeStyle = "#2563eb";
     ctx.lineWidth = 1.5;
@@ -2823,7 +2913,7 @@ window.__dsMountPrint = () => {
     const r = canvas.getBoundingClientRect();
     const px = [e.clientX - r.left, e.clientY - r.top];
     const tol = e.pointerType === "touch" ? 22 : 15;
-    const l = sel();
+    const l = sel()?.hidden ? null : sel();
     if (pointers.size === 2 && l) {
       const [a, b] = [...pointers.values()];
       drag = { mode: "pinch", start: drag?.start || snapshot(), dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), l0: JSON.parse(JSON.stringify(l)) };
@@ -2841,7 +2931,7 @@ window.__dsMountPrint = () => {
       }
     }
     const [xm, ym] = eventMm(e);
-    const top = [...curLayers()].reverse().find((x) => hit(x, xm, ym)) || [...curLayers()].reverse().find((x) => x.tile);
+    const top = [...curLayers()].reverse().find((x) => !x.hidden && hit(x, xm, ym)) || [...curLayers()].reverse().find((x) => !x.hidden && x.tile);
     if (top) drag = { mode: "move", start: snapshot(), id: top.id, ox: xm - top.cx, oy: ym - top.cy };
     else if (zoom > 1) drag = { mode: "pan", x: e.clientX, y: e.clientY, ox, oy };
     if ((top ? top.id : null) !== selected) select(top ? top.id : null);
@@ -2909,7 +2999,7 @@ window.__dsMountPrint = () => {
       const hh = (Math.abs(x.widthMm * Math.sin(rad)) + Math.abs(x.heightMm * Math.cos(rad))) / 2;
       return { hw, hh };
     };
-    const others = curLayers().filter((x) => x !== l && !x.tile);
+    const others = curLayers().filter((x) => x !== l && !x.tile && !x.hidden);
     const me = box(l);
     const run = (key, half, size) => {
       const targets = [a[size] / 2, 0, a[size], ...others.flatMap((x) => [x[key], x[key] - box(x)[half], x[key] + box(x)[half]])];
@@ -3679,10 +3769,9 @@ window.__dsMountPrint = () => {
         ${range("opacity", "不透明度", 0.1, 1, 0.05, l.opacity, pct)}<div class="small text-muted">大小 <span data-live="size">${live(l, "size")}</span></div>`;
     },
     layers: () => {
+      const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
       const arr = curLayers();
-      return arr.length
-        ? `<div class="ds-layers">${[...arr].reverse().map((l) => `<div class="ds-line ${l.id === selected ? "on" : ""}"><button type="button" class="ds-line-t flex-grow-1 text-start" data-pick-layer="${l.id}">${esc(nameOf(l))}</button><button type="button" class="ds-mini" data-lup="${l.id}" ${l === arr[arr.length - 1] ? "disabled" : ""}>上移</button><button type="button" class="ds-mini" data-ldn="${l.id}" ${l === arr[0] ? "disabled" : ""}>下移</button></div>`).join("")}</div>${views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : ""}`
-        : `<div class="text-muted small">此面尚未加入任何內容。</div>`;
+      return window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
     },
     bg: () => `<div class="form-label">可印範圍底色</div>${swatches("background", curDoc().background ?? null, "無")}<div class="small text-muted mt-2">底色將印滿整個可印範圍；選「無」則保留商品原本的顏色。</div>`,
   };
@@ -3795,23 +3884,22 @@ window.__dsMountPrint = () => {
     if (!e.target.matches("textarea")) document.activeElement?.blur?.();
     commit(s);
   });
+  window.DSLayers.bind(props, {
+    select(id) { selected = id; refresh(false); },
+    toggle(id) { const s = snapshot(), l = findLayer(id); if (l.hidden) delete l.hidden; else l.hidden = true; commit(s); },
+    remove(id) { const s = snapshot(); curDoc().layers = curLayers().filter((x) => x.id !== id); if (selected === id) selected = null; commit(s); },
+    order(_, ids) { const s = snapshot(); curDoc().layers = [...ids].reverse().map(findLayer); commit(s); },
+  });
   props.addEventListener("click", (e) => {
     const l = sel();
     const set = e.target.closest("[data-set]");
     const sw = e.target.closest("[data-swk]");
-    const pick = e.target.closest("[data-pick-layer]");
-    const move = e.target.closest("[data-lup],[data-ldn]");
     const act = e.target.closest("[data-act]")?.dataset.act;
-    if (pick) {
-      selected = pick.dataset.pickLayer;
-      return refresh(false);
-    }
-    if (!set && !sw && !move && !act) return;
+    if (!set && !sw && !act) return;
     if (act === "uncut") return void undoCutout(l);
     const s = snapshot();
     if (set) setProp(l, set.dataset.set, set.dataset.v);
     else if (sw) setProp(l, sw.dataset.swk, sw.dataset.sw || null);
-    else if (move) swapLayer(findLayer(move.dataset.lup || move.dataset.ldn), move.dataset.lup ? 1 : -1);
     else doAct(act, l);
     commit(s);
   });
@@ -4221,7 +4309,10 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
 
   // ───────── 對外：畫圖、算價、製作單 ─────────
   const byOf = (parts) => { const m = new Map((parts || []).map((p) => [p.id, p])); return (id) => m.get(id); };
+  /** 隱藏的圖層不畫、不計價、不製作 */
+  const shown = (doc) => (doc?.items?.some((i) => i.hide) ? { ...doc, items: doc.items.filter((i) => !i.hide) } : doc);
   function svg(p, doc, parts, o) {
+    doc = shown(doc);
     if (EXT.modes[p.mode]) return EXT.modes[p.mode].svg(p.cfg, doc, o || {});
     if (p.mode === "beads") return beadsSvg(p.cfg, doc, byOf(parts), o);
     return { place: placeSvg, recolor: recolorSvg, grid: gridSvg, combo: comboSvg }[p.mode](p.cfg, doc, o);
@@ -4236,6 +4327,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     return { mode: "combo", pick: Object.fromEntries(c.steps.map((s) => [s.id, []])), text: "" };
   }
   function price(p, doc, parts) {
+    doc = shown(doc);
     if (EXT.modes[p.mode]) return { beads: null, ...EXT.modes[p.mode].price(p.cfg, doc, p.price) };
     const c = p.cfg, issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     let unit = p.price, beads = null;
@@ -4288,6 +4380,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
   }
   /** 給廠商的製作單：備料清單＋說明 */
   function sheet(p, doc, parts) {
+    doc = shown(doc);
     if (EXT.modes[p.mode]) return EXT.modes[p.mode].sheet(p.cfg, doc);
     const c = p.cfg, rows = [], notes = [];
     const count = (list) => { const m = new Map(); list.filter(Boolean).forEach((x) => m.set(x, (m.get(x) || 0) + 1)); return m; };
@@ -4316,7 +4409,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     }
     return { rows, notes };
   }
-  window.DSKinds = { EXT, imgArt, urlOf, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
+  window.DSKinds = { EXT, shown, imgArt, urlOf, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
 })();
 
 </script>
@@ -4733,7 +4826,131 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
   }
   const upBtn = (cls, t, busy, look = "btn-primary") => `<label class="btn ${look} w-100 ${busy ? "disabled" : ""}">${busy ? "圖片處理中…" : t}<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="${cls}"></label>`;
   const openCut = (id, done, fail) => loadImg(fileUrl(id)).then((img) => window.DSCutout.open({ current: img, original: img, onDone: done })).catch((e) => fail(e.message));
-  Object.assign(window.DSUi, { fileUrl, loadImg, uploadImage, upBtn, openCut });
+  // ───────── 直接在圖上操作（配件擺放、積木商品共用；四角按鈕與圖片編輯器相同） ─────────
+  /** 只更新有變的部分：手指按住的元素不會被換掉，手機拖曳才不會中斷 */
+  function patch(a, b) {
+    if (a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length) return a.replaceWith(b);
+    if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+    for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    const kids = [...b.childNodes];
+    [...a.childNodes].forEach((x, i) => patch(x, kids[i]));
+  }
+  /** o：{ cur, select(id), size(i)→{w,h}, can(i)→{scale,rotate,dup}, scale(i,mm), inside(i), lines(i)→{x,y}, act(name), drop(i,from), locked(i) } */
+  function direct(o) {
+    const R = 13, ICON = { del: "M5 5l14 14M19 5L5 19", rotate: "M20 11a8 8 0 1 0-2.500 6.500M20 4v7h-7", scale: "M5 5l14 14M5 11V5h6M19 13v6h-6", dup: "M8 8h12v12H8zM4 16V4h12" };
+    const NAME = { del: "刪除", rotate: "拖曳旋轉", scale: "拖曳調整大小", dup: "複製" };
+    let sh = null, st = null, drag = null, guides = [];
+    const ptr = new Map(), unit = (svg) => 1 / (svg.getScreenCTM()?.a || 1);
+    /** 四角按鈕的位置：左上刪除、右上旋轉、右下縮放、左下複製；太靠邊就往內收 */
+    function corners(svg, s) {
+      const k = unit(svg), v = svg.viewBox.baseVal, { w, h } = o.size(s), a = ((s.rot || 0) * Math.PI) / 180, can = o.can(s), m = (R + 1) * k;
+      return [["del", -1, -1, true], ["rotate", 1, -1, can.rotate], ["scale", 1, 1, can.scale], ["dup", -1, 1, can.dup]].filter((c) => c[3]).map(([id, sx, sy]) => {
+        const x = (sx * w) / 2, y = (sy * h) / 2, d = Math.hypot(x, y) || 1, f = Math.max(d + 6 * k, 30 * k) / d, dx = (x * Math.cos(a) - y * Math.sin(a)) * f, dy = (x * Math.sin(a) + y * Math.cos(a)) * f;
+        return { id, x: Math.min(v.x + v.width - m, Math.max(v.x + m, s.x + dx)), y: Math.min(v.y + v.height - m, Math.max(v.y + m, s.y + dy)) };
+      });
+    }
+    function overlay(svg) {
+      const s = o.cur(), k = unit(svg), v = svg.viewBox.baseVal, n = (x) => Math.round(x * 100) / 100;
+      const lines = guides.map((g) => `<path d="${g.x !== undefined ? `M${n(g.x)} ${v.y}V${v.y + v.height}` : `M${v.x} ${n(g.y)}H${v.x + v.width}`}" stroke="#db2777" stroke-width="${n(k)}"/>`).join("");
+      if (!s) return `<g class="ds-hand">${lines}</g>`;
+      const { w, h } = o.size(s);
+      return `<g class="ds-hand">${lines}<rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" transform="translate(${n(s.x)} ${n(s.y)}) rotate(${n(s.rot || 0)})" fill="none" stroke="#2563eb" stroke-width="${n(1.5 * k)}" pointer-events="none"/>${drag?.mode === "move" && drag.moved ? "" : corners(svg, s).map((c) => `<g data-hand="${c.id}" style="cursor:${c.id === "scale" ? "nwse-resize" : c.id === "rotate" ? "grab" : "pointer"}"><title>${NAME[c.id]}</title><circle cx="${n(c.x)}" cy="${n(c.y)}" r="${n(R * k)}" fill="#fff" stroke="#000" stroke-opacity=".3" stroke-width="${n(k)}"/><path d="${ICON[c.id]}" transform="translate(${n(c.x - 8 * k)} ${n(c.y - 8 * k)}) scale(${n(k * 100 * 16 / 24) / 100})" fill="none" stroke="${c.id === "del" ? "#dc2626" : "#111827"}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`).join("")}</g>`;
+    }
+    /** 靠近中線、邊緣或其他項目的中線時自動對齊 */
+    function align(s, k) {
+      guides = [];
+      const t = o.lines?.(s);
+      if (!t) return;
+      const { w, h } = o.size(s), a = ((s.rot || 0) * Math.PI) / 180, half = { x: (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2, y: (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2 };
+      for (const q of ["x", "y"]) {
+        let best = null;
+        for (const l of t[q]) for (const off of [0, -half[q], half[q]]) { const d = l - s[q] - off; if (Math.abs(d) < 6 * k && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, l }; }
+        if (best) { s[q] += best.d; guides.push({ [q]: best.l }); }
+      }
+    }
+    return {
+      draw(el, html) {
+        const old = el.querySelector("svg");
+        if (!old) { el.innerHTML = html; const svg = el.querySelector("svg"); svg.insertAdjacentHTML("beforeend", overlay(svg)); return; }
+        const t = document.createElement("div");
+        t.innerHTML = html;
+        t.firstElementChild.insertAdjacentHTML("beforeend", overlay(old));
+        patch(old, t.firstElementChild);
+      },
+      bind(shell) {
+        sh = shell; st = sh.$(".ds-k-stage");
+        const svg = () => st.querySelector("svg"), norm = (d) => { d = ((d % 360) + 540) % 360 - 180; for (const q of [-180, -135, -90, -45, 0, 45, 90, 135, 180]) if (Math.abs(d - q) < 3) d = q; return Math.round(d); };
+        const two = () => { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+        st.addEventListener("pointerdown", (e) => {
+          if (!svg() || (e.pointerType === "mouse" && e.button)) return;
+          try { st.setPointerCapture(e.pointerId); } catch {}
+          ptr.set(e.pointerId, [e.clientX, e.clientY]);
+          const s = o.cur(), q = point(svg(), e), k = unit(svg());
+          if (ptr.size === 2 && s) { const t = two(); drag = { mode: "pinch", d: t.d, a: t.a, mm: s.mm, rot: s.rot || 0, moved: true, from: drag?.from || { x: s.x, y: s.y } }; guides = []; return; }
+          if (ptr.size > 2) return;
+          if (s) {
+            const near = corners(svg(), s).map((c) => ({ ...c, d: Math.hypot(c.x - q.x, c.y - q.y) / k })).sort((a, b) => a.d - b.d)[0];
+            if (near && near.d <= (e.pointerType === "touch" ? 22 : 15)) {
+              if (near.id === "del" || near.id === "dup") { ptr.clear(); drag = null; return void o.act(near.id); }
+              drag = near.id === "rotate" ? { mode: "rotate", a0: Math.atan2(q.y - s.y, q.x - s.x), rot: s.rot || 0 } : { mode: "scale", d0: Math.hypot(q.x - s.x, q.y - s.y) || 1, mm: s.mm };
+              return;
+            }
+          }
+          o.select(e.target.closest("[data-id]")?.dataset.id || null);
+          const c = o.cur();
+          if (c) drag = { mode: "move", dx: c.x - q.x, dy: c.y - q.y, from: { x: c.x, y: c.y }, at: q };
+          sh.stage();
+        }, sh.sig);
+        st.addEventListener("pointermove", (e) => {
+          if (!ptr.has(e.pointerId)) return;
+          ptr.set(e.pointerId, [e.clientX, e.clientY]);
+          const s = o.cur();
+          if (!drag || !s) return;
+          const q = point(svg(), e), k = unit(svg()), can = o.can(s);
+          if (drag.mode === "pinch") {
+            if (ptr.size < 2) return;
+            const t = two();
+            if (can.scale) o.scale(s, (drag.mm * t.d) / drag.d);
+            if (can.rotate) s.rot = norm(drag.rot + ((t.a - drag.a) * 180) / Math.PI);
+          } else if (drag.mode === "move") {
+            if (!drag.moved && Math.hypot(q.x - drag.at.x, q.y - drag.at.y) < 3 * k) return; // 只是點一下，不算移動
+            drag.moved = true; s.x = q.x + drag.dx; s.y = q.y + drag.dy;
+            if (!o.locked?.(s)) align(s, k);
+          } else if (drag.mode === "scale") o.scale(s, (drag.mm * Math.hypot(q.x - s.x, q.y - s.y)) / drag.d0);
+          else s.rot = norm(drag.rot + ((Math.atan2(q.y - s.y, q.x - s.x) - drag.a0) * 180) / Math.PI);
+          o.inside(s);
+          sh.stage();
+        }, sh.sig);
+        const end = (e) => {
+          if (!ptr.delete(e.pointerId) || ptr.size || !drag) return;
+          const d = drag, s = o.cur();
+          drag = null; guides = [];
+          if (s && d.from && d.moved) o.drop?.(s, d.from);
+          sh.commit();
+        };
+        st.addEventListener("pointerup", end, sh.sig);
+        st.addEventListener("pointercancel", end, sh.sig);
+        window.addEventListener("resize", () => st.isConnected && sh.stage(), sh.sig);
+        document.addEventListener("keydown", (e) => {
+          const s = o.cur(), step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+          if (!s || !st.isConnected || document.querySelector("dialog[open]") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+          if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); return void o.act("del"); }
+          if (!step || o.locked?.(s)) return;
+          e.preventDefault(); s.x += step[0] * (e.shiftKey ? 5 : 1); s.y += step[1] * (e.shiftKey ? 5 : 1); o.inside(s); sh.commit();
+        }, sh.sig);
+      },
+    };
+  }
+  Object.assign(window.DSUi, { direct, fileUrl, loadImg, uploadImage, upBtn, openCut });
+  /** 圖層清單：操作 doc.items（後面的疊在上層）；groupOf(i) 相同的才能互換順序 */
+  const bindLayers = (sh, doc, groupOf, setSel) => window.DSLayers.bind(sh.root, {
+    select(id) { setSel(id); sh.paint(); },
+    toggle(id) { const i = doc.items.find((x) => x.id === id); if (i.hide) delete i.hide; else i.hide = true; sh.commit(); },
+    remove(id) { doc.items = doc.items.filter((x) => x.id !== id); setSel(null); sh.commit(); },
+    order(key, ids) { const put = [...ids].reverse().map((id) => doc.items.find((x) => x.id === id)); doc.items = doc.items.map((x) => (groupOf(x) === key ? put.shift() : x)); sh.commit(); },
+  }, sh.sig);
+  Object.assign(window.DSUi, { bindLayers });
   const mount = (window.__dsMountKind = {});
 
   // ───────── 配件擺放 ─────────
@@ -4761,17 +4978,41 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       }
       return best;
     }
+    const hand = direct({
+      cur: () => (cur()?.hide ? null : cur()),
+      select(id) {
+        const was = sel, s = doc.items.find((i) => i.id === id);
+        sel = s ? id : null;
+        if (s?.img && !["parts", "layers"].includes(sh.tab)) sh.setTab("parts");
+        else if (was !== sel && ((s?.g && sh.tab === "text") || ["parts", "layers"].includes(sh.tab))) sh.side();
+      },
+      size: (i) => { const m = part(i).mm; return i.img && (i.cut || "none") === "none" ? { w: i.w >= i.h ? m : (m * i.w) / i.h, h: i.w >= i.h ? (m * i.h) / i.w : m } : { w: m, h: m }; },
+      can: (i) => ({ scale: !!i.img && !cfg.snap, rotate: !cfg.horizon, dup: !cfg.snap }),
+      scale: (i, mm) => (i.mm = Math.round(Math.min(maxImg, Math.max(Math.min(12, maxImg), mm)))),
+      inside,
+      locked: () => !!cfg.snap,
+      lines: (i) => { const a = cfg.area, l = doc.items.filter((x) => x !== i); return cfg.horizon ? null : { x: [a.x + a.w / 2, ...l.map((x) => x.x)], y: [a.y + a.h / 2, ...l.map((x) => x.y)] }; },
+      act: (a) => onAct(a),
+      drop(s, from) {
+        if (!cfg.snap) { s.x = Math.round(s.x * 10) / 10; s.y = Math.round(s.y * 10) / 10; return; }
+        // 扣到最近的洞；那個洞有別的鞋扣就互換
+        const to = near(cfg.snap, s.x, s.y), other = doc.items.find((i) => i !== s && i.x === to.x && i.y === to.y);
+        if (other) { other.x = from.x; other.y = from.y; }
+        s.x = to.x; s.y = to.y;
+      },
+    });
     const sh = DSShell({
       boot, doc,
-      hint: cfg.snap ? "拖曳鞋扣可換到其他洞；點選後可旋轉或刪除。" : "拖曳可移動配件；點選後可旋轉、複製、調整前後或刪除。",
+      hint: cfg.snap ? "拖曳鞋扣可換到其他洞；點選後可旋轉或刪除。" : "拖曳可移動配件；點選後，可由四角的按鈕旋轉、複製、刪除，圖片亦可調整大小。",
       keep: (d) => ({ color: d.color, ...(d.floor ? { floor: d.floor } : {}) }),
       onReplace: () => (sel = null),
       acts: () => { const s = cur(); return (cfg.horizon ? mini("flip", "左右翻轉", !s) : mini("rotL", "左轉", !s) + mini("rotR", "右轉", !s)) + (cfg.snap ? "" : mini("dup", "複製", !s) + mini("front", "移到最上", !s)) + mini("del", "刪除", !s, true); },
-      stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, sel, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' }); },
+      stage(el) { hand.draw(el, K.svg(p, doc, null, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return `<div class="small text-muted text-center">${s ? `已選取：${esc(part(s).name)}` : `已放 ${doc.items.length}／${cfg.max} 個配件`}</div>`; },
-      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["parts", cfg.partLabel || "配件"], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
+      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["parts", cfg.partLabel || "配件"], ["layers", "圖層", doc.items.length || ""], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
       panel(t) {
         if (t === "color") return grid(cfg.colors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.color === c.id)).join(""));
+        if (t === "layers") return window.DSLayers.html([{ key: "", items: [...doc.items].reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; }) }], sel, { order: !cfg.horizon && !cfg.snap, note: cfg.horizon ? "前後依擺放的高低自動決定；" : "" });
         if (t === "photo") return `${upBtn("k-frame-up", doc.photo ? "更換相框照片" : "上傳相框照片", busy, doc.photo ? "btn-outline-primary" : "btn-primary")}<div class="form-text">照片置於相框中央，由店家代印並裝入，加 ${K.PHOTO_PRICE} 元；亦可留空，收到後自行放入。</div>${doc.photo ? `<div class="mt-2">${act("nophoto", "移除照片")}</div>` : ""}`;
         if (t === "floor") return grid(cfg.floors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.floor === c.id)).join(""));
         if (t === "text") return `<form class="k-glyph"><label class="form-label" for="k-text">輸入文字（中文、英文、數字皆可，每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div><div class="form-text">自動排成一列，之後每個字都能單獨移動與換色。</div></form><div class="form-label mt-2">文字顏色</div><div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === (cur()?.g ? cur().c : gColor) ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
@@ -4787,31 +5028,32 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         add(id);
         sh.commit();
       },
-      onAct(a) {
-        if (a.startsWith("cat:")) { cat = a.slice(4); return sh.side(); }
-        if (a === "sample") { sh.replace(boot.sample); return sh.commit(); }
-        if (a === "random") {
-          const list = open(cfg.parts).filter((x) => x.shape !== "letter");
-          doc.items = [];
-          for (let i = 0; i < Math.min(cfg.max, cfg.snap ? cfg.snap.length : 12); i++) add(list[Math.floor(Math.random() * list.length)].id);
-          sel = null;
-          return sh.commit();
-        }
-        const s = cur();
-        if (a.startsWith("gcol:")) { gColor = a.slice(5); if (s?.g) { s.c = gColor; return sh.commit(); } return sh.side(); }
-        if (a === "nophoto") { delete doc.photo; return sh.commit(); }
-        if (!s) return;
-        if (a.startsWith("cut:")) s.cut = a.slice(4);
-        if (a === "icut") return void openCut(s.img, (b) => addImage(b, s.id), sh.status);
-        if (a === "flip") s.flip = !s.flip;
-        if (a === "rotL") s.rot = ((s.rot || 0) - 15) % 360;
-        if (a === "rotR") s.rot = ((s.rot || 0) + 15) % 360;
-        if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
-        if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
-        if (a === "dup" && doc.items.length < cfg.max) { const n = { ...s, id: uid(), ...spot(part(s)) }; doc.items.push(n); sel = n.id; }
-        sh.commit();
-      },
+      onAct: (a) => onAct(a),
     });
+    function onAct(a) {
+      if (a.startsWith("cat:")) { cat = a.slice(4); return sh.side(); }
+      if (a === "sample") { sh.replace(boot.sample); return sh.commit(); }
+      if (a === "random") {
+        const list = open(cfg.parts).filter((x) => x.shape !== "letter");
+        doc.items = [];
+        for (let i = 0; i < Math.min(cfg.max, cfg.snap ? cfg.snap.length : 12); i++) add(list[Math.floor(Math.random() * list.length)].id);
+        sel = null;
+        return sh.commit();
+      }
+      const s = cur();
+      if (a.startsWith("gcol:")) { gColor = a.slice(5); if (s?.g) { s.c = gColor; return sh.commit(); } return sh.side(); }
+      if (a === "nophoto") { delete doc.photo; return sh.commit(); }
+      if (!s) return;
+      if (a.startsWith("cut:")) s.cut = a.slice(4);
+      if (a === "icut") return void openCut(s.img, (b) => addImage(b, s.id), sh.status);
+      if (a === "flip") s.flip = !s.flip;
+      if (a === "rotL") s.rot = ((s.rot || 0) - 15) % 360;
+      if (a === "rotR") s.rot = ((s.rot || 0) + 15) % 360;
+      if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
+      if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
+      if (a === "dup" && doc.items.length < cfg.max) { const n = { ...s, id: uid(), ...spot(part(s)) }; doc.items.push(n); sel = n.id; }
+      sh.commit();
+    }
     function add(id) {
       if (doc.items.length >= cfg.max || (cfg.snap && !freeSnap().length)) return sh.status(cfg.snap ? "所有的洞都已扣上鞋扣，請先刪除一個。" : `最多放置 ${cfg.max} 個配件。`);
       const at = cfg.snap ? freeSnap()[0] : spot(part(id));
@@ -4861,41 +5103,8 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       sel = null;
       sh.commit();
     }, sh.sig);
-    // 拖曳
-    let drag = null;
-    const st = sh.$(".ds-k-stage");
-    st.addEventListener("pointerdown", (e) => {
-      const g = e.target.closest("[data-id]"), svg = st.querySelector("svg");
-      sel = g ? g.dataset.id : null;
-      const s = cur();
-      if (s?.img && sh.tab !== "parts") sh.setTab("parts");
-      else if ((s?.g && sh.tab === "text") || sh.tab === "parts") sh.side();
-      if (s) { const q = point(svg, e); drag = { dx: s.x - q.x, dy: s.y - q.y, x: s.x, y: s.y }; st.setPointerCapture(e.pointerId); }
-      sh.stage();
-    }, sh.sig);
-    st.addEventListener("pointermove", (e) => {
-      const s = cur();
-      if (!drag || !s) return;
-      const q = point(st.querySelector("svg"), e);
-      s.x = q.x + drag.dx;
-      s.y = q.y + drag.dy;
-      inside(s);
-      sh.stage();
-    }, sh.sig);
-    const end = () => {
-      const s = cur();
-      if (drag && s) {
-        if (cfg.snap) {
-          // 扣到最近的洞；那個洞有別的鞋扣就互換
-          const to = near(cfg.snap, s.x, s.y), other = doc.items.find((i) => i !== s && i.x === to.x && i.y === to.y);
-          if (other) { other.x = drag.x; other.y = drag.y; }
-          s.x = to.x; s.y = to.y;
-        } else { s.x = Math.round(s.x * 10) / 10; s.y = Math.round(s.y * 10) / 10; }
-      }
-      if (drag) { drag = null; sh.commit(); }
-    };
-    st.addEventListener("pointerup", end, sh.sig);
-    st.addEventListener("pointercancel", end, sh.sig);
+    hand.bind(sh);
+    bindLayers(sh, doc, () => "", (id) => (sel = id));
     sh.start();
   };
 
@@ -5315,6 +5524,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
 
   let serial = 0;
   function svg(cfg, doc, o = {}) {
+    doc = K.shown(doc);
     const W = cfg.widthMm, H = cfg.heightMm, u = `bk${++serial}`, pen = W / 160;
     if (!cfg.img) return K.svgWrap(400, 300, `<rect width="400" height="300" fill="#f4efe6"/><text x="200" y="156" text-anchor="middle" font-size="18" fill="#78716c">尚未上傳底圖</text>`, o.attrs);
     let defs = `<filter id="${u}sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="${f1(pen * 0.6)}" dy="${f1(pen)}" stdDeviation="${f1(pen * 0.6)}" flood-opacity=".3"/></filter>`;
@@ -5344,14 +5554,13 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         }
       }
     });
-    const s = doc.items.find((i) => i.id === o.sel);
-    if (s) { const { w, h } = dimOf(cfg, s), m = pen * 1.5; body += `<rect x="${f1(-w / 2 - m)}" y="${f1(-h / 2 - m)}" width="${f1(w + 2 * m)}" height="${f1(h + 2 * m)}" transform="translate(${f1(s.x)} ${f1(s.y)}) rotate(${f1(s.rot || 0)})" fill="none" stroke="#2563eb" stroke-width="${f1(pen)}" stroke-dasharray="${f1(pen * 3)} ${f1(pen * 2)}" pointer-events="none"/>`; }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f1(W)} ${f1(H)}" width="${f1(W)}" height="${f1(H)}" ${o.attrs || ""}><defs>${defs}</defs>${body}${o.over || ""}</svg>`;
   }
 
   const empty = (cfg) => ({ mode: "custom", pick: Object.fromEntries(cfg.blocks.filter(isPick).map((b) => [b.id, optsOf(cfg, b)[0]?.id || ""])), text: {}, items: [] });
 
   function price(cfg, doc, unit) {
+    doc = K.shown(doc);
     const issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     for (const b of cfg.blocks) {
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) unit += x.price || 0; continue; }
@@ -5368,6 +5577,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
   }
 
   function sheet(cfg, doc) {
+    doc = K.shown(doc);
     const rows = [], notes = [`商品實際尺寸 ${f1(cfg.widthMm)} × ${f1(cfg.heightMm)} mm；以下位置由該區左上角起算。`], n = new Map();
     for (const b of cfg.blocks) {
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) rows.push([`${b.name}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
@@ -5408,7 +5618,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     g.beginPath();
     if (b.shape === "circle") g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); else g.roundRect(x, y, w, h, b.shape === "rounded" ? Math.min(w, h) * 0.12 : 0);
     g.clip();
-    for (const i of itemsIn(doc, b)) {
+    for (const i of itemsIn(K.shown(doc), b)) {
       g.save(); g.translate(i.x, i.y); g.rotate(((i.rot || 0) * Math.PI) / 180);
       if (i.t !== undefined) { const f = fontOf(i.font); await document.fonts.load(`20px ${f}`, i.t).catch(() => {}); g.scale(i.mm / 100, i.mm / 100); g.font = `100px ${f}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = i.c; g.fillText(i.t, 0, 0); }
       else { const im = await window.DSUi.loadImg(K.urlOf(i.img)), d = dim(i); g.drawImage(im, -d.w / 2, -d.h / 2, d.w, d.h); }
@@ -5506,22 +5716,44 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const fonts = (list, on, key, sample) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${list.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${on === f ? "on" : ""}" data-act="${key}:${f}" aria-pressed="${on === f}"><span style="font-family:${esc(fontOf(f))}">${esc((sample || "文字 Abc").slice(0, 8))}</span><small>${esc(fontName(f))}</small></button></div>`).join("")}</div>`;
     const slide = (id, name, v, min, max, unit, step = 1) => `<div class="ds-range"><label for="${id}">${name}</label><output>${f1(v)} ${unit}</output><input type="range" class="form-range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
     const maxMm = (b) => Math.max(b.box.w, b.box.h) * (b.type === "art" ? 1.6 : 0.8);
+    const hasLayers = cfg.blocks.some((b) => b.type === "art" || b.type === "place");
+    /** 大小上限：照片至少要能鋪滿範圍 */
+    const topMm = (b, i) => Math.max(maxMm(b), b.type === "art" && i.img ? Math.max(b.box.w * Math.max(1, i.h / i.w), b.box.h * Math.max(1, i.w / i.h)) * 1.5 : 0);
     function tune(b) {
       const s = cur();
       if (!s || s.b !== b.id || s.part) return "";
       const text = s.t !== undefined;
-      return `<div class="ds-k-tune">${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", text ? "文字大小" : "圖片大小", s.mm, Math.max(2, Math.round(maxMm(b) * 0.05)), Math.round(maxMm(b)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
-        ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk && window.DSCutout ? `<div class="mt-2">${U.act("icut", "去背")}</div>` : ""}</div>`;
+      return `<div class="ds-k-tune">${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", text ? "文字大小" : "圖片大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
+        ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk ? `<div class="mt-2 d-flex flex-wrap gap-2">${b.type === "art" ? U.act("fill", "填滿範圍") + U.act("fit", "完整顯示") : ""}${window.DSCutout ? U.act("icut", "去背") : ""}</div>` : ""}</div>`;
     }
+    const fixed = (i) => !!block(i.b).snap?.length, minMm = (b) => Math.max(2, Math.round(maxMm(b) * 0.05));
+    const hand = U.direct({
+      cur: () => (cur()?.hide ? null : cur()),
+      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && sh.tab !== s.b && sh.tab !== "layers") sh.setTab(s.b); else if (was !== sel && (sh.tab === "layers" || ["art", "place"].includes(block(sh.tab)?.type))) sh.side(); },
+      size: (i) => dimOf(cfg, i),
+      can: (i) => ({ scale: !i.part, rotate: true, dup: !fixed(i) }),
+      scale: (i, mm) => (i.mm = f1(clamp(mm, minMm(block(i.b)), topMm(block(i.b), i)))),
+      inside, locked: fixed,
+      lines: (i) => { const b = block(i.b), { x, y, w, h } = b.box, l = itemsIn(doc, b).filter((q) => q !== i), e = b.type === "art"; return { x: [x + w / 2, ...(e ? [x, x + w] : []), ...l.map((q) => q.x)], y: [y + h / 2, ...(e ? [y, y + h] : []), ...l.map((q) => q.y)] }; },
+      act: (a) => onAct(a),
+      drop(s, from) {
+        if (!fixed(s)) return;
+        // 靠到最近的位置；那裡已有配件就互換
+        const b = block(s.b), to = b.snap.reduce((m, q) => (!m || Math.hypot(q.x - s.x, q.y - s.y) < Math.hypot(m.x - s.x, m.y - s.y) ? q : m), null), other = itemsIn(doc, b).find((i) => i !== s && i.x === to.x && i.y === to.y);
+        if (other) { other.x = from.x; other.y = from.y; }
+        s.x = to.x; s.y = to.y;
+      },
+    });
     const sh = window.DSShell({
       boot, doc,
-      hint: cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? "虛線為可設計的範圍；拖曳可移動，點選後可調整。" : "依序選擇各項，畫面將同步更新。",
+      hint: cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? "虛線為可設計的範圍。拖曳可移動；點選後，可由四角的按鈕調整大小、旋轉、複製與刪除，手機亦可用雙指縮放。" : "依序選擇各項，畫面將同步更新。",
       onReplace: () => (sel = null),
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
-      stage(el) { el.innerHTML = svg(cfg, doc, { edit: true, sel, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' }); },
+      stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
+      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]).concat(hasLayers ? [["layers", "圖層", doc.items.length || ""]] : []),
       panel(t) {
+        if (t === "layers") return window.DSLayers.html(cfg.blocks.filter((b) => b.type === "art" || b.type === "place").reverse().map((b, _, l) => ({ key: b.id, title: l.length > 1 ? b.name : "", items: itemsIn(doc, b).reverse().map((i) => ({ id: i.id, hidden: i.hide, name: itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) })) })), sel);
         const b = block(t);
         if (b.type === "color") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, U.dot(c.hex), c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
@@ -5544,21 +5776,26 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         if (id.startsWith("stk:")) { const x = find(boot.stickers, id.slice(4)); return add(b, { img: x.fileId, stk: x.name, w: x.width, h: x.height, mm: f1(Math.min(b.box.w, b.box.h) * 0.4) }); }
         add(b, { part: id });
       },
-      onAct(a) {
-        const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
-        if (a.startsWith("cat:")) { cat = v; return sh.side(); }
-        if (a.startsWith("efont:") || a.startsWith("ecol:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), [a[1] === "f" ? "font" : "c"]: v }; return sh.commit(); }
-        if (!s) return;
-        if (a.startsWith("icol:")) s.c = find(cfg.lib.colors, v).hex;
-        if (a.startsWith("ifont:")) s.font = v;
-        if (a === "icut") return void U.openCut(s.img, (blob) => addImage(block(s.b), blob, s.id), sh.status);
-        if (a === "rotL" || a === "rotR") { const r = (s.rot || 0) + (a === "rotL" ? -15 : 15); s.rot = r > 180 ? r - 360 : r < -180 ? r + 360 : r; }
-        if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
-        if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
-        if (a === "dup") { const { id, b: bid, x, y, ...rest } = s; add(block(bid), rest); const n = cur(); if (n !== s && block(bid).type === "art") { n.x = x + block(bid).box.w * 0.08; n.y = y + block(bid).box.h * 0.08; inside(n); } }
-        sh.commit();
-      },
+      onAct: (a) => onAct(a),
     });
+    function onAct(a) {
+      const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
+      if (a.startsWith("cat:")) { cat = v; return sh.side(); }
+      if (a.startsWith("efont:") || a.startsWith("ecol:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), [a[1] === "f" ? "font" : "c"]: v }; return sh.commit(); }
+      if (!s) return;
+      if (a.startsWith("icol:")) s.c = find(cfg.lib.colors, v).hex;
+      if (a.startsWith("ifont:")) s.font = v;
+      if (a === "icut") return void U.openCut(s.img, (blob) => addImage(block(s.b), blob, s.id), sh.status);
+      if (a === "fill" || a === "fit") {
+        const { x, y, w, h } = block(s.b).box, r = s.w / s.h, big = Math.max(w / r, h) * Math.max(1, r), small = Math.min(w / r, h) * Math.max(1, r);
+        Object.assign(s, { rot: 0, x: f1(x + w / 2), y: f1(y + h / 2), mm: f1(a === "fill" ? big : small) });
+      }
+      if (a === "rotL" || a === "rotR") { const r = (s.rot || 0) + (a === "rotL" ? -15 : 15); s.rot = r > 180 ? r - 360 : r < -180 ? r + 360 : r; }
+      if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
+      if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
+      if (a === "dup") { const { id, b: bid, x, y, ...rest } = s; add(block(bid), rest); const n = cur(); if (n !== s && block(bid).type === "art") { n.x = x + block(bid).box.w * 0.08; n.y = y + block(bid).box.h * 0.08; inside(n); } }
+      sh.commit();
+    }
     async function addImage(b, blob, id) {
       busy = true; sh.side();
       try {
@@ -5568,7 +5805,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         if (old) { Object.assign(old, { img: j.id, w: j.width, h: j.height }); return sh.commit(); }
         // 圖文區的第一張照片先鋪滿範圍；配件則取中等大小
         const r = j.width / j.height, { w, h } = b.box, fill = r >= 1 ? Math.max(w, h * r) : Math.max(h, w / r);
-        add(b, { img: j.id, w: j.width, h: j.height, mm: f1(b.type === "art" ? (itemsIn(doc, b).length ? fill * 0.5 : Math.min(fill, maxMm(b))) : Math.min(w, h) * 0.45) });
+        add(b, { img: j.id, w: j.width, h: j.height, mm: f1(b.type === "art" ? (itemsIn(doc, b).length ? fill * 0.5 : fill) : Math.min(w, h) * 0.45) });
         sh.side();
       } catch (e) { busy = false; sh.side(); sh.status(e.message || "上傳失敗，請稍後再試。"); }
     }
@@ -5594,31 +5831,8 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       draft = "";
       add(b, { t, font: FN[0]?.id || "sans", c: "#292524", mm: f1(Math.min(b.box.h * 0.3, (b.box.w * 0.8) / textW(t))) });
     }, sh.sig);
-    // 拖曳
-    let drag = null;
-    const st = sh.$(".ds-k-stage");
-    st.addEventListener("pointerdown", (e) => {
-      const g = e.target.closest("[data-id]");
-      sel = g ? g.dataset.id : null;
-      const s = cur();
-      if (s) { const q = U.point(st.querySelector("svg"), e); drag = { dx: s.x - q.x, dy: s.y - q.y, x: s.x, y: s.y }; st.setPointerCapture(e.pointerId); if (sh.tab !== s.b) sh.setTab(s.b); else sh.side(); }
-      else if (["art", "place"].includes(block(sh.tab)?.type)) sh.side();
-      sh.stage();
-      sh.$(".ds-k-acts").querySelectorAll("button").forEach((x) => (x.disabled = !s));
-    }, sh.sig);
-    st.addEventListener("pointermove", (e) => { const s = cur(); if (!drag || !s) return; const q = U.point(st.querySelector("svg"), e); s.x = q.x + drag.dx; s.y = q.y + drag.dy; inside(s); sh.stage(); }, sh.sig);
-    const end = () => {
-      const s = cur(), b = s && block(s.b);
-      if (drag && b?.snap?.length) {
-        // 靠到最近的位置；那裡已有配件就互換
-        const to = b.snap.reduce((m, q) => (!m || Math.hypot(q.x - s.x, q.y - s.y) < Math.hypot(m.x - s.x, m.y - s.y) ? q : m), null), other = itemsIn(doc, b).find((i) => i !== s && i.x === to.x && i.y === to.y);
-        if (other) { other.x = drag.x; other.y = drag.y; }
-        s.x = to.x; s.y = to.y;
-      }
-      if (drag) { drag = null; sh.commit(); }
-    };
-    st.addEventListener("pointerup", end, sh.sig);
-    st.addEventListener("pointercancel", end, sh.sig);
+    hand.bind(sh);
+    U.bindLayers(sh, doc, (i) => i.b, (id) => (sel = id));
     sh.start();
   };
 })();
@@ -5928,6 +6142,7 @@ function checkLayers(a, layers, viewName) {
   const out = [], o = { x: -a.bleedMm, y: -a.bleedMm, w: a.widthMm + 2 * a.bleedMm, h: a.heightMm + 2 * a.bleedMm };
   const op = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
   for (const l of layers) {
+    if (l.hidden) continue;
     if (l.slot) { out.push({ level: "error", message: `${viewName}：版型的照片位置尚未放入照片；請放入照片，或刪除該位置。` }); continue; }
     const c = corners(l);
     if (l.tile) continue;
@@ -5944,9 +6159,9 @@ function priceOf(p, doc, variantId) {
   if (p.variants.length) { const v = p.variants.find((x) => x.id === variantId); if (!v) issues.push({ level: "error", message: "請先選擇款式。" }); else unit += v.delta; }
   if (p.mode === "print") {
     let n = 0;
-    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length + (vd.background ? 1 : 0); issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
+    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.filter((l) => !l.hidden).length + (vd.background ? 1 : 0); issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
     if (!n) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
-    else if (p.kind === "cards") { const none = p.views.filter((v) => { const d = doc.views.find((x) => x.viewId === v.id); return !d || (!d.layers.length && !d.background); }); if (none.length) issues.push({ level: "warning", message: `尚有 ${none.length} 頁空白：${none.slice(0, 4).map((v) => v.name).join("、")}${none.length > 4 ? "等" : ""}。` }); }
+    else if (p.kind === "cards") { const none = p.views.filter((v) => { const d = doc.views.find((x) => x.viewId === v.id); return !d || (!d.layers.some((l) => !l.hidden) && !d.background); }); if (none.length) issues.push({ level: "warning", message: `尚有 ${none.length} 頁空白：${none.slice(0, 4).map((v) => v.name).join("、")}${none.length > 4 ? "等" : ""}。` }); }
     return { price: unit, issues, beads: null };
   }
   const r = K.price(p, doc, S.parts);
@@ -6003,7 +6218,7 @@ async function loadAll(vd) {
 async function thumbOf(p, doc, variantId) {
   const c = document.createElement("canvas");
   if (p.mode !== "print") return K.svg(p, doc, S.parts);
-  const used = (v) => doc.views.find((x) => x.viewId === v.id && (x.layers.length || x.background));
+  const used = (v) => doc.views.find((x) => x.viewId === v.id && (x.layers.some((l) => !l.hidden) || x.background));
   const v = p.views.find(used) || p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
   const g = c.getContext("2d"), a = v.printArea, vd = used(v);
   const blank = await loadImg(blankOf(p, variantId, p.views.indexOf(v)));
@@ -6230,7 +6445,7 @@ async function makePrint(key) {
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
   const p = product(it.pid), parts = [];
   for (const vd of it.doc.views) {
-    if (!vd.layers.length && !vd.background) continue;
+    if (!vd.layers.some((l) => !l.hidden) && !vd.background) continue;
     const pv = p.views.find((x) => x.id === vd.viewId), a = pv.printArea, d = Math.min(dpi, a.printDpi || dpi), k = d / 25.4;
     const c = document.createElement("canvas"); c.width = Math.round((a.widthMm + 2 * a.bleedMm) * k); c.height = Math.round((a.heightMm + 2 * a.bleedMm) * k);
     const g = c.getContext("2d");
@@ -6242,12 +6457,12 @@ async function makePrint(key) {
   out.innerHTML = parts.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${x.name}印刷檔"><figcaption class="small">${x.name}：${x.w} × ${x.h} 像素、${x.d} dpi、含出血 3 mm、透明背景${v ? `（依「${esc(v.name)}」的設定${v.format === "pdf" ? "；正式版將輸出 PDF" : ""}）` : "（尚未指定廠商，採預設 300 dpi）"}</figcaption></figure>`).join("") || `<div class="small text-muted mt-2">此商品沒有需要印刷的圖案。</div>`;
 }
 /** 積木商品的圖文區：每區一個印刷檔 */
-const hasArt = (i) => { const p = product(i.pid); return p.mode === "custom" && i.doc && p.cfg.blocks.some((b) => b.type === "art" && B.itemsIn(i.doc, b).length); };
+const hasArt = (i) => { const p = product(i.pid); return p.mode === "custom" && i.doc && p.cfg.blocks.some((b) => b.type === "art" && B.itemsIn(K.shown(i.doc), b).length); };
 document.addEventListener("click", async (e) => {
   const key = e.target.dataset?.art; if (!key) return;
   const [oid, n] = key.split(":"), o = S.orders.find((x) => x.id === oid), it = o.items[n], p = product(it.pid), v = S.vendors.find((x) => x.id === o.vendor), out = $(`#out-${oid}-${n}`);
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
-  const list = []; for (const b of p.cfg.blocks) if (b.type === "art" && B.itemsIn(it.doc, b).length) list.push(await B.printArt(p.cfg, it.doc, b, v?.dpi || 300));
+  const list = []; for (const b of p.cfg.blocks) if (b.type === "art" && B.itemsIn(K.shown(it.doc), b).length) list.push(await B.printArt(p.cfg, it.doc, b, v?.dpi || 300));
   out.innerHTML = list.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${esc(x.name)}印刷檔"><figcaption class="small">${esc(x.name)}：${x.w} × ${x.h} 像素、${x.d} dpi、透明背景</figcaption></figure>`).join("");
 });
 function makeAssembly(key) {
@@ -6674,7 +6889,7 @@ function unpackProduct(j) {
   const p = newCustom(str(j.name, 40) || "匯入的商品"); Object.assign(p, { price: nn(j.price), summary: str(j.summary, 60), desc: str(j.desc, 400), cfg: { widthMm: W, heightMm: H, img: pic1(j.cfg.img), blocks } }); attachLib(p);
   const s = j.sample;
   if (s) p.sample = { mode: "custom", pick: Object.fromEntries(Object.entries(s.pick || {}).filter(([k]) => bid.has(k)).map(([k, v]) => [bid.get(k), cs.get(v) || oid.get(v) || ""])), text: Object.fromEntries(Object.entries(s.text || {}).filter(([k]) => bid.has(k)).map(([k, v]) => [bid.get(k), { t: str(v.t), ...(FONTS.some((f) => f.id === v.font) ? { font: v.font } : {}), ...(cs.has(v.c) ? { c: cs.get(v.c) } : {}) }])),
-    items: (s.items || []).slice(0, 60).filter((i) => bid.has(i.b) && (ps.has(i.part) || i.t !== undefined || j.files?.[i.img])).map((i) => ({ id: nid("i"), b: bid.get(i.b), x: nn(i.x), y: nn(i.y), rot: Number(i.rot) || 0, ...(i.t !== undefined ? { t: str(i.t, 30), font: FONTS.some((f) => f.id === i.font) ? i.font : "sans", c: hex(i.c), mm: nn(i.mm, 3000) || 5 } : ps.has(i.part) ? { part: ps.get(i.part) } : { img: pic1({ id: i.img, w: i.w, h: i.h }).id, w: nn(i.w) || 1, h: nn(i.h) || 1, mm: nn(i.mm, 3000) || 10, ...(i.stk ? { stk: str(i.stk, 20) } : {}) }) })) };
+    items: (s.items || []).slice(0, 60).filter((i) => bid.has(i.b) && (ps.has(i.part) || i.t !== undefined || j.files?.[i.img])).map((i) => ({ id: nid("i"), ...(i.hide ? { hide: true } : {}), b: bid.get(i.b), x: nn(i.x), y: nn(i.y), rot: Number(i.rot) || 0, ...(i.t !== undefined ? { t: str(i.t, 30), font: FONTS.some((f) => f.id === i.font) ? i.font : "sans", c: hex(i.c), mm: nn(i.mm, 3000) || 5 } : ps.has(i.part) ? { part: ps.get(i.part) } : { img: pic1({ id: i.img, w: i.w, h: i.h }).id, w: nn(i.w) || 1, h: nn(i.h) || 1, mm: nn(i.mm, 3000) || 10, ...(i.stk ? { stk: str(i.stk, 20) } : {}) }) })) };
   return p;
 }
 

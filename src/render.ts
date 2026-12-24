@@ -126,7 +126,7 @@ export async function renderPrintFile(area: PrintArea, layers: Layer[], load: Lo
   }
 
   for (const layer of layers) {
-    if (layer.type === "shape" && layer.slot) continue;
+    if (layer.hidden || (layer.type === "shape" && layer.slot)) continue;
     const w = Math.max(1, Math.round(layer.widthMm * pxPerMm));
     const h = Math.max(1, Math.round(layer.heightMm * pxPerMm));
     const piece = await layerPiece(layer, w, h, pxPerMm, load);

@@ -69,6 +69,7 @@ export function cleanLayer(v: unknown, lim: Limits = DEFAULT_LIMITS): Layer | nu
     flipX: l.flipX === true,
     flipY: l.flipY === true,
     opacity: num(l.opacity, 0, 1, 1),
+    ...(l.hidden === true ? { hidden: true } : {}),
   };
   if (l.type === "image") {
     const assetId = id(l.assetId);

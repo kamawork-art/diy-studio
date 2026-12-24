@@ -49,6 +49,7 @@
 
   let serial = 0;
   function svg(cfg, doc, o = {}) {
+    doc = K.shown(doc);
     const W = cfg.widthMm, H = cfg.heightMm, u = `bk${++serial}`, pen = W / 160;
     if (!cfg.img) return K.svgWrap(400, 300, `<rect width="400" height="300" fill="#f4efe6"/><text x="200" y="156" text-anchor="middle" font-size="18" fill="#78716c">尚未上傳底圖</text>`, o.attrs);
     let defs = `<filter id="${u}sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="${f1(pen * 0.6)}" dy="${f1(pen)}" stdDeviation="${f1(pen * 0.6)}" flood-opacity=".3"/></filter>`;
@@ -78,14 +79,13 @@
         }
       }
     });
-    const s = doc.items.find((i) => i.id === o.sel);
-    if (s) { const { w, h } = dimOf(cfg, s), m = pen * 1.5; body += `<rect x="${f1(-w / 2 - m)}" y="${f1(-h / 2 - m)}" width="${f1(w + 2 * m)}" height="${f1(h + 2 * m)}" transform="translate(${f1(s.x)} ${f1(s.y)}) rotate(${f1(s.rot || 0)})" fill="none" stroke="#2563eb" stroke-width="${f1(pen)}" stroke-dasharray="${f1(pen * 3)} ${f1(pen * 2)}" pointer-events="none"/>`; }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f1(W)} ${f1(H)}" width="${f1(W)}" height="${f1(H)}" ${o.attrs || ""}><defs>${defs}</defs>${body}${o.over || ""}</svg>`;
   }
 
   const empty = (cfg) => ({ mode: "custom", pick: Object.fromEntries(cfg.blocks.filter(isPick).map((b) => [b.id, optsOf(cfg, b)[0]?.id || ""])), text: {}, items: [] });
 
   function price(cfg, doc, unit) {
+    doc = K.shown(doc);
     const issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     for (const b of cfg.blocks) {
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) unit += x.price || 0; continue; }
@@ -102,6 +102,7 @@
   }
 
   function sheet(cfg, doc) {
+    doc = K.shown(doc);
     const rows = [], notes = [`商品實際尺寸 ${f1(cfg.widthMm)} × ${f1(cfg.heightMm)} mm；以下位置由該區左上角起算。`], n = new Map();
     for (const b of cfg.blocks) {
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) rows.push([`${b.name}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
@@ -142,7 +143,7 @@
     g.beginPath();
     if (b.shape === "circle") g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); else g.roundRect(x, y, w, h, b.shape === "rounded" ? Math.min(w, h) * 0.12 : 0);
     g.clip();
-    for (const i of itemsIn(doc, b)) {
+    for (const i of itemsIn(K.shown(doc), b)) {
       g.save(); g.translate(i.x, i.y); g.rotate(((i.rot || 0) * Math.PI) / 180);
       if (i.t !== undefined) { const f = fontOf(i.font); await document.fonts.load(`20px ${f}`, i.t).catch(() => {}); g.scale(i.mm / 100, i.mm / 100); g.font = `100px ${f}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = i.c; g.fillText(i.t, 0, 0); }
       else { const im = await window.DSUi.loadImg(K.urlOf(i.img)), d = dim(i); g.drawImage(im, -d.w / 2, -d.h / 2, d.w, d.h); }
@@ -240,22 +241,44 @@
     const fonts = (list, on, key, sample) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${list.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${on === f ? "on" : ""}" data-act="${key}:${f}" aria-pressed="${on === f}"><span style="font-family:${esc(fontOf(f))}">${esc((sample || "文字 Abc").slice(0, 8))}</span><small>${esc(fontName(f))}</small></button></div>`).join("")}</div>`;
     const slide = (id, name, v, min, max, unit, step = 1) => `<div class="ds-range"><label for="${id}">${name}</label><output>${f1(v)} ${unit}</output><input type="range" class="form-range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
     const maxMm = (b) => Math.max(b.box.w, b.box.h) * (b.type === "art" ? 1.6 : 0.8);
+    const hasLayers = cfg.blocks.some((b) => b.type === "art" || b.type === "place");
+    /** 大小上限：照片至少要能鋪滿範圍 */
+    const topMm = (b, i) => Math.max(maxMm(b), b.type === "art" && i.img ? Math.max(b.box.w * Math.max(1, i.h / i.w), b.box.h * Math.max(1, i.w / i.h)) * 1.5 : 0);
     function tune(b) {
       const s = cur();
       if (!s || s.b !== b.id || s.part) return "";
       const text = s.t !== undefined;
-      return `<div class="ds-k-tune">${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", text ? "文字大小" : "圖片大小", s.mm, Math.max(2, Math.round(maxMm(b) * 0.05)), Math.round(maxMm(b)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
-        ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk && window.DSCutout ? `<div class="mt-2">${U.act("icut", "去背")}</div>` : ""}</div>`;
+      return `<div class="ds-k-tune">${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", text ? "文字大小" : "圖片大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
+        ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk ? `<div class="mt-2 d-flex flex-wrap gap-2">${b.type === "art" ? U.act("fill", "填滿範圍") + U.act("fit", "完整顯示") : ""}${window.DSCutout ? U.act("icut", "去背") : ""}</div>` : ""}</div>`;
     }
+    const fixed = (i) => !!block(i.b).snap?.length, minMm = (b) => Math.max(2, Math.round(maxMm(b) * 0.05));
+    const hand = U.direct({
+      cur: () => (cur()?.hide ? null : cur()),
+      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && sh.tab !== s.b && sh.tab !== "layers") sh.setTab(s.b); else if (was !== sel && (sh.tab === "layers" || ["art", "place"].includes(block(sh.tab)?.type))) sh.side(); },
+      size: (i) => dimOf(cfg, i),
+      can: (i) => ({ scale: !i.part, rotate: true, dup: !fixed(i) }),
+      scale: (i, mm) => (i.mm = f1(clamp(mm, minMm(block(i.b)), topMm(block(i.b), i)))),
+      inside, locked: fixed,
+      lines: (i) => { const b = block(i.b), { x, y, w, h } = b.box, l = itemsIn(doc, b).filter((q) => q !== i), e = b.type === "art"; return { x: [x + w / 2, ...(e ? [x, x + w] : []), ...l.map((q) => q.x)], y: [y + h / 2, ...(e ? [y, y + h] : []), ...l.map((q) => q.y)] }; },
+      act: (a) => onAct(a),
+      drop(s, from) {
+        if (!fixed(s)) return;
+        // 靠到最近的位置；那裡已有配件就互換
+        const b = block(s.b), to = b.snap.reduce((m, q) => (!m || Math.hypot(q.x - s.x, q.y - s.y) < Math.hypot(m.x - s.x, m.y - s.y) ? q : m), null), other = itemsIn(doc, b).find((i) => i !== s && i.x === to.x && i.y === to.y);
+        if (other) { other.x = from.x; other.y = from.y; }
+        s.x = to.x; s.y = to.y;
+      },
+    });
     const sh = window.DSShell({
       boot, doc,
-      hint: cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? "虛線為可設計的範圍；拖曳可移動，點選後可調整。" : "依序選擇各項，畫面將同步更新。",
+      hint: cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? "虛線為可設計的範圍。拖曳可移動；點選後，可由四角的按鈕調整大小、旋轉、複製與刪除，手機亦可用雙指縮放。" : "依序選擇各項，畫面將同步更新。",
       onReplace: () => (sel = null),
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
-      stage(el) { el.innerHTML = svg(cfg, doc, { edit: true, sel, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' }); },
+      stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
+      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]).concat(hasLayers ? [["layers", "圖層", doc.items.length || ""]] : []),
       panel(t) {
+        if (t === "layers") return window.DSLayers.html(cfg.blocks.filter((b) => b.type === "art" || b.type === "place").reverse().map((b, _, l) => ({ key: b.id, title: l.length > 1 ? b.name : "", items: itemsIn(doc, b).reverse().map((i) => ({ id: i.id, hidden: i.hide, name: itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) })) })), sel);
         const b = block(t);
         if (b.type === "color") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, U.dot(c.hex), c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
@@ -278,21 +301,26 @@
         if (id.startsWith("stk:")) { const x = find(boot.stickers, id.slice(4)); return add(b, { img: x.fileId, stk: x.name, w: x.width, h: x.height, mm: f1(Math.min(b.box.w, b.box.h) * 0.4) }); }
         add(b, { part: id });
       },
-      onAct(a) {
-        const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
-        if (a.startsWith("cat:")) { cat = v; return sh.side(); }
-        if (a.startsWith("efont:") || a.startsWith("ecol:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), [a[1] === "f" ? "font" : "c"]: v }; return sh.commit(); }
-        if (!s) return;
-        if (a.startsWith("icol:")) s.c = find(cfg.lib.colors, v).hex;
-        if (a.startsWith("ifont:")) s.font = v;
-        if (a === "icut") return void U.openCut(s.img, (blob) => addImage(block(s.b), blob, s.id), sh.status);
-        if (a === "rotL" || a === "rotR") { const r = (s.rot || 0) + (a === "rotL" ? -15 : 15); s.rot = r > 180 ? r - 360 : r < -180 ? r + 360 : r; }
-        if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
-        if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
-        if (a === "dup") { const { id, b: bid, x, y, ...rest } = s; add(block(bid), rest); const n = cur(); if (n !== s && block(bid).type === "art") { n.x = x + block(bid).box.w * 0.08; n.y = y + block(bid).box.h * 0.08; inside(n); } }
-        sh.commit();
-      },
+      onAct: (a) => onAct(a),
     });
+    function onAct(a) {
+      const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
+      if (a.startsWith("cat:")) { cat = v; return sh.side(); }
+      if (a.startsWith("efont:") || a.startsWith("ecol:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), [a[1] === "f" ? "font" : "c"]: v }; return sh.commit(); }
+      if (!s) return;
+      if (a.startsWith("icol:")) s.c = find(cfg.lib.colors, v).hex;
+      if (a.startsWith("ifont:")) s.font = v;
+      if (a === "icut") return void U.openCut(s.img, (blob) => addImage(block(s.b), blob, s.id), sh.status);
+      if (a === "fill" || a === "fit") {
+        const { x, y, w, h } = block(s.b).box, r = s.w / s.h, big = Math.max(w / r, h) * Math.max(1, r), small = Math.min(w / r, h) * Math.max(1, r);
+        Object.assign(s, { rot: 0, x: f1(x + w / 2), y: f1(y + h / 2), mm: f1(a === "fill" ? big : small) });
+      }
+      if (a === "rotL" || a === "rotR") { const r = (s.rot || 0) + (a === "rotL" ? -15 : 15); s.rot = r > 180 ? r - 360 : r < -180 ? r + 360 : r; }
+      if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
+      if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
+      if (a === "dup") { const { id, b: bid, x, y, ...rest } = s; add(block(bid), rest); const n = cur(); if (n !== s && block(bid).type === "art") { n.x = x + block(bid).box.w * 0.08; n.y = y + block(bid).box.h * 0.08; inside(n); } }
+      sh.commit();
+    }
     async function addImage(b, blob, id) {
       busy = true; sh.side();
       try {
@@ -302,7 +330,7 @@
         if (old) { Object.assign(old, { img: j.id, w: j.width, h: j.height }); return sh.commit(); }
         // 圖文區的第一張照片先鋪滿範圍；配件則取中等大小
         const r = j.width / j.height, { w, h } = b.box, fill = r >= 1 ? Math.max(w, h * r) : Math.max(h, w / r);
-        add(b, { img: j.id, w: j.width, h: j.height, mm: f1(b.type === "art" ? (itemsIn(doc, b).length ? fill * 0.5 : Math.min(fill, maxMm(b))) : Math.min(w, h) * 0.45) });
+        add(b, { img: j.id, w: j.width, h: j.height, mm: f1(b.type === "art" ? (itemsIn(doc, b).length ? fill * 0.5 : fill) : Math.min(w, h) * 0.45) });
         sh.side();
       } catch (e) { busy = false; sh.side(); sh.status(e.message || "上傳失敗，請稍後再試。"); }
     }
@@ -328,31 +356,8 @@
       draft = "";
       add(b, { t, font: FN[0]?.id || "sans", c: "#292524", mm: f1(Math.min(b.box.h * 0.3, (b.box.w * 0.8) / textW(t))) });
     }, sh.sig);
-    // 拖曳
-    let drag = null;
-    const st = sh.$(".ds-k-stage");
-    st.addEventListener("pointerdown", (e) => {
-      const g = e.target.closest("[data-id]");
-      sel = g ? g.dataset.id : null;
-      const s = cur();
-      if (s) { const q = U.point(st.querySelector("svg"), e); drag = { dx: s.x - q.x, dy: s.y - q.y, x: s.x, y: s.y }; st.setPointerCapture(e.pointerId); if (sh.tab !== s.b) sh.setTab(s.b); else sh.side(); }
-      else if (["art", "place"].includes(block(sh.tab)?.type)) sh.side();
-      sh.stage();
-      sh.$(".ds-k-acts").querySelectorAll("button").forEach((x) => (x.disabled = !s));
-    }, sh.sig);
-    st.addEventListener("pointermove", (e) => { const s = cur(); if (!drag || !s) return; const q = U.point(st.querySelector("svg"), e); s.x = q.x + drag.dx; s.y = q.y + drag.dy; inside(s); sh.stage(); }, sh.sig);
-    const end = () => {
-      const s = cur(), b = s && block(s.b);
-      if (drag && b?.snap?.length) {
-        // 靠到最近的位置；那裡已有配件就互換
-        const to = b.snap.reduce((m, q) => (!m || Math.hypot(q.x - s.x, q.y - s.y) < Math.hypot(m.x - s.x, m.y - s.y) ? q : m), null), other = itemsIn(doc, b).find((i) => i !== s && i.x === to.x && i.y === to.y);
-        if (other) { other.x = drag.x; other.y = drag.y; }
-        s.x = to.x; s.y = to.y;
-      }
-      if (drag) { drag = null; sh.commit(); }
-    };
-    st.addEventListener("pointerup", end, sh.sig);
-    st.addEventListener("pointercancel", end, sh.sig);
+    hand.bind(sh);
+    U.bindLayers(sh, doc, (i) => i.b, (id) => (sel = id));
     sh.start();
   };
 })();

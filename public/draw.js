@@ -272,7 +272,7 @@ window.DSDraw = (() => {
       c.fillRect(-area.bleedMm * s, -area.bleedMm * s, (area.widthMm + 2 * area.bleedMm) * s, (area.heightMm + 2 * area.bleedMm) * s);
       c.restore();
     }
-    for (const l of vd.layers) if (!(o.print && l.slot)) layer(c, l, s, area, l.type === "image" ? getImg(l.assetId) : null, o);
+    for (const l of vd.layers) if (!l.hidden && !(o.print && l.slot)) layer(c, l, s, area, l.type === "image" ? getImg(l.assetId) : null, o);
   }
   return { applyFilters, init, shapePath, textLayout, drawText, loadFont, layer, view, fontCss: (id) => (FONTS[id] || FONTS.sans).css };
 })();
