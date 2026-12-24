@@ -178,16 +178,18 @@
   const photoZone = (cfg) => (cfg.zones || []).find((z) => z.name === "照片");
   const framePhoto = (cfg, doc) => { const z = photoZone(cfg); return z && doc.photo ? `<image href="${esc(urlOf(doc.photo.id))}" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" preserveAspectRatio="xMidYMid slice"/>` : ""; };
   const PHOTO_PRICE = 30;
+  /** 疊放順序（由下到上）：有地面的場景預設「越靠下越前面、地毯墊底」；自己排過圖層（doc.manual）就照排的 */
+  const drawOrder = (cfg, doc) => (cfg.horizon && !doc.manual ? [...doc.items].sort((a, b) => { const k = (i) => { const p = itemPart(cfg, i); return p?.flat ? -1 : p?.wall ? 0 : i.y + (p?.mm || 0) / 2; }; return k(a) - k(b); }) : doc.items);
   function placeSvg(cfg, doc, o = {}) {
     const c = find(cfg.colors, doc.color) || cfg.colors[0];
     const free = o.edit && cfg.snap ? cfg.snap.filter((s) => !doc.items.some((i) => i.x === s.x && i.y === s.y)).map((s) => circle(s.x, s.y, 5.5, "none", 'stroke="#2563eb" stroke-width=".8" stroke-dasharray="2 1.500"')).join("") : "";
-    // 房間：越靠下的越前面；地毯墊底
-    const order = cfg.horizon ? [...doc.items].sort((a, b) => { const k = (i) => { const p = itemPart(cfg, i); return p?.flat ? -1 : p?.wall ? 0 : i.y + (p?.mm || 0) / 2; }; return k(a) - k(b); }) : doc.items;
+    // 配件是立體的，加一點陰影；上傳的圖片是平的，不加
+    const order = drawOrder(cfg, doc);
     const items = order.map((i) => {
       const p = itemPart(cfg, i);
       if (!p) return "";
       const r = p.mm / 2;
-      if (i.img) return `<g data-id="${i.id}" class="ds-bead"><g filter="url(#ds-sh)"><g transform="translate(${f1(i.x)} ${f1(i.y)}) rotate(${f1(i.rot || 0)}) scale(${i.flip ? -r : r} ${r})">${imgArt(i)}</g></g>${o.sel === i.id ? circle(i.x, i.y, r + 2, "none", 'stroke="#2563eb" stroke-width="1.200" stroke-dasharray="3 2"') : ""}</g>`;
+      if (i.img) return `<g data-id="${i.id}" class="ds-bead"><g><g transform="translate(${f1(i.x)} ${f1(i.y)}) rotate(${f1(i.rot || 0)}) scale(${i.flip ? -r : r} ${r})">${imgArt(i)}</g></g>${o.sel === i.id ? circle(i.x, i.y, r + 2, "none", 'stroke="#2563eb" stroke-width="1.200" stroke-dasharray="3 2"') : ""}</g>`;
       return `<g data-id="${i.id}" class="ds-bead"><g filter="url(#ds-sh)">${put(i.flip ? `<g transform="scale(-1 1)">${art(p.shape, i.c || p.color, p.glyph)}</g>` : art(p.shape, i.c || p.color, p.glyph), i.x, i.y, r, i.rot || 0)}</g>${o.sel === i.id ? circle(i.x, i.y, r + 2, "none", 'stroke="#2563eb" stroke-width="1.200" stroke-dasharray="3 2"') : ""}</g>`;
     }).join("");
     return svgWrap(cfg.w, cfg.h, `<defs><filter id="ds-sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".7" dy="1.100" stdDeviation=".7" flood-opacity=".35"/></filter></defs>` + baseArt(cfg, c.hex, doc) + framePhoto(cfg, doc) + free + items, o.attrs);
@@ -384,5 +386,5 @@
     }
     return { rows, notes };
   }
-  window.DSKinds = { EXT, shown, imgArt, urlOf, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
+  window.DSKinds = { EXT, drawOrder, shown, imgArt, urlOf, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
 })();

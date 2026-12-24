@@ -70,7 +70,7 @@
       if (b.type === "art" || b.type === "place") {
         const list = itemsIn(doc, b);
         if (b.type === "art") defs += `<clipPath id="${id}">${shapeOf(b)}</clipPath>`;
-        const inner = list.map((i) => `<g data-id="${esc(i.id)}" class="ds-bead" ${b.type === "place" ? `filter="url(#${u}sh)"` : ""}><g transform="translate(${f1(i.x)} ${f1(i.y)}) rotate(${f1(i.rot || 0)})">${itemArt(cfg, i)}</g></g>`).join("");
+        const inner = list.map((i) => `<g data-id="${esc(i.id)}" class="ds-bead" ${b.type === "place" && i.part ? `filter="url(#${u}sh)"` : ""}><g transform="translate(${f1(i.x)} ${f1(i.y)}) rotate(${f1(i.rot || 0)})">${itemArt(cfg, i)}</g></g>`).join("");
         body += b.type === "art" ? `<g clip-path="url(#${id})">${inner}</g>` : inner;
         if (o.edit || o.admin) {
           if (b.snap?.length) body += b.snap.filter((s) => !list.some((i) => i.x === s.x && i.y === s.y)).map((s) => K.circle(f1(s.x), f1(s.y), f1(pen * 3), "#fff", `fill-opacity=".6" stroke="#b45309" stroke-width="${f1(pen * 0.8)}" stroke-dasharray="${f1(pen * 1.6)} ${f1(pen)}"`)).join("");
@@ -278,7 +278,7 @@
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
       tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]).concat(hasLayers ? [["layers", "圖層", doc.items.length || ""]] : []),
       panel(t) {
-        if (t === "layers") return window.DSLayers.html(cfg.blocks.filter((b) => b.type === "art" || b.type === "place").reverse().map((b, _, l) => ({ key: b.id, title: l.length > 1 ? b.name : "", items: itemsIn(doc, b).reverse().map((i) => ({ id: i.id, hidden: i.hide, name: itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) })) })), sel);
+        if (t === "layers") return window.DSLayers.html(cfg.blocks.filter((b) => b.type === "art" || b.type === "place").reverse().map((b, _, l) => ({ key: b.id, title: l.length > 1 ? b.name : "", items: itemsIn(doc, b).reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? `圖片 ${f1(i.mm)} mm` : itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) })) })), sel);
         const b = block(t);
         if (b.type === "color") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, U.dot(c.hex), c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
