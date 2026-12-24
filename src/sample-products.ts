@@ -3,6 +3,8 @@
  * 尺寸、可印範圍、售價都是先放的預設值，正式販售前要照廠商規格在後台改。
  * 正式系統（後台「加入範例商品」）和原型（prototype/build.ts）共用這一份。
  */
+import { SAMPLE_STICKERS } from "./sample-stickers.js";
+
 export interface SampleView {
   id: string;
   name: string;
@@ -82,6 +84,14 @@ const apron = wrap(
   820,
   `<path d="M245 110 C250 20 370 20 375 110" fill="none" stroke="#c9b48f" stroke-width="12" stroke-linecap="round"/><path d="M130 330 L30 370 M490 330 L590 370" stroke="#c9b48f" stroke-width="12" stroke-linecap="round"/><path d="M230 100 L390 100 C400 230 440 300 500 330 L500 780 L120 780 L120 330 C180 300 220 230 230 100 Z" fill="#f3ead8" stroke="${LINE}" stroke-width="3" stroke-linejoin="round"/><rect x="210" y="520" width="200" height="150" rx="6" fill="rgba(0,0,0,.04)" stroke="${LINE}" stroke-width="2"/>`,
 );
+
+/** 商品封面：白胚上放一張範例貼圖，看得出成品的樣子（白胚本身仍保持空白） */
+export function coverSvg(p: SampleProduct, index: number): string {
+  const v = p.views[0]!;
+  const side = Math.min(v.area.w, v.area.h) * 0.72;
+  const art = SAMPLE_STICKERS[(index * 5 + 1) % SAMPLE_STICKERS.length]!.svg.replace("<svg ", `<svg x="${v.area.x + (v.area.w - side) / 2}" y="${v.area.y + (v.area.h - side) / 2}" `).replace('width="200" height="200"', `width="${side}" height="${side}"`);
+  return v.svg.replace(/<\/svg>$/, `${art}</svg>`);
+}
 
 export const SAMPLE_PRODUCTS: SampleProduct[] = [
   {

@@ -14,7 +14,7 @@ export interface PrintView {
 
 export interface EditorOptions {
   allowUpload: boolean;
-  fonts: { id: string; name: string; css: string }[];
+  fonts: { id: string; name: string; css: string; latin?: boolean }[];
   filters: ("grayscale" | "sepia" | "brightness" | "contrast" | "saturation")[];
   maxUploadMb: number;
 }
@@ -26,11 +26,19 @@ export interface PrintConfig {
 
 export type BeadsConfig = BeadProductConfig;
 
+/** 設計器字型：檔案在 public/fonts/（開放授權），每台裝置看到的都一樣 */
 export const FONTS = [
   { id: "sans", name: "黑體", css: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif' },
   { id: "serif", name: "明體", css: '"Noto Serif TC","PMingLiU","Songti TC",serif' },
-  { id: "round", name: "圓體", css: '"jf-openhuninn","Yuanti TC","Arial Rounded MT Bold",sans-serif' },
-  { id: "hand", name: "手寫", css: '"Kaiti TC","DFKai-SB","BiauKai",cursive' },
+  { id: "round", name: "圓體", css: '"Huninn","Yuanti TC","Noto Sans TC",sans-serif' },
+  { id: "hand", name: "手寫楷體", css: '"LXGW WenKai TC","Kaiti TC","DFKai-SB",cursive' },
+  { id: "pacifico", name: "Pacifico", css: '"Pacifico","LXGW WenKai TC",cursive', latin: true },
+  { id: "lobster", name: "Lobster", css: '"Lobster","Huninn",cursive', latin: true },
+  { id: "dancing", name: "Dancing Script", css: '"Dancing Script","LXGW WenKai TC",cursive', latin: true },
+  { id: "bebas", name: "Bebas Neue", css: '"Bebas Neue","Noto Sans TC",sans-serif', latin: true },
+  { id: "abril", name: "Abril Fatface", css: '"Abril Fatface","Noto Serif TC",serif', latin: true },
+  { id: "marker", name: "Permanent Marker", css: '"Permanent Marker","Huninn",cursive', latin: true },
+  { id: "pixel", name: "Press Start 2P", css: '"Press Start 2P","Noto Sans TC",monospace', latin: true },
 ];
 
 export const DEFAULT_EDITOR: EditorOptions = {

@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="DIY 客製商店的可點擊原型：買家在帆布袋上放圖片和文字、或一顆一顆排串珠手鍊，加入購物車、結帳，再到後台與廠商後台處理訂單。全部是假資料，不存任何東西。類似線上客製 T 恤、手作飾品網站的設計器與電商後台。">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+<!--FONTS-->
 <style>
 /*__THEME__*/
 /*__SHOP__*/
@@ -31,7 +32,8 @@
 .pt-hero{background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:16px;padding:1.25rem}
 .pt-hero h1{font-size:1.5rem;font-weight:700;line-height:1.35;margin:0 0 .25rem}
 .pt-hero p{margin:0;max-width:40em;color:var(--kama-muted);line-height:1.7}
-.pt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
+.pt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem}
+@media(max-width:600px){.pt-grid{grid-template-columns:1fr 1fr;gap:.6rem}}
 .pt-card{background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
 .pt-card:hover{border-color:var(--kama-primary)}
 .pt-card-img{aspect-ratio:4/3;background:#f4efe6;display:flex;align-items:center;justify-content:center}
@@ -92,6 +94,12 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 </script>
 <script>
 /*__CUTOUT__*/
+</script>
+<script>
+/*__QR__*/
+</script>
+<script>
+/*__DRAW__*/
 </script>
 <script>
 /*__DESIGNER__*/

@@ -19,16 +19,16 @@ STICKERS.forEach((x, i) => files.set(`stk-${i}`, x.url));
 
 // 其他範例商品（組頁面時由 src/sample-products.ts 放進來；白胚是 SVG 示意圖）
 const CATALOG = /*__CATALOG__*/ [];
+CATALOG.forEach((c) => files.set(`cover-${c.slug}`, c.cover));
 CATALOG.forEach((c) => c.views.forEach((v) => files.set(`blank-${c.slug}-${v.id}`, v.url)));
+const coverOf = (p) => files.get(`cover-${p.id}`) || blankOf(p);
 const blankOf = (p, variantId, i = 0) => files.get(p.id === "tote" ? (variantId === "black" ? "blank-black" : "blank-ivory") : p.views[i].blankFileId);
 
 const area = (id) => ({ id, x: 70, y: 120, widthMm: 240, heightMm: 260, bleedMm: 3, minDpi: 150, printDpi: 300, noPrintZones: [] });
-const FONTS = [
-  { id: "sans", name: "黑體", css: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif' },
-  { id: "serif", name: "明體", css: '"Noto Serif TC","PMingLiU","Songti TC",serif' },
-  { id: "round", name: "圓體", css: '"Arial Rounded MT Bold","Yuanti TC",sans-serif' },
-  { id: "hand", name: "手寫", css: '"Kaiti TC","DFKai-SB","BiauKai",cursive' },
-];
+const FONTS = /*__FONTS__*/ [];
+const SHAPES = /*__SHAPES__*/ [];
+const TEMPLATES = /*__TEMPLATES__*/ [];
+DSDraw.init({ shapes: SHAPES, fonts: FONTS });
 const S = {
   vendors: [
     { id: "v1", name: "大印刷廠", contact: "02-0000-0000（範例）", format: "png", dpi: 300, bleed: "", fields: ["position", "name", "color", "glyph", "charm"], active: true },
@@ -109,11 +109,13 @@ function checkLayers(a, layers, viewName) {
   const out = [], o = { x: -a.bleedMm, y: -a.bleedMm, w: a.widthMm + 2 * a.bleedMm, h: a.heightMm + 2 * a.bleedMm };
   const op = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
   for (const l of layers) {
+    if (l.slot) { out.push({ level: "error", message: `${viewName}：版型的照片位置尚未放入照片；請放入照片，或刪除該位置。` }); continue; }
     const c = corners(l);
+    if (l.tile) continue;
     if (!overlap(c, op)) { out.push({ level: "error", message: `${viewName}：此圖層完全位於可印刷範圍之外。` }); continue; }
     if (!c.every((p) => p.x >= o.x - 1e-6 && p.y >= o.y - 1e-6 && p.x <= o.x + o.w + 1e-6 && p.y <= o.y + o.h + 1e-6)) out.push({ level: "warning", message: `${viewName}：部分內容超出可印刷範圍，超出部分不會印製。` });
     for (const z of a.noPrintZones) if (overlap(c, [{ x: z.x, y: z.y }, { x: z.x + z.width, y: z.y }, { x: z.x + z.width, y: z.y + z.height }, { x: z.x, y: z.y + z.height }])) { out.push({ level: "error", message: `${viewName}：內容與禁印區重疊，請移開。` }); break; }
-    if (l.type === "image") { const dpi = Math.min(l.pixelWidth / (l.widthMm / 25.4), l.pixelHeight / (l.heightMm / 25.4)); if (dpi < a.minDpi) out.push({ level: "warning", message: `${viewName}：圖片放大後解析度不足，印製後可能模糊（約 ${Math.floor(dpi)} dpi）。` }); }
+    if (l.type === "image") { const dpi = Math.min((l.pixelWidth * (l.crop?.width ?? 1)) / (l.widthMm / 25.4), (l.pixelHeight * (l.crop?.height ?? 1)) / (l.heightMm / 25.4)); if (dpi < a.minDpi) out.push({ level: "warning", message: `${viewName}：圖片放大後解析度不足，印製後可能模糊（約 ${Math.floor(dpi)} dpi）。` }); }
   }
   return out;
 }
@@ -123,7 +125,7 @@ function priceOf(p, doc, variantId) {
   if (p.variants.length) { const v = p.variants.find((x) => x.id === variantId); if (!v) issues.push({ level: "error", message: "請先選擇款式。" }); else unit += v.delta; }
   if (p.mode === "print") {
     let n = 0;
-    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length; issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
+    for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length + (vd.background ? 1 : 0); issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
     if (!n) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
     return { price: unit, issues, beads: null };
   }
@@ -170,6 +172,11 @@ window.fetch = async (url, init = {}) => {
   return reply({ error: "not_found" }, 404);
 };
 
+const loadImg = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+async function loadAll(vd) {
+  await Promise.all(vd.layers.filter((l) => l.type === "text").map((l) => DSDraw.loadFont(l)));
+  return new Map(await Promise.all(vd.layers.filter((l) => l.type === "image").map(async (l) => [l.assetId, await loadImg(files.get(l.assetId))])));
+}
 // 購物車縮圖：在瀏覽器把設計畫在白胚上（正式系統是伺服器畫）
 async function thumbOf(p, doc, variantId) {
   const c = document.createElement("canvas");
@@ -179,18 +186,12 @@ async function thumbOf(p, doc, variantId) {
     doc.slots.forEach((s, i) => { const a = -Math.PI / 2 - (i / n) * Math.PI * 2; g.beginPath(); g.arc(100 + 75 * Math.cos(a), 100 + 75 * Math.sin(a), Math.min(11, Math.max(4, 235 / n)), 0, 7); g.fillStyle = part(s.beadId)?.color || "#ccc"; g.fill(); g.strokeStyle = "#6b5b45"; g.stroke(); });
     return c.toDataURL();
   }
-  const v = p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
-  const g = c.getContext("2d");
-  const load = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
-  const blank = await load(blankOf(p, variantId));
+  const used = (v) => doc.views.find((x) => x.viewId === v.id && (x.layers.length || x.background));
+  const v = p.views.find(used) || p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
+  const g = c.getContext("2d"), a = v.printArea, vd = used(v);
+  const blank = await loadImg(blankOf(p, variantId, p.views.indexOf(v)));
   if (blank) g.drawImage(blank, 0, 0, c.width, c.height);
-  const a = v.printArea;
-  for (const l of doc.views.find((x) => x.viewId === v.id)?.layers || []) {
-    const src = l.type === "image" ? files.get(l.assetId) : files.get(l.rasterAssetId);
-    const img = src && (await load(src)); if (!img) continue;
-    g.save(); g.translate((a.x + l.cx) * k, (a.y + l.cy) * k); g.rotate((l.rotationDeg * Math.PI) / 180); g.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); g.globalAlpha = l.opacity;
-    g.drawImage(img, (-l.widthMm / 2) * k, (-l.heightMm / 2) * k, l.widthMm * k, l.heightMm * k); g.restore();
-  }
+  if (vd) { const imgs = await loadAll(vd); g.save(); g.translate(a.x * k, a.y * k); g.beginPath(); g.rect(0, 0, a.widthMm * k, a.heightMm * k); g.clip(); DSDraw.view(g, vd, k, a, (id) => imgs.get(id), { print: true }); g.restore(); }
   return c.toDataURL();
 }
 
@@ -214,13 +215,13 @@ const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = 
 
 // ───────── 買家頁面 ─────────
 const R = {};
-R.home = () => show(frame("shop", "home", "", `<section class="pt-hero"><div><h1>上傳圖片，製作專屬於您的客製商品</h1><p>選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div></section>
-  <div class="pt-grid">${S.products.filter((p) => p.active).map((p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${p.mode === "print" ? `<img src="${blankOf(p)}" alt="">` : beadsArt()}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`).join("")}</div>`));
+R.home = () => show(frame("shop", "home", "", `<section class="pt-hero"><div><h1>上傳圖片，製作專屬於您的客製商品</h1><p>選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div></section><ol class="ds-steps"><li><b>選擇商品</b><span>挑選款式與尺寸</span></li><li><b>線上設計</b><span>照片、文字、版型自由編排</span></li><li><b>下單製作</b><span>工廠製作後寄送到府或門市</span></li></ol>
+  <div class="pt-grid">${S.products.filter((p) => p.active).map((p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${p.mode === "print" ? `<img src="${coverOf(p)}" alt="">` : beadsArt()}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`).join("")}</div>`));
 function beadsArt() { const c = ["#f9c6d0", "#eef2f7", "#9b6dc6", "#eef2f7", "#d4a017"]; return `<svg viewBox="0 0 200 150" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return `<circle cx="${100 + 55 * Math.cos(a)}" cy="${75 + 55 * Math.sin(a)}" r="9" fill="${c[i % 5]}" stroke="#6b5b45"/>`; }).join("")}</svg>`; }
 
 function productPage(p) {
   return show(frame("shop", "home", `<a href="#home">商品</a> › ${esc(p.name)}`, `<div class="pt-two">
-    <div class="pt-gallery">${p.mode === "print" ? `<img src="${blankOf(p)}" alt="">` : beadsArt()}</div>
+    <div class="pt-gallery">${p.mode === "print" ? `<img src="${coverOf(p)}" alt="">` : beadsArt()}</div>
     <div><h1 class="ds-h1">${esc(p.name)}</h1><div class="pt-price fs-5 mb-2">${money(p.price)} <small class="text-muted">起</small></div>
       <p class="text-muted">${p.mode === "print" ? esc(p.how || "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。") : "可逐顆挑選珠子並排列順序，加入字母珠、選擇手圍，亦可於吊牌放置照片。"}</p>
       <p>${esc(p.desc)}</p>
@@ -255,7 +256,7 @@ R.design = () => {
     doc: d.doc,
     config: p.mode === "print" ? { views, editor: { allowUpload: true, fonts: FONTS, filters: ["grayscale", "sepia", "brightness", "contrast", "saturation"], maxUploadMb: 4 } } : p.cfg,
     parts: S.parts.filter((x) => x.active).map((x) => ({ ...x, soldOut: x.stock === 0 })),
-    stickers: S.stickers.filter((x) => x.active),
+    stickers: S.stickers.filter((x) => x.active), shapes: SHAPES, templates: TEMPLATES,
   };
   (p.mode === "print" ? window.__dsMountPrint : window.__dsMountBeads)();
 };
@@ -401,17 +402,12 @@ async function makePrint(key) {
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
   const p = product(it.pid), parts = [];
   for (const vd of it.doc.views) {
-    if (!vd.layers.length) continue;
+    if (!vd.layers.length && !vd.background) continue;
     const pv = p.views.find((x) => x.id === vd.viewId), a = pv.printArea, k = dpi / 25.4;
     const c = document.createElement("canvas"); c.width = Math.round((a.widthMm + 2 * a.bleedMm) * k); c.height = Math.round((a.heightMm + 2 * a.bleedMm) * k);
     const g = c.getContext("2d");
-    for (const l of vd.layers) {
-      const img = await new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = files.get(l.type === "image" ? l.assetId : l.rasterAssetId); });
-      if (!img) continue;
-      g.save(); g.translate((l.cx + a.bleedMm) * k, (l.cy + a.bleedMm) * k); g.rotate((l.rotationDeg * Math.PI) / 180); g.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); g.globalAlpha = l.opacity;
-      if (l.type === "image" && l.filters?.length) g.filter = l.filters.map((f) => f.kind === "grayscale" ? "grayscale(1)" : f.kind === "sepia" ? "sepia(1)" : f.kind === "brightness" ? `brightness(${f.value})` : f.kind === "contrast" ? `contrast(${f.value})` : `saturate(${f.value})`).join(" ");
-      g.drawImage(img, (-l.widthMm / 2) * k, (-l.heightMm / 2) * k, l.widthMm * k, l.heightMm * k); g.restore();
-    }
+    const imgs = await loadAll(vd); g.translate(a.bleedMm * k, a.bleedMm * k);
+    DSDraw.view(g, vd, k, a, (id) => imgs.get(id), { print: true, max: 4000 });
     parts.push({ name: pv.name, url: c.toDataURL("image/png"), w: c.width, h: c.height });
   }
   o.events.push([now(), "管理員", "產生印刷檔"]);

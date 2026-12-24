@@ -182,7 +182,7 @@ test("完整流程", { skip }, async () => {
         layers: [
           { id: "img1", type: "image", assetId: cut.id, origAssetId: up.id, pixelWidth: 1500, pixelHeight: 1000, filters: [{ kind: "grayscale" }], cx: 120, cy: 130, widthMm: 150, heightMm: 100, rotationDeg: 15, flipX: true, flipY: false, opacity: 0.8 },
           { id: "stk1", type: "image", assetId: mySticker.file_id, pixelWidth: 300, pixelHeight: 300, filters: [], cx: 60, cy: 60, widthMm: 50, heightMm: 50, rotationDeg: 0, flipX: false, flipY: false, opacity: 1 },
-          { id: "txt1", type: "text", text: "你好 DIY", fontId: "sans", color: "#111111", strokeColor: null, strokeWidthMm: 0, arrange: "horizontal", arcBend: 0, cx: 120, cy: 220, widthMm: 120, heightMm: 40, rotationDeg: 0, flipX: false, flipY: false, opacity: 1, rasterAssetId: raster.id },
+          { id: "txt1", type: "text", text: "你好 DIY", fontId: "sans", color: "#111111", strokeColor: null, strokeEm: 0, arrange: "horizontal", arcBend: 0, cx: 120, cy: 220, widthMm: 120, heightMm: 40, rotationDeg: 0, flipX: false, flipY: false, opacity: 1, rasterAssetId: raster.id },
         ],
       },
       { viewId: "back", printAreaId: "back", layers: [] },

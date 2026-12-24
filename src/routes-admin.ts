@@ -2,7 +2,7 @@ import type { Hono, Context } from "hono";
 import sharp from "sharp";
 import type { App } from "./app.js";
 import { adminConfigured, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, SETTINGS_TABS, startAdmin } from "./web.js";
-import { SAMPLE_PRODUCTS } from "./sample-products.js";
+import { coverSvg, SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
 import { mountAudit, passwordActor } from "./vendor/kama-audit/index.js";
@@ -905,14 +905,15 @@ export async function createSampleProducts(app: App): Promise<number> {
   for (const [i, sp] of SAMPLE_PRODUCTS.entries()) {
     if (have.has(sp.slug)) continue;
     const views = [];
-    let cover: string | null = null;
     for (const v of sp.views) {
       const width = Math.round(Math.min(1400, Math.max(900, v.w * 3)));
       const out = await sharp(Buffer.from(v.svg), { density: Math.ceil((72 * width) / v.w) }).resize({ width }).png().toBuffer({ resolveWithObject: true });
       const f = await app.storage.save({ kind: "blank", mime: "image/png", data: out.data, width: out.info.width, height: out.info.height, used: true });
-      cover ??= f.id;
       views.push({ id: v.id, name: v.name, blankFileId: f.id, blankWidthMm: v.w, blankHeightMm: v.h, printArea: { id: v.id, x: v.area.x, y: v.area.y, widthMm: v.area.w, heightMm: v.area.h, bleedMm: 3, noPrintZones: v.zones ?? [] } });
     }
+    const v0 = sp.views[0]!;
+    const cov = await sharp(Buffer.from(coverSvg(sp, i)), { density: Math.ceil((72 * 900) / v0.w) }).resize({ width: 900 }).png().toBuffer({ resolveWithObject: true });
+    const cover = (await app.storage.save({ kind: "cover", mime: "image/png", data: cov.data, width: cov.info.width, height: cov.info.height, used: true })).id;
     const id = newId(8);
     await app.db.query("INSERT INTO ds_products (id, slug, name, mode, summary, description, base_price, config, sort, cover_file) VALUES ($1,$2,$3,'print',$4,$5,$6,$7,$8,$9)", [id, sp.slug, sp.name, sp.summary, sp.description, sp.price, JSON.stringify(cleanPrintConfig({ views })), 10 + i, cover]);
     for (const [k, v] of sp.variants.entries()) await app.db.query("INSERT INTO ds_variants (id, product_id, name, price_delta, sort) VALUES ($1,$2,$3,$4,$5)", [newId(6), id, v.name, v.delta, k]);

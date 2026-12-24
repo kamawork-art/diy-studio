@@ -124,7 +124,7 @@ export async function priceDesign(db: Db, product: Product, design: Design, vari
     for (const view of design.views) {
       const pv = cfg.views.find((x) => x.id === view.viewId);
       if (!pv) continue;
-      total += view.layers.length;
+      total += view.layers.length + (view.background ? 1 : 0);
       issues.push(...checkLayers(pv.printArea, view.layers).map((i) => ({ ...i, message: `${pv.name}：${i.message}` })));
     }
     if (total === 0) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
@@ -174,7 +174,7 @@ export function designAssetIds(d: Design): string[] {
   const layers = d.mode === "print" ? d.views.flatMap((v) => v.layers) : d.slots.flatMap((s) => s.charmLayers ?? []);
   for (const l of layers) {
     if (l.type === "image") ids.push(l.assetId, l.origAssetId ?? "");
-    else ids.push(l.rasterAssetId ?? "");
+    else if (l.type !== "shape") ids.push(l.rasterAssetId ?? "");
   }
   return [...new Set(ids.filter(Boolean))];
 }

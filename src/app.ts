@@ -50,11 +50,13 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db) {
       if (p.mode === "print") {
         const d = cleanPrintDesign(doc, p.id);
         const cfg = p.config as PrintConfig;
-        const view = cfg.views[0];
+        // 第一面沒有內容時，改顯示有內容的那一面
+        const used = (id: string) => d?.views.find((v) => v.viewId === id && (v.layers.length || v.background));
+        const view = cfg.views.find((v) => used(v.id)) ?? cfg.views[0];
         if (!d || !view) return emptyPng();
-        const layers = d.views.find((v) => v.viewId === view.id)?.layers ?? [];
+        const layers = used(view.id)?.layers ?? [];
         const blank = view.blankFileId ? await load(view.blankFileId) : null;
-        return renderPreview(blank, view, view.printArea, layers, load);
+        return renderPreview(blank, view, view.printArea, layers, load, used(view.id)?.background);
       }
       const d = cleanBeadDesign(doc, p.id);
       return beadsPreviewPng(db, d?.slots.map((s) => s.beadId) ?? []);

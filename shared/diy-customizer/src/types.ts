@@ -55,6 +55,14 @@ export interface ImageLayer extends LayerBase {
   pixelWidth: number;
   pixelHeight: number;
   filters: ImageFilter[];
+  /** 裁切範圍（相對原圖的比例 0～1）；沒有就是整張 */
+  crop?: Rect;
+  /** 照片外形（shapes.ts 的代號） */
+  mask?: string;
+  /** 照片外框（畫在外形內側） */
+  borderColor?: string;
+  borderMm?: number;
+  tile?: Tile;
   /** 去背過的圖：這裡記去背前的原圖（還原筆刷、還原成沒去背用）；印刷檔只用 assetId */
   origAssetId?: string;
 }
@@ -66,13 +74,46 @@ export type ImageFilter =
   | { kind: "contrast"; value: number }
   | { kind: "saturation"; value: number };
 
+/** 重複鋪滿整個可印範圍 */
+export interface Tile {
+  style: "grid" | "brick" | "half" | "mirror";
+  gapMm: number;
+}
+
+export interface ShapeLayer extends LayerBase {
+  type: "shape";
+  shape: string;
+  fill: string | null;
+  borderColor?: string;
+  borderMm?: number;
+  tile?: Tile;
+  /** 版型裡等買家放照片的位置；沒放就不能下單 */
+  slot?: boolean;
+}
+
+/** QR code：瀏覽器依印刷解析度畫好再上傳（rasterAssetId） */
+export interface QrLayer extends LayerBase {
+  type: "qr";
+  text: string;
+  color: string;
+  bg: string | null;
+  rasterAssetId?: string;
+}
+
 export interface TextLayer extends LayerBase {
   type: "text";
   text: string;
   fontId: string;
   color: string;
   strokeColor: string | null;
-  strokeWidthMm: number;
+  /** 以下單位都是「字級的倍數」，縮放時效果跟著等比 */
+  strokeEm: number;
+  shadowColor?: string;
+  shadowEm?: number;
+  letterSpacing?: number;
+  lineHeight?: number;
+  bold?: boolean;
+  align?: "left" | "center" | "right";
   /** 直排或沿弧排列 */
   arrange: "horizontal" | "vertical" | "arc";
   /** 弧形時的彎曲程度（-1～1，0 是直線） */
@@ -81,14 +122,14 @@ export interface TextLayer extends LayerBase {
   rasterAssetId?: string;
 }
 
-export type Layer = ImageLayer | TextLayer;
+export type Layer = ImageLayer | TextLayer | ShapeLayer | QrLayer;
 
 /** 疊圖模式（帆布袋等平面印刷）：每個視角一組圖層 */
 export interface PrintDesign {
   schemaVersion: number;
   mode: "print";
   productId: string;
-  views: { viewId: string; printAreaId: string; layers: Layer[] }[];
+  views: { viewId: string; printAreaId: string; layers: Layer[]; /** 整個可印範圍的底色 */ background?: string }[];
 }
 
 /** 串珠模式 */

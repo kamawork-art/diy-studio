@@ -25,10 +25,10 @@ export async function generatePrintFiles(app: App, order: any, item: any): Promi
     const cfg = cleanPrintConfig(product.config);
     const d = cleanPrintDesign(item.design_snapshot, product.id);
     for (const v of d?.views ?? []) {
-      if (!v.layers.length) continue;
+      if (!v.layers.length && !v.background) continue;
       const pv = cfg.views.find((x) => x.id === v.viewId);
       if (!pv) continue;
-      const r = await renderPrintFile(pv.printArea, v.layers, load, out);
+      const r = await renderPrintFile(pv.printArea, v.layers, load, out, v.background);
       missing += r.missing.length;
       const f = await app.storage.save({ kind: "print", mime: r.mime, data: r.data, width: r.width, height: r.height, used: true });
       files.push({ label: pv.name, id: f.id });

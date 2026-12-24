@@ -5,7 +5,7 @@ import type { App } from "./app.js";
 import { esc, guestId, money, shopPage, badge, fmtTime, pageHead } from "./web.js";
 import { sniffImage } from "./vendor/kama-photo/index.js";
 import { newId, sha256, timingSafeEqual } from "./vendor/kama-core/index.js";
-import { cleanBeadDesign, cleanPrintDesign, textToLetterBeads, type Design } from "../shared/diy-customizer/src/index.js";
+import { cleanBeadDesign, cleanPrintDesign, SHAPES, TEMPLATES, textToLetterBeads, type Design } from "../shared/diy-customizer/src/index.js";
 import {
   PAY_LABEL,
   PAY_METHODS,
@@ -26,7 +26,7 @@ import {
   type ShipMethod,
 } from "../shared/shop-core/src/index.js";
 import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, listStickers, priceDesign, shippingRules, shopInfo, type Product } from "./shop.js";
-import type { PrintConfig, BeadsConfig } from "./product.js";
+import { cleanPrintConfig, type PrintConfig, type BeadsConfig } from "./product.js";
 import { VERSION } from "./web.js";
 
 const MAX_UPLOAD = 4 * 1024 * 1024;
@@ -62,7 +62,7 @@ export function mountShop(web: Hono<any>, app: App) {
     const cards = products.length
       ? products
           .map(
-            (p) => `<div class="col-12 col-sm-6 col-lg-4"><a class="ds-card" href="/p/${esc(p.slug)}">
+            (p) => `<div class="col-6 col-md-4 col-xl-3"><a class="ds-card" href="/p/${esc(p.slug)}">
           <div class="ds-card-img">${p.cover_file ? `<img src="/files/${esc(p.cover_file)}" alt="" loading="lazy">` : `<span class="ds-card-emoji">${p.mode === "beads" ? "📿" : "👜"}</span>`}</div>
           <div class="ds-card-body"><div class="fw-semibold">${esc(p.name)}</div><div class="text-muted small">${esc(p.summary)}</div>
           <div class="mt-1"><span class="ds-price">${money(p.base_price)}</span> <span class="text-muted small">起</span></div></div></a></div>`,
@@ -72,6 +72,7 @@ export function mountShop(web: Hono<any>, app: App) {
     return shopPage(c, {
       title: "商品",
       body: `<div class="ds-hero"><h1 class="ds-h1">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
+      <ol class="ds-steps"><li><b>選擇商品</b><span>挑選款式與尺寸</span></li><li><b>線上設計</b><span>照片、文字、版型自由編排</span></li><li><b>下單製作</b><span>工廠製作後寄送到府或門市</span></li></ol>
       <div class="row g-3">${cards}</div>`,
     });
   });
@@ -146,7 +147,9 @@ export function mountShop(web: Hono<any>, app: App) {
       doc: row.doc,
     };
     if (p.mode === "print") {
-      boot.config = p.config;
+      boot.config = cleanPrintConfig(p.config);
+      boot.shapes = SHAPES;
+      boot.templates = TEMPLATES;
       boot.stickers = (await listStickers(app.db, true)).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
     }
     else {
@@ -161,7 +164,7 @@ export function mountShop(web: Hono<any>, app: App) {
       crumbs: [{ label: p.name, href: `/p/${p.slug}` }, { label: "設計" }],
       body: `${pageHead(`設計：${p.name}`)}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"><noscript>設計器須啟用 JavaScript。</noscript></div>
         <script type="application/json" id="ds-boot">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>
-        ${p.mode === "print" ? `<script src="/cutout.js?v=${VERSION}" defer></script>` : ""}
+        ${p.mode === "print" ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">${["cutout", "qr", "draw"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : ""}
         <script src="${script}?v=${VERSION}" defer></script>`,
     });
   });
@@ -249,7 +252,7 @@ export function mountShop(web: Hono<any>, app: App) {
     const errors = priced.issues.filter((i) => i.level === "error");
     // 文字圖層一定要有瀏覽器畫好的圖（印刷檔用）
     const layers = doc.mode === "print" ? doc.views.flatMap((v) => v.layers) : doc.slots.flatMap((s) => s.charmLayers ?? []);
-    if (layers.some((l) => l.type === "text" && !l.rasterAssetId)) errors.push({ level: "error", code: "text_raster", message: "文字仍在處理中，請再點選一次。" });
+    if (layers.some((l) => (l.type === "text" || l.type === "qr") && !l.rasterAssetId)) errors.push({ level: "error", code: "text_raster", message: "文字仍在處理中，請再點選一次。" });
     // 用到的圖都要是自己上傳的
     const ids = designAssetIds(doc);
     if (ids.length) {
