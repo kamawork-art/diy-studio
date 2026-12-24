@@ -285,7 +285,7 @@
     select(id) { setSel(id); sh.paint(); },
     toggle(id) { const i = doc.items.find((x) => x.id === id); if (i.hide) delete i.hide; else i.hide = true; sh.commit(); },
     remove(id) { doc.items = doc.items.filter((x) => x.id !== id); setSel(null); sh.commit(); },
-    order(key, ids) { const put = [...ids].reverse().map((id) => doc.items.find((x) => x.id === id)); doc.items = doc.items.map((x) => (groupOf(x) === key ? put.shift() : x)); sh.commit(); },
+    order(key, ids) { const put = [...ids].reverse().map((id) => doc.items.find((x) => x.id === id)); doc.items = doc.items.map((x) => (groupOf(x) === key ? put.shift() : x)); if (doc.mode === "place") doc.manual = true; sh.commit(); },
   }, sh.sig);
   Object.assign(window.DSUi, { bindLayers });
   const mount = (window.__dsMountKind = {});
@@ -349,7 +349,7 @@
       tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["parts", cfg.partLabel || "配件"], ["layers", "圖層", doc.items.length || ""], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
       panel(t) {
         if (t === "color") return grid(cfg.colors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.color === c.id)).join(""));
-        if (t === "layers") return window.DSLayers.html([{ key: "", items: [...doc.items].reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; }) }], sel, { order: !cfg.horizon && !cfg.snap, note: cfg.horizon ? "前後依擺放的高低自動決定；" : "" });
+        if (t === "layers") return window.DSLayers.html([{ key: "", items: K.drawOrder(cfg, doc).slice().reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: i.img ? `圖片 ${q.mm} mm` : q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; }) }], sel);
         if (t === "photo") return `${upBtn("k-frame-up", doc.photo ? "更換相框照片" : "上傳相框照片", busy, doc.photo ? "btn-outline-primary" : "btn-primary")}<div class="form-text">照片置於相框中央，由店家代印並裝入，加 ${K.PHOTO_PRICE} 元；亦可留空，收到後自行放入。</div>${doc.photo ? `<div class="mt-2">${act("nophoto", "移除照片")}</div>` : ""}`;
         if (t === "floor") return grid(cfg.floors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.floor === c.id)).join(""));
         if (t === "text") return `<form class="k-glyph"><label class="form-label" for="k-text">輸入文字（中文、英文、數字皆可，每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div><div class="form-text">自動排成一列，之後每個字都能單獨移動與換色。</div></form><div class="form-label mt-2">文字顏色</div><div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === (cur()?.g ? cur().c : gColor) ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
@@ -370,7 +370,7 @@
     function onAct(a) {
       if (a.startsWith("cat:")) { cat = a.slice(4); return sh.side(); }
       if (a === "sample") { sh.replace(boot.sample); return sh.commit(); }
-      if (a === "random") {
+      if (a === "random") { delete doc.manual;
         const list = open(cfg.parts).filter((x) => x.shape !== "letter");
         doc.items = [];
         for (let i = 0; i < Math.min(cfg.max, cfg.snap ? cfg.snap.length : 12); i++) add(list[Math.floor(Math.random() * list.length)].id);
@@ -387,7 +387,7 @@
       if (a === "rotL") s.rot = ((s.rot || 0) - 15) % 360;
       if (a === "rotR") s.rot = ((s.rot || 0) + 15) % 360;
       if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
-      if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
+      if (a === "front") { doc.items = [...K.drawOrder(cfg, doc).filter((i) => i !== s), s]; if (cfg.horizon) doc.manual = true; }
       if (a === "dup" && doc.items.length < cfg.max) { const n = { ...s, id: uid(), ...spot(part(s)) }; doc.items.push(n); sel = n.id; }
       sh.commit();
     }
