@@ -2,7 +2,7 @@ import type { Hono, Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { clientIp, esc, guestId, money, shopPage, badge, fmtTime, pageHead } from "./web.js";
+import { clientIp, rowCols, esc, guestId, money, shopPage, badge, fmtTime, pageHead } from "./web.js";
 import { sniffImage } from "./vendor/kama-photo/index.js";
 import { newId, sha256, timingSafeEqual } from "./vendor/kama-core/index.js";
 import { cleanBeadDesign, cleanPrintDesign, SHAPES, TEMPLATES, textToLetterBeads, type Design } from "../shared/diy-customizer/src/index.js";
@@ -62,7 +62,7 @@ export function mountShop(web: Hono<any>, app: App) {
     const cards = products.length
       ? products
           .map(
-            (p) => `<div class="col-6 col-md-4 col-xl-3"><a class="ds-card" href="/p/${esc(p.slug)}">
+            (p) => `<div class="col"><a class="ds-card w-100 h-100" href="/p/${esc(p.slug)}">
           <div class="ds-card-img">${p.cover_file ? `<img src="/files/${esc(p.cover_file)}" alt="" loading="lazy">` : `<span class="ds-card-emoji">${p.mode === "beads" ? "📿" : "👜"}</span>`}</div>
           <div class="ds-card-body"><div class="fw-semibold">${esc(p.name)}</div><div class="text-muted small">${esc(p.summary)}</div>
           <div class="mt-1"><span class="ds-price">${money(p.base_price)}</span> <span class="text-muted small">起</span></div></div></a></div>`,
@@ -73,7 +73,7 @@ export function mountShop(web: Hono<any>, app: App) {
       title: "商品",
       body: `<div class="ds-hero"><h1 class="ds-h1">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
       <ol class="ds-steps"><li><b>選擇商品</b><span>挑選款式與尺寸</span></li><li><b>線上設計</b><span>照片、文字、版型自由編排</span></li><li><b>下單製作</b><span>工廠製作後寄送到府或門市</span></li></ol>
-      <div class="row g-3">${cards}</div>`,
+      <div class="${products.length ? rowCols(products.length) : "row"}">${cards}</div>`,
     });
   });
 

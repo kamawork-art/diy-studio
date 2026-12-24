@@ -79,7 +79,7 @@ window.__dsMountPrint = () => {
       <div class="ds-ed-hint small text-muted">拖曳可移動；四個角分別為刪除、旋轉、複製、縮放。觸控裝置可用兩指縮放與旋轉。</div>
     </div>
     <div class="ds-ed-side">
-      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools"></div><div class="ds-props"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
+      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools row row-cols-4 g-2"></div><div class="ds-props"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
       <div class="ds-panel ds-buy">
         ${boot.variants.length ? `<label class="form-label" for="ds-variant">款式</label><select class="form-select ds-variant mb-2" id="ds-variant">${boot.variants.map((v) => `<option value="${v.id}" ${v.soldOut ? "disabled" : ""}>${esc(v.name)}${v.delta ? `（${v.delta > 0 ? "+" : ""}${v.delta}）` : ""}${v.soldOut ? "（售完）" : ""}</option>`).join("")}</select>` : ""}
         <div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
@@ -737,7 +737,7 @@ window.__dsMountPrint = () => {
         pg = Math.min(pg, pages - 1);
         shown = list.slice(pg * per, pg * per + per);
         return `${cats.length > 1 ? `<div class="kama-chips mb-2">${["", ...cats].map((c) => `<button type="button" class="ds-chip-link ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c || "全部")}</button>`).join("")}</div>` : ""}
-          <div class="ds-stk-grid">${shown.map((x, i) => `<button type="button" class="ds-stk-item" data-pick="${i}">${cell(x, i)}<span>${esc(x.name)}</span></button>`).join("")}</div>
+          <div class="row row-cols-3 row-cols-sm-${Math.min(7, Math.max(3, shown.length))} g-2">${shown.map((x, i) => `<div class="col"><button type="button" class="ds-stk-item w-100 h-100" data-pick="${i}">${cell(x, i)}<span>${esc(x.name)}</span></button></div>`).join("")}</div>
           ${pages > 1 ? `<div class="ds-stk-pager"><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="-1" ${pg ? "" : "disabled"}>上一頁</button><span class="small">第 ${pg + 1}／${pages} 頁</span><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="1" ${pg < pages - 1 ? "" : "disabled"}>下一頁</button></div>` : ""}<div class="small text-muted mt-2">${hint}</div>`;
       },
       (e, d, paint) => {
@@ -843,7 +843,7 @@ window.__dsMountPrint = () => {
           <div class="ds-ai-l">背景</div><div class="kama-chips">${chip("bg", "1", ai.clear, "透明背景")}${chip("bg", "", !ai.clear, "完整畫面")}</div>
           <button class="btn btn-primary w-100 mt-3" ${ai.busy || left <= 0 ? "disabled" : ""}>${ai.busy ? `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> 產生中，約需 10 至 60 秒…` : `產生圖片（今日尚餘 ${left} 次）`}</button>
           <div class="small text-danger mt-2" role="alert">${esc(ai.err)}</div>
-          ${ai.made.length ? `<div class="ds-ai-l">產生的圖片，點選即可加入設計</div><div class="ds-ai-made">${ai.made.map((m, i) => `<button type="button" class="ds-stk-item" data-ai-add="${i}"><img src="${esc(fileUrl(m.id))}" alt="第 ${ai.made.length - i} 張"><span>加入設計</span></button>`).join("")}</div>` : ""}
+          ${ai.made.length ? `<div class="ds-ai-l">產生的圖片，點選即可加入設計</div><div class="row row-cols-2 row-cols-sm-3 g-2 ds-ai-made">${ai.made.map((m, i) => `<div class="col"><button type="button" class="ds-stk-item w-100 h-100" data-ai-add="${i}"><img src="${esc(fileUrl(m.id))}" alt="第 ${ai.made.length - i} 張"><span>加入設計</span></button></div>`).join("")}</div>` : ""}
           <div class="small text-muted mt-2">${boot.ai.demo ? "原型以範例圖片示意，不會實際產生圖片。" : "描述將傳送至 Google 產生圖片，請勿填寫個人資料。"}請勿要求知名角色、品牌或真實人物。</div></form>`;
       },
       (e, d, paint) => {
@@ -1118,8 +1118,8 @@ window.__dsMountPrint = () => {
     $(".ds-tools").innerHTML = toolsFor(l)
       .map(([id, icon, name]) =>
         id === "upload"
-          ? `<label class="ds-tool" tabindex="0">${icon}<span>${name}</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>`
-          : `<button type="button" class="ds-tool ${id === on ? "on" : ""}" data-tool="${id}" ${id === on ? 'aria-pressed="true"' : ""}>${icon}<span>${name}</span></button>`,
+          ? `<div class="col"><label class="ds-tool w-100 h-100" tabindex="0">${icon}<span>${name}</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label></div>`
+          : `<div class="col"><button type="button" class="ds-tool w-100 h-100 ${id === on ? "on" : ""}" data-tool="${id}" ${id === on ? 'aria-pressed="true"' : ""}>${icon}<span>${name}</span></button></div>`,
       )
       .join("");
   }
@@ -1171,7 +1171,7 @@ window.__dsMountPrint = () => {
       l.type === "qr"
         ? `<label class="form-label" for="p-qr">網址或文字</label><input class="form-control" id="p-qr" data-k="text" maxlength="200" value="${esc(l.text)}"><div class="small text-muted mt-1">印製後無法更改，請先確認內容正確；目前寬度 ${(l.widthMm / 10).toFixed(1)} 公分，建議至少 2 公分。</div>`
         : `<label class="form-label" for="p-text">文字內容</label><textarea class="form-control" id="p-text" data-k="text" rows="2" maxlength="120">${esc(l.text)}</textarea><div class="small text-muted mt-1">按 Enter 可換行；弧形文字會合併為一行。</div>`,
-    font: (l) => `<div class="ds-fonts">${cfg.editor.fonts.map((f) => `<button type="button" class="ds-font ${f.id === l.fontId ? "on" : ""}" data-set="fontId" data-v="${f.id}" aria-pressed="${f.id === l.fontId}"><span style='font-family:${f.css}'>${f.latin ? "Hello 12" : "文字 Abc"}</span><small>${esc(f.name)}${f.latin ? "（英數）" : ""}</small></button>`).join("")}</div>`,
+    font: (l) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${cfg.editor.fonts.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${f.id === l.fontId ? "on" : ""}" data-set="fontId" data-v="${f.id}" aria-pressed="${f.id === l.fontId}"><span style='font-family:${f.css}'>${f.latin ? "Hello 12" : "文字 Abc"}</span><small>${esc(f.name)}${f.latin ? "（英數）" : ""}</small></button></div>`).join("")}</div>`,
     color: (l) =>
       l.type === "qr"
         ? `<div class="form-label">圖樣顏色</div>${swatches("color", l.color)}<div class="form-label mt-3">背景</div>${swatches("bg", l.bg, "透明")}<div class="small text-muted mt-2">圖樣須比背景深，手機才能掃描。</div>`
@@ -1185,14 +1185,14 @@ window.__dsMountPrint = () => {
     mask: (l) => {
       const cur = l.slot ? l.shape : l.mask || "";
       const list = [{ id: l.slot ? "rect" : "", name: "原形", d: 1 }, ...boot.shapes.filter((x) => x.mask)];
-      return `<div class="ds-masks">${list.map((x) => `<button type="button" class="ds-stk-item ${x.id === cur ? "on" : ""}" data-set="${l.slot ? "shape" : "mask"}" data-v="${x.id}" aria-pressed="${x.id === cur}">${shapeSvg(x.id || "rect")}<span>${x.name}</span></button>`).join("")}</div>`;
+      return `<div class="row row-cols-5 g-2">${list.map((x) => `<div class="col"><button type="button" class="ds-stk-item w-100 h-100 ${x.id === cur ? "on" : ""}" data-set="${l.slot ? "shape" : "mask"}" data-v="${x.id}" aria-pressed="${x.id === cur}">${shapeSvg(x.id || "rect")}<span>${x.name}</span></button></div>`).join("")}</div>`;
     },
     adjust: (l) => {
       const fs = cfg.editor.filters;
       const val = (k) => l.filters.find((f) => f.kind === k)?.value ?? 1;
       const has = (k) => l.filters.some((f) => f.kind === k);
       const same = (x) => JSON.stringify(x) === JSON.stringify(l.filters.map((f) => [f.kind, f.value ?? 1]));
-      return `<div class="ds-looks">${LOOKS.map(([n, x], i) => `<button type="button" class="ds-look ${same(x) ? "on" : ""}" data-act="look${i}" aria-pressed="${same(x)}"><canvas width="96" height="96" data-look="${i}"></canvas><span>${n}</span></button>`).join("")}</div>${l.origAssetId ? `<div class="mb-2">${btn("uncut", "還原去背前的圖片")}</div>` : ""}<div class="d-flex flex-wrap gap-2 align-items-center mb-1">${fs.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}${btn("nofilter", "還原原色", "btn-outline-secondary", !l.filters.length)}</div>
+      return `<div class="row row-cols-5 g-2 mb-3">${LOOKS.map(([n, x], i) => `<div class="col"><button type="button" class="ds-look w-100 h-100 ${same(x) ? "on" : ""}" data-act="look${i}" aria-pressed="${same(x)}"><canvas width="96" height="96" data-look="${i}"></canvas><span>${n}</span></button></div>`).join("")}</div>${l.origAssetId ? `<div class="mb-2">${btn("uncut", "還原去背前的圖片")}</div>` : ""}<div class="d-flex flex-wrap gap-2 align-items-center mb-1">${fs.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}${btn("nofilter", "還原原色", "btn-outline-secondary", !l.filters.length)}</div>
         ${fs.filter((f) => ["brightness", "contrast", "saturation"].includes(f)).map((f) => `<div class="ds-range"><label for="p-${f}">${FILTER_LABEL[f]}</label><output data-out="${f}">${pct(val(f))}</output><input type="range" class="form-range" id="p-${f}" min="0.3" max="1.7" step="0.02" data-filter="${f}" value="${val(f)}"></div>`).join("")}
         <div class="small text-muted">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>`;
     },
