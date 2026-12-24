@@ -7,8 +7,8 @@
   const K = window.DSKinds, { esc, f1, find } = K;
   const TYPES = {
     color: { name: "變色", desc: "買家替某個部位選顏色" },
-    swap: { name: "換圖", desc: "每個選項換上不同的圖" },
-    art: { name: "圖文區", desc: "買家放照片、文字與貼圖" },
+    swap: { name: "換圖", desc: "您準備多張圖，買家選其中一張" },
+    art: { name: "圖文區", desc: "買家自行放入照片、文字與貼圖" },
     place: { name: "擺放配件", desc: "買家把配件擺到商品上" },
     engrave: { name: "刻字", desc: "固定位置輸入一行文字" },
     option: { name: "選項", desc: "尺寸、香味等，不影響畫面" },
@@ -61,7 +61,7 @@
     cfg.blocks.forEach((b, n) => {
       const id = `${u}b${n}`;
       if (b.type === "color" && b.img) { const c = pickOf(cfg, b, doc); if (c) defs += tint(id, c.hex, b.img.gain || 1); body += image(b.img, b.box, `preserveAspectRatio="none" ${c ? `filter="url(#${id})"` : ""}`); }
-      if (b.type === "swap") { const x = pickOf(cfg, b, doc); if (x?.img) body += image(x.img, b.box); }
+      if (b.type === "swap") { const x = pickOf(cfg, b, doc); if (x?.img) body += image(x.img, b.box, b.stretch ? `preserveAspectRatio="none"` : ""); }
       if (b.type === "engrave") {
         const v = doc.text[b.id], t = v?.t || "";
         if (t) { const size = Math.min(b.box.h * 0.82, b.box.w / textW(t)); body += `<text x="${f1(b.box.x + b.box.w / 2)}" y="${f1(b.box.y + b.box.h / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f1(size)}" fill="${esc(find(cfg.lib.colors, v.c)?.hex || colorsOf(cfg, b)[0]?.hex || "#292524")}" font-family="${esc(fontOf(v.font || b.fonts[0]))}">${esc(t)}</text>`; }
@@ -217,7 +217,7 @@
   function newBlock(type, c, id, lib) {
     const W = c.widthMm, H = c.heightMm, mid = (w, h) => ({ x: r1((W * (1 - w)) / 2), y: r1((H * (1 - h)) / 2), w: r1(W * w), h: r1(H * h) }), has = (l) => l.filter((x) => find(lib.colors, x));
     return { id: id("b"), type, name: TYPES[type].name, ...{
-      color: { colors: has(["lc0", "lc4", "lc5", "lc13"]), img: null }, swap: { opts: [], box: mid(0.5, 0.5) }, option: { opts: [{ id: id("o"), name: "選項一", price: 0 }] },
+      color: { colors: has(["lc0", "lc4", "lc5", "lc13"]), img: null }, swap: { opts: [], box: mid(0.5, 0.5), stretch: false }, option: { opts: [{ id: id("o"), name: "選項一", price: 0 }] },
       art: { box: mid(0.6, 0.5), shape: "rect", photo: true, words: true, stickers: true, price: 0, max: 12, required: false },
       place: { box: mid(0.7, 0.6), snap: null, parts: lib.parts.filter((x) => x.category !== "字母" && x.active).map((x) => x.id), max: 10, photo: false, required: true },
       engrave: { box: mid(0.5, 0.12), max: 10, ph: "例如：Coco", fonts: ["sans", "round", "hand"], colors: has(["lc4"]), price: 0, required: false },
@@ -242,7 +242,7 @@
       if (n.fonts) n.fonts = uniq(b.fonts, (f) => (x.fonts.includes(f) ? f : null));
       if (n.opts) n.opts = (Array.isArray(b.opts) ? b.opts : []).slice(0, 40).map((o) => ({ id: idOf(o?.id), name: words(o?.name, 16).trim() || "選項", price: Math.round(lim(o?.price, 0, 1e5)), ...(o?.active === false ? { active: false } : {}), ...(b.type === "swap" ? { img: img(o?.img) } : {}) }));
       if (b.type === "color") { n.img = img(b.img); n.fromBase = !!b.fromBase; n.pts = n.img && Array.isArray(b.pts) ? b.pts.slice(0, 300).map((q) => [0, 1].map((i) => lim(q?.[i], 0, 1))) : null; if (!n.img) delete n.box; else n.box ||= { x: 0, y: 0, w: W, h: H }; }
-      for (const k of ["photo", "words", "stickers", "required"]) if (k in n) n[k] = !!b[k];
+      for (const k of ["photo", "words", "stickers", "required", "stretch"]) if (k in n) n[k] = !!b[k];
       if ("price" in n) n.price = Math.round(lim(b.price, 0, 1e5));
       if ("max" in n) n.max = Math.round(lim(b.max, 1, b.type === "engrave" ? 40 : 60, 1));
       if ("ph" in n) n.ph = words(b.ph, 20);

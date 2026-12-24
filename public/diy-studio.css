@@ -340,3 +340,6 @@ span.ds-line-img { display: block; overflow: hidden; }
 .ds-bead-note { padding: .4rem .6rem; border-radius: var(--kama-radius-sm); background: var(--kama-primary-subtle); color: var(--kama-primary-text); }
 .kama-auth-card > .kama-logo { margin-inline: auto; }
 .kama-auth-card > .kama-logo + .alert { margin-top: 1rem; }
+/* 素材庫：挑選現有素材 */
+.ds-pick { cursor: pointer; }
+.ds-pick:has(input:checked) { border-color: var(--kama-primary); background: var(--kama-primary-subtle); }

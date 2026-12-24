@@ -6,18 +6,19 @@ window.DSLayers = (() => {
   const ic = (d, fill) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
   const EYE = ic('<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12Z"/><circle cx="12" cy="12" r="2.800"/>'), OFF = ic('<path d="M4 4l16 16M9.500 5.800A10 10 0 0 1 12 5.500c6.400 0 10 6.500 10 6.500a17 17 0 0 1-3 3.700M6 7.600A16.500 16.500 0 0 0 2 12s3.600 6.500 10 6.500a10 10 0 0 0 4-.8"/>');
   const GRIP = ic([6, 12, 18].map((y) => `<circle cx="9" cy="${y}" r="1.700"/><circle cx="15" cy="${y}" r="1.700"/>`).join(""), true), DEL = ic('<path d="M6 6l12 12M18 6L6 18"/>');
-  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層；items 可加 sub（名稱下的小字）、edit（顯示「編輯」）；detail 是編輯中那一層的設定，在該列下方展開 */
-  function html(groups, sel, detail = "") {
+  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層；items 可加 sub（名稱下的小字）、edit（顯示「編輯」）；detail 是編輯中那一層的設定，在該列下方展開。
+      o：後台的積木清單也用這一份，可改標題 title、說明 note，eye: false 表示沒有顯示開關 */
+  function html(groups, sel, detail = "", o = {}) {
     const list = groups.filter((g) => g.items.length);
-    const total = list.reduce((n, g) => n + g.items.length, 0), head = `<div class="ds-layer-h">圖層${total ? `（${total}）` : ""}</div>`;
+    const total = list.reduce((n, g) => n + g.items.length, 0), head = `<div class="ds-layer-h">${o.title || "圖層"}${total ? `（${total}）` : ""}</div>`;
     if (!total) return `${head}<p class="ds-sub mb-0">尚未加入內容。加入的圖片、文字與配件，將列於此處。</p>`;
     const row = (l, n) => `<div class="ds-layer ${l.id === sel ? "on" : ""} ${l.hidden ? "off" : ""}" data-layer="${esc(l.id)}">
-      <button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>
+      ${o.eye === false ? "" : `<button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>`}
       <button type="button" class="ds-layer-t" data-ly="sel" aria-pressed="${l.id === sel}" title="${esc(l.name)}"><span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</span></button>
       ${l.edit ? `<button type="button" class="ds-layer-e" data-ly="edit" aria-expanded="${l.id === sel && !!detail}" aria-label="編輯「${esc(l.name)}」">編輯</button>` : ""}
       <button type="button" class="ds-layer-b" data-ly="del" aria-label="刪除「${esc(l.name)}」" title="刪除">${DEL}</button>
       ${n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : ""}${l.id === sel && detail ? `<div class="ds-layer-d">${detail}</div>` : ""}</div>`;
-    return head + list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">拖曳可排序；關閉眼睛則不製作、不計價。</div>`;
+    return head + list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">${o.note || "拖曳可排序；關閉眼睛則不製作、不計價。"}</div>`;
   }
   /** on：{ select(id), edit(id), toggle(id), remove(id), order(key, ids 由上層到下層) } */
   function bind(root, on, sig) {

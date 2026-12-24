@@ -42,7 +42,7 @@ export function createDb(connectionString: string): Db {
   };
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** 資料表（可重複執行）。金額一律新台幣整數元；長度一律 mm。 */
 export const SCHEMA_SQL = `
@@ -128,6 +128,14 @@ CREATE TABLE IF NOT EXISTS ds_lib (
   data jsonb NOT NULL,
   active boolean NOT NULL DEFAULT true,
   sort integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 素材庫：貼圖（sticker）與串珠零件（bead）各自分庫；預設素材庫代號固定是 default，不在這張表
+CREATE TABLE IF NOT EXISTS ds_sets (
+  id text PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('sticker','bead')),
+  name text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -272,6 +280,10 @@ export async function migrate(db: Db): Promise<void> {
         ALTER TABLE ds_products DROP CONSTRAINT ds_products_mode_check;
         ALTER TABLE ds_products ADD CONSTRAINT ds_products_mode_check CHECK (mode IN ('print','beads','custom'));
       END IF; END $$`);
+    // 素材屬於哪些素材庫、商品使用哪些素材庫（既有資料一律歸預設素材庫；只在缺欄位時改，平常不鎖表）
+    for (const t of ["ds_stickers", "ds_bead_parts", "ds_products"])
+      if ((await q("SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = 'sets'", [t])).rowCount === 0)
+        await q(`ALTER TABLE ${t} ADD COLUMN sets text[] NOT NULL DEFAULT '{default}'`);
     // 材料庫第一次建立時放入常用的顏色與配件；之後由後台管理，不再覆蓋
     if ((await q("SELECT 1 FROM ds_meta WHERE key = 'lib_seeded'")).rowCount === 0) {
       for (const [kind, items] of Object.entries(DEFAULT_LIB)) for (const x of items) await saveLibItem(q, kind as LibKind, x);

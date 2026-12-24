@@ -2,6 +2,7 @@ import type { Db } from "./db.js";
 import { checkLayers, summarizeBeads, type BeadCatalog, type BeadDesign, type BeadType, type Design, type Issue, type PrintDesign } from "../shared/diy-customizer/src/index.js";
 import { DEFAULT_SHIPPING, type ShippingRules } from "../shared/shop-core/src/index.js";
 import { cleanCustomConfig, customAssetIds, loadLib, priceCustom, type CustomConfig, type CustomDoc, type Lib } from "./blocks.js";
+import { pickParts } from "./sets.js";
 import { cleanBeadsConfig, cleanPrintConfig, type BeadsConfig, type PrintConfig } from "./product.js";
 
 export type AnyDesign = Design | CustomDoc;
@@ -19,6 +20,8 @@ export interface Product {
   active: boolean;
   sort: number;
   vendors: string[];
+  /** 使用哪些素材庫（貼圖或串珠零件） */
+  sets: string[];
   variants: Variant[];
 }
 export interface Variant {
@@ -77,6 +80,7 @@ export interface PartsRow {
   stock: number | null;
   active: boolean;
   sort: number;
+  sets: string[];
 }
 
 export async function listParts(db: Db, onlyActive = false): Promise<PartsRow[]> {
@@ -143,7 +147,7 @@ export async function priceDesign(db: Db, product: Product, design: AnyDesign, v
     return { unitPrice: unit, issues };
   }
   if (design.mode === "beads" && product.mode === "beads") {
-    const parts = await listParts(db);
+    const parts = pickParts(await listParts(db), product.sets);
     const s = summarizeBeads(design as BeadDesign, catalogFrom(parts), { ...(product.config as BeadsConfig), basePriceTwd: 0 });
     return { unitPrice: unit + s.priceTwd, issues: [...issues, ...s.issues], beadSummary: s };
   }
@@ -199,11 +203,12 @@ export interface StickerRow {
   file_id: string;
   active: boolean;
   sort: number;
+  sets: string[];
   width: number | null;
   height: number | null;
 }
 export async function listStickers(db: Db, onlyActive = false): Promise<StickerRow[]> {
-  const r = await db.query(`SELECT s.id, s.name, s.category, s.file_id, s.active, s.sort, f.width, f.height FROM ds_stickers s JOIN ds_files f ON f.id = s.file_id ${onlyActive ? "WHERE s.active" : ""} ORDER BY s.category, s.sort, s.created_at`);
+  const r = await db.query(`SELECT s.id, s.name, s.category, s.file_id, s.active, s.sort, s.sets, f.width, f.height FROM ds_stickers s JOIN ds_files f ON f.id = s.file_id ${onlyActive ? "WHERE s.active" : ""} ORDER BY s.category, s.sort, s.created_at`);
   return r.rows as StickerRow[];
 }
 
