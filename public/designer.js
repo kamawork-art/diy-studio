@@ -1213,7 +1213,7 @@ window.__dsMountPrint = () => {
   function renderLayers() {
     const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
     const arr = curLayers();
-    $(".ds-lybox").innerHTML = window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
+    $(".ds-lybox").innerHTML = window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), edit: true, pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
   }
   function renderProps(force) {
     const l = sel();
@@ -1325,6 +1325,8 @@ window.__dsMountPrint = () => {
   });
   $(".ds-lybox").addEventListener("click", (e) => { if (!e.target.closest('[data-act="copyall"]')) return; const s = snapshot(); doAct("copyall", sel()); commit(s); });
   window.DSLayers.bind($(".ds-lybox"), {
+    // 工具列就是該圖層的設定；手機捲到工具列
+    edit(id) { selected = id; tab = ""; refresh(false); toWork(); },
     select(id) { selected = id; refresh(false); },
     toggle(id) { const s = snapshot(), l = findLayer(id); if (l.hidden) delete l.hidden; else l.hidden = true; commit(s); },
     remove(id) { const s = snapshot(); curDoc().layers = curLayers().filter((x) => x.id !== id); if (selected === id) selected = null; commit(s); },

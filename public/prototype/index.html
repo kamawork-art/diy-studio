@@ -1289,6 +1289,10 @@ code { font-size: .875rem; }
 .ds-layer { flex-wrap: wrap; }
 .ds-layer-d { flex: 0 0 100%; padding: .25rem .75rem .75rem; }
 .ds-layer.drag .ds-layer-d { display: none; }
+.ds-layer-n small { display: block; font-weight: 400; color: var(--kama-muted); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+.ds-layer-e { flex: none; min-height: 32px; padding: 0 .7rem; border: 1px solid var(--kama-line); border-radius: 8px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; position: relative; }
+.ds-layer-e::after { content: ""; position: absolute; inset: -7px -2px; }
+.ds-layer-e[aria-expanded="true"] { border-color: var(--kama-primary); color: var(--kama-primary); font-weight: 700; }
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -2216,19 +2220,20 @@ window.DSLayers = (() => {
   const ic = (d, fill) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
   const EYE = ic('<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12Z"/><circle cx="12" cy="12" r="2.800"/>'), OFF = ic('<path d="M4 4l16 16M9.500 5.800A10 10 0 0 1 12 5.500c6.400 0 10 6.500 10 6.500a17 17 0 0 1-3 3.700M6 7.600A16.500 16.500 0 0 0 2 12s3.600 6.500 10 6.500a10 10 0 0 0 4-.8"/>');
   const GRIP = ic([6, 12, 18].map((y) => `<circle cx="9" cy="${y}" r="1.700"/><circle cx="15" cy="${y}" r="1.700"/>`).join(""), true), DEL = ic('<path d="M6 6l12 12M18 6L6 18"/>');
-  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層；detail 是選取那一層的設定，在該列下方展開 */
+  /** groups：[{ key, title, items: [{ id, name, pic, hidden }] }]，items 由上層排到下層；items 可加 sub（名稱下的小字）、edit（顯示「編輯」）；detail 是編輯中那一層的設定，在該列下方展開 */
   function html(groups, sel, detail = "") {
     const list = groups.filter((g) => g.items.length);
     const total = list.reduce((n, g) => n + g.items.length, 0), head = `<div class="ds-layer-h">圖層${total ? `（${total}）` : ""}</div>`;
     if (!total) return `${head}<p class="ds-sub mb-0">尚未加入內容。加入的圖片、文字與配件，將列於此處。</p>`;
     const row = (l, n) => `<div class="ds-layer ${l.id === sel ? "on" : ""} ${l.hidden ? "off" : ""}" data-layer="${esc(l.id)}">
       <button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>
-      <button type="button" class="ds-layer-t" data-ly="sel" aria-pressed="${l.id === sel}" title="${esc(l.name)}"><span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}</span></button>
+      <button type="button" class="ds-layer-t" data-ly="sel" aria-pressed="${l.id === sel}" title="${esc(l.name)}"><span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</span></button>
+      ${l.edit ? `<button type="button" class="ds-layer-e" data-ly="edit" aria-expanded="${l.id === sel && !!detail}" aria-label="編輯「${esc(l.name)}」">編輯</button>` : ""}
       <button type="button" class="ds-layer-b" data-ly="del" aria-label="刪除「${esc(l.name)}」" title="刪除">${DEL}</button>
       ${n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : ""}${l.id === sel && detail ? `<div class="ds-layer-d">${detail}</div>` : ""}</div>`;
-    return head + list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">點選可調整，拖曳可排序；關閉眼睛則不製作、不計價。</div>`;
+    return head + list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">拖曳可排序；關閉眼睛則不製作、不計價。</div>`;
   }
-  /** on：{ select(id), toggle(id), remove(id), order(key, ids 由上層到下層) } */
+  /** on：{ select(id), edit(id), toggle(id), remove(id), order(key, ids 由上層到下層) } */
   function bind(root, on, sig) {
     let drag = null, skip = false;
     const refocus = (id, k) => setTimeout(() => root.querySelector(`[data-layer="${CSS.escape(id)}"] [data-ly="${k}"]`)?.focus({ preventScroll: true }));
@@ -2238,7 +2243,7 @@ window.DSLayers = (() => {
       if (!b) return;
       if (skip) return void (skip = false);
       const id = b.closest("[data-layer]").dataset.layer, k = b.dataset.ly;
-      if (k === "eye") on.toggle(id); else if (k === "del") return on.remove(id); else on.select(id);
+      if (k === "eye") on.toggle(id); else if (k === "del") return on.remove(id); else if (k === "edit") on.edit(id); else on.select(id);
       refocus(id, k);
     }, sig);
     root.addEventListener("keydown", (e) => {
@@ -3783,7 +3788,7 @@ window.__dsMountPrint = () => {
   function renderLayers() {
     const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
     const arr = curLayers();
-    $(".ds-lybox").innerHTML = window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
+    $(".ds-lybox").innerHTML = window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), edit: true, pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
   }
   function renderProps(force) {
     const l = sel();
@@ -3895,6 +3900,8 @@ window.__dsMountPrint = () => {
   });
   $(".ds-lybox").addEventListener("click", (e) => { if (!e.target.closest('[data-act="copyall"]')) return; const s = snapshot(); doAct("copyall", sel()); commit(s); });
   window.DSLayers.bind($(".ds-lybox"), {
+    // 工具列就是該圖層的設定；手機捲到工具列
+    edit(id) { selected = id; tab = ""; refresh(false); toWork(); },
     select(id) { selected = id; refresh(false); },
     toggle(id) { const s = snapshot(), l = findLayer(id); if (l.hidden) delete l.hidden; else l.hidden = true; commit(s); },
     remove(id) { const s = snapshot(); curDoc().layers = curLayers().filter((x) => x.id !== id); if (selected === id) selected = null; commit(s); },
@@ -4949,6 +4956,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
           const s = o.cur(), step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
           if (!s || !st.isConnected || document.querySelector("dialog[open]") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
           if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); return void o.act("del"); }
+          if (["+", "=", "-"].includes(e.key) && o.can(s).scale) { e.preventDefault(); o.scale(s, s.mm * (e.key === "-" ? 0.95 : 1.05)); o.inside(s); return void sh.commit(); }
           if (!step || o.locked?.(s)) return;
           e.preventDefault(); s.x += step[0] * (e.shiftKey ? 5 : 1); s.y += step[1] * (e.shiftKey ? 5 : 1); o.inside(s); sh.commit();
         }, sh.sig);
@@ -4957,8 +4965,9 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
   }
   Object.assign(window.DSUi, { direct, fileUrl, loadImg, uploadImage, upBtn, openCut });
   /** 圖層清單：操作 doc.items（後面的疊在上層）；groupOf(i) 相同的才能互換順序 */
-  const bindLayers = (sh, doc, groupOf, setSel) => window.DSLayers.bind(sh.root, {
+  const bindLayers = (sh, doc, groupOf, setSel, setEdit) => window.DSLayers.bind(sh.root, {
     select(id) { setSel(id); sh.paint(); },
+    edit(id) { setSel(id); setEdit(id); sh.paint(); },
     toggle(id) { const i = doc.items.find((x) => x.id === id); if (i.hide) delete i.hide; else i.hide = true; sh.commit(); },
     remove(id) { doc.items = doc.items.filter((x) => x.id !== id); setSel(null); sh.commit(); },
     order(key, ids) { const put = [...ids].reverse().map((id) => doc.items.find((x) => x.id === id)); doc.items = doc.items.map((x) => (groupOf(x) === key ? put.shift() : x)); if (doc.mode === "place") doc.manual = true; sh.commit(); },
@@ -4975,7 +4984,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const zone = K.photoZone(cfg), maxImg = Math.floor(Math.min(cfg.area.w, cfg.area.h, cfg.snap ? 24 : 999, cfg.horizon ? cfg.horizon * 0.7 : 999, ...(cfg.zones || []).map((z) => { const a = cfg.area; return Math.max(z.x - a.x, a.x + a.w - z.x - z.w, z.y - a.y, a.y + a.h - z.y - z.h); })));
     const cur = () => doc.items.find((i) => i.id === sel);
     const part = (i) => (typeof i === "string" ? K.find(cfg.parts, i) : K.itemPart(cfg, i));
-    let glyph = "", gColor = cfg.text?.colors[0].hex, adding = doc.items.length ? "" : cfg.text ? "text" : "parts";
+    let glyph = "", gColor = cfg.text?.colors[0].hex, adding = doc.items.length ? "" : cfg.text ? "text" : "parts", editing = null; // editing：展開設定的圖層
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const freeSnap = (from) => cfg.snap.filter((s) => !doc.items.some((i) => i !== from && i.x === s.x && i.y === s.y));
     const near = (list, x, y) => list.reduce((b, s) => (!b || Math.hypot(s.x - x, s.y - y) < Math.hypot(b.x - x, b.y - y) ? s : b), null);
@@ -5037,9 +5046,9 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         const gSws = (on) => `<div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === on ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
         const pick = adding === "parts" ? `<div class="ds-add-box">${cs.length > 1 ? cats(cs, cat, "cat") : ""}${grid(list.filter((x) => x.category === cat).map((x) => cell(x.id, K.icon(x.shape, x.color, x.glyph), x.name, `${plus(x.price)}`, false)).join(""))}</div>`
           : adding === "text" ? `<div class="ds-add-box"><form class="k-glyph"><label class="form-label" for="k-text">輸入文字（每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div></form><div class="mt-2">${gSws(gColor)}</div><div class="form-text">自動排成一列；每個字皆可單獨移動與換色。</div></div>` : "";
-        // 選取那一層的設定，在圖層清單裡原地展開
-        const detail = s?.img ? `<div class="kama-chips">${Object.entries(K.CUTS).map(([k, n]) => `<button type="button" class="ds-chip-link ${(s.cut || "none") === k ? "on" : ""}" data-act="cut:${k}" aria-pressed="${(s.cut || "none") === k}">${n}</button>`).join("")}${window.DSCutout ? act("icut", "去背") : ""}</div>${cfg.snap ? "" : `<div class="ds-range"><label for="k-imm">大小</label><output>${s.mm} mm（${plus(K.imgPrice(s.mm))}）</output><input type="range" class="form-range" id="k-imm" min="${Math.min(12, maxImg)}" max="${maxImg}" value="${s.mm}"></div>`}` : s?.g ? gSws(s.c) : "";
-        const rows = K.drawOrder(cfg, doc).slice().reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: i.img ? `圖片 ${q.mm} mm` : q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; });
+        // 大小與角度直接在圖上調整；其餘設定按「編輯」展開
+        const detail = editing !== sel || !s ? "" : s.img ? `<div class="kama-chips">${Object.entries(K.CUTS).map(([k, n]) => `<button type="button" class="ds-chip-link ${(s.cut || "none") === k ? "on" : ""}" data-act="cut:${k}" aria-pressed="${(s.cut || "none") === k}">${n}</button>`).join("")}${window.DSCutout ? act("icut", "去背") : ""}</div>` : s.g ? gSws(s.c) : "";
+        const rows = K.drawOrder(cfg, doc).slice().reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: i.img ? "圖片" : q.name, sub: `${i.img ? `${q.mm} mm・` : ""}${plus(q.price)}`, edit: !!(i.img || i.g), pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; });
         return addBar([["parts", cfg.partLabel || "配件"], ...(cfg.text ? [["text", "文字"]] : [])], adding, "k-item-up", busy) + pick + window.DSLayers.html([{ key: "", items: rows }], sel, detail);
       },
       onPick(id) {
@@ -5094,10 +5103,8 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         busy = false; sh.commit();
       } catch (e) { busy = false; sh.side(); sh.status(e.message || "上傳失敗，請稍後再試。"); }
     }
-    sh.root.addEventListener("input", (e) => { const s = cur(); if (e.target.id !== "k-imm" || !s?.img) return; s.mm = Number(e.target.value); inside(s); e.target.previousElementSibling.textContent = `${s.mm} mm（${plus(K.imgPrice(s.mm))}）`; sh.stage(); }, sh.sig);
     sh.root.addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
-      if (e.target.id === "k-imm") return sh.commit();
       if (!f) return;
       if (e.target.matches(".k-item-up")) { e.target.value = ""; return addImage(f); }
       if (!e.target.matches(".k-frame-up")) return;
@@ -5125,7 +5132,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       sh.commit();
     }, sh.sig);
     hand.bind(sh);
-    bindLayers(sh, doc, () => "", (id) => { sel = id; if (id) adding = ""; });
+    bindLayers(sh, doc, () => "", (id) => { sel = id; if (id) adding = ""; }, (id) => (editing = editing === id ? null : id));
     sh.start();
   };
 
@@ -5706,7 +5713,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const U = window.DSUi, boot = U.bootOf(), cfg = boot.config, doc = U.docOf(boot, "custom"), p = { mode: "custom", cfg };
     const block = (id) => find(cfg.blocks, id), cur = () => doc.items.find((i) => i.id === sel), plus = U.plus;
     const FN = boot.fonts || [], fontName = (id) => find(FN, id)?.name || id;
-    let sel = null, cat = "", busy = false, draft = "", adding = null; // adding：展開中的挑選區；null＝依有沒有內容決定
+    let sel = null, cat = "", busy = false, draft = "", adding = null, editing = null; // editing：展開設定的圖層；adding：展開中的挑選區；null＝依有沒有內容決定
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
     /** 圖文區：中心不離開範圍；配件：整個留在範圍內 */
@@ -5735,15 +5742,14 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const chips = (list, on, key) => `<div class="kama-chips">${list.map(([id, t]) => `<button type="button" class="ds-chip-link ${id === on ? "on" : ""}" data-act="${key}:${esc(id)}" aria-pressed="${id === on}">${t}</button>`).join("")}</div>`;
     const sws = (list, on, key) => `<div class="ds-sws">${list.map((c) => `<button type="button" class="ds-sw ${on === c.id || on === c.hex ? "on" : ""}" style="background:${c.hex}" data-act="${key}:${esc(c.id)}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
     const fonts = (list, on, key, sample) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${list.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${on === f ? "on" : ""}" data-act="${key}:${f}" aria-pressed="${on === f}"><span style="font-family:${esc(fontOf(f))}">${esc((sample || "文字 Abc").slice(0, 8))}</span><small>${esc(fontName(f))}</small></button></div>`).join("")}</div>`;
-    const slide = (id, name, v, min, max, unit, step = 1) => `<div class="ds-range"><label for="${id}">${name}</label><output>${f1(v)} ${unit}</output><input type="range" class="form-range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
     const maxMm = (b) => Math.max(b.box.w, b.box.h) * (b.type === "art" ? 1.6 : 0.8);
     /** 大小上限：照片至少要能鋪滿範圍 */
     const topMm = (b, i) => Math.max(maxMm(b), b.type === "art" && i.img ? Math.max(b.box.w * Math.max(1, i.h / i.w), b.box.h * Math.max(1, i.w / i.h)) * 1.5 : 0);
     function tune(b) {
       const s = cur();
-      if (!s || s.b !== b.id || s.part) return "";
+      if (!s || s.b !== b.id || s.part || editing !== s.id) return "";
       const text = s.t !== undefined;
-      return `<div>${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", "大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
+      return `<div>${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}
         ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk ? `<div class="mt-2 d-flex flex-wrap gap-2">${b.type === "art" ? U.act("fill", "填滿範圍") + U.act("fit", "完整顯示") : ""}${window.DSCutout ? U.act("icut", "去背") : ""}</div>` : ""}</div>`;
     }
     const fixed = (i) => !!block(i.b).snap?.length, minMm = (b) => Math.max(2, Math.round(maxMm(b) * 0.05));
@@ -5792,7 +5798,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
           : on === "stk" ? U.grid(boot.stickers.slice(0, 12).map((x) => U.cell(`stk:${x.id}`, `<img src="${esc(K.urlOf(x.fileId))}" alt="" style="max-width:100%;max-height:100%">`, x.name, "不加價", false)).join(""))
             : on === "parts" ? `${cs.length > 1 ? U.cats(cs, cat, "cat") : ""}${U.grid(list.filter((x) => x.category === cat).map((x) => U.cell(x.id, partIcon(x), x.name, plus(x.price), false)).join(""))}` : "";
         const note = art ? (b.price ? `使用此區加 ${b.price} 元。` : "") : `已放 ${items.length}／${b.snap?.length ? Math.min(b.max, b.snap.length) : b.max} 個${b.required ? "，至少須放 1 個" : ""}。`;
-        const rows = items.reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? `圖片 ${f1(i.mm)} mm` : itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) }));
+        const rows = items.reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? "圖片" : itemInfo(cfg, i)?.name || "配件", edit: i.t !== undefined || (!!i.img && !i.stk), sub: [i.img && !i.stk ? `${Math.round(i.mm)} mm` : "", i.part || (i.img && !art) ? plus(itemInfo(cfg, i)?.price) : ""].filter(Boolean).join("・"), pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) }));
         return `${note ? `<p class="ds-sub mb-2">${note}</p>` : ""}${U.addBar(ways, on, b.photo ? "k-bk-up" : "", busy)}${box ? `<div class="ds-add-box">${box}</div>` : ""}${window.DSLayers.html([{ key: b.id, items: rows }], sel, tune(b))}`;
       },
       onPick(id) {
@@ -5840,14 +5846,14 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       const s = cur(), b = block(sh.tab), v = e.target.value;
       if (e.target.id === "k-word") draft = v;
       if (e.target.id === "k-eng") { doc.text[b.id] = { ...(doc.text[b.id] || {}), t: v }; return sh.stage(); }
-      if (!s || !["k-mm", "k-rot", "k-it"].includes(e.target.id)) return;
-      if (e.target.id === "k-it") s.t = v; else { s[e.target.id === "k-mm" ? "mm" : "rot"] = Number(v); e.target.previousElementSibling.textContent = `${v} ${e.target.id === "k-mm" ? "mm" : "°"}`; }
+      if (!s || e.target.id !== "k-it") return;
+      s.t = v;
       inside(s); sh.stage();
     }, sh.sig);
     sh.root.addEventListener("change", (e) => {
       const f = e.target.files?.[0];
       if (e.target.id === "k-it" && !e.target.value.trim()) { doc.items = doc.items.filter((i) => i.id !== sel); sel = null; }
-      if (["k-mm", "k-rot", "k-it", "k-eng"].includes(e.target.id)) return sh.commit();
+      if (["k-it", "k-eng"].includes(e.target.id)) return sh.commit();
       if (f && e.target.matches(".k-bk-up")) { e.target.value = ""; addImage(block(sh.tab), f); }
     }, sh.sig);
     sh.root.addEventListener("submit", (e) => {
@@ -5859,7 +5865,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       add(b, { t, font: FN[0]?.id || "sans", c: "#292524", mm: f1(Math.min(b.box.h * 0.3, (b.box.w * 0.8) / textW(t))) });
     }, sh.sig);
     hand.bind(sh);
-    U.bindLayers(sh, doc, (i) => i.b, (id) => { sel = id; if (id) adding = ""; });
+    U.bindLayers(sh, doc, (i) => i.b, (id) => { sel = id; if (id) adding = ""; }, (id) => (editing = editing === id ? null : id));
     sh.start();
   };
 })();

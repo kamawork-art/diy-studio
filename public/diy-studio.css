@@ -325,3 +325,7 @@ code { font-size: .875rem; }
 .ds-layer { flex-wrap: wrap; }
 .ds-layer-d { flex: 0 0 100%; padding: .25rem .75rem .75rem; }
 .ds-layer.drag .ds-layer-d { display: none; }
+.ds-layer-n small { display: block; font-weight: 400; color: var(--kama-muted); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+.ds-layer-e { flex: none; min-height: 32px; padding: 0 .7rem; border: 1px solid var(--kama-line); border-radius: 8px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; position: relative; }
+.ds-layer-e::after { content: ""; position: absolute; inset: -7px -2px; }
+.ds-layer-e[aria-expanded="true"] { border-color: var(--kama-primary); color: var(--kama-primary); font-weight: 700; }

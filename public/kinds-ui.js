@@ -273,6 +273,7 @@
           const s = o.cur(), step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
           if (!s || !st.isConnected || document.querySelector("dialog[open]") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
           if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); return void o.act("del"); }
+          if (["+", "=", "-"].includes(e.key) && o.can(s).scale) { e.preventDefault(); o.scale(s, s.mm * (e.key === "-" ? 0.95 : 1.05)); o.inside(s); return void sh.commit(); }
           if (!step || o.locked?.(s)) return;
           e.preventDefault(); s.x += step[0] * (e.shiftKey ? 5 : 1); s.y += step[1] * (e.shiftKey ? 5 : 1); o.inside(s); sh.commit();
         }, sh.sig);
@@ -281,8 +282,9 @@
   }
   Object.assign(window.DSUi, { direct, fileUrl, loadImg, uploadImage, upBtn, openCut });
   /** 圖層清單：操作 doc.items（後面的疊在上層）；groupOf(i) 相同的才能互換順序 */
-  const bindLayers = (sh, doc, groupOf, setSel) => window.DSLayers.bind(sh.root, {
+  const bindLayers = (sh, doc, groupOf, setSel, setEdit) => window.DSLayers.bind(sh.root, {
     select(id) { setSel(id); sh.paint(); },
+    edit(id) { setSel(id); setEdit(id); sh.paint(); },
     toggle(id) { const i = doc.items.find((x) => x.id === id); if (i.hide) delete i.hide; else i.hide = true; sh.commit(); },
     remove(id) { doc.items = doc.items.filter((x) => x.id !== id); setSel(null); sh.commit(); },
     order(key, ids) { const put = [...ids].reverse().map((id) => doc.items.find((x) => x.id === id)); doc.items = doc.items.map((x) => (groupOf(x) === key ? put.shift() : x)); if (doc.mode === "place") doc.manual = true; sh.commit(); },
@@ -299,7 +301,7 @@
     const zone = K.photoZone(cfg), maxImg = Math.floor(Math.min(cfg.area.w, cfg.area.h, cfg.snap ? 24 : 999, cfg.horizon ? cfg.horizon * 0.7 : 999, ...(cfg.zones || []).map((z) => { const a = cfg.area; return Math.max(z.x - a.x, a.x + a.w - z.x - z.w, z.y - a.y, a.y + a.h - z.y - z.h); })));
     const cur = () => doc.items.find((i) => i.id === sel);
     const part = (i) => (typeof i === "string" ? K.find(cfg.parts, i) : K.itemPart(cfg, i));
-    let glyph = "", gColor = cfg.text?.colors[0].hex, adding = doc.items.length ? "" : cfg.text ? "text" : "parts";
+    let glyph = "", gColor = cfg.text?.colors[0].hex, adding = doc.items.length ? "" : cfg.text ? "text" : "parts", editing = null; // editing：展開設定的圖層
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const freeSnap = (from) => cfg.snap.filter((s) => !doc.items.some((i) => i !== from && i.x === s.x && i.y === s.y));
     const near = (list, x, y) => list.reduce((b, s) => (!b || Math.hypot(s.x - x, s.y - y) < Math.hypot(b.x - x, b.y - y) ? s : b), null);
@@ -361,9 +363,9 @@
         const gSws = (on) => `<div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === on ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
         const pick = adding === "parts" ? `<div class="ds-add-box">${cs.length > 1 ? cats(cs, cat, "cat") : ""}${grid(list.filter((x) => x.category === cat).map((x) => cell(x.id, K.icon(x.shape, x.color, x.glyph), x.name, `${plus(x.price)}`, false)).join(""))}</div>`
           : adding === "text" ? `<div class="ds-add-box"><form class="k-glyph"><label class="form-label" for="k-text">輸入文字（每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div></form><div class="mt-2">${gSws(gColor)}</div><div class="form-text">自動排成一列；每個字皆可單獨移動與換色。</div></div>` : "";
-        // 選取那一層的設定，在圖層清單裡原地展開
-        const detail = s?.img ? `<div class="kama-chips">${Object.entries(K.CUTS).map(([k, n]) => `<button type="button" class="ds-chip-link ${(s.cut || "none") === k ? "on" : ""}" data-act="cut:${k}" aria-pressed="${(s.cut || "none") === k}">${n}</button>`).join("")}${window.DSCutout ? act("icut", "去背") : ""}</div>${cfg.snap ? "" : `<div class="ds-range"><label for="k-imm">大小</label><output>${s.mm} mm（${plus(K.imgPrice(s.mm))}）</output><input type="range" class="form-range" id="k-imm" min="${Math.min(12, maxImg)}" max="${maxImg}" value="${s.mm}"></div>`}` : s?.g ? gSws(s.c) : "";
-        const rows = K.drawOrder(cfg, doc).slice().reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: i.img ? `圖片 ${q.mm} mm` : q.name, pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; });
+        // 大小與角度直接在圖上調整；其餘設定按「編輯」展開
+        const detail = editing !== sel || !s ? "" : s.img ? `<div class="kama-chips">${Object.entries(K.CUTS).map(([k, n]) => `<button type="button" class="ds-chip-link ${(s.cut || "none") === k ? "on" : ""}" data-act="cut:${k}" aria-pressed="${(s.cut || "none") === k}">${n}</button>`).join("")}${window.DSCutout ? act("icut", "去背") : ""}</div>` : s.g ? gSws(s.c) : "";
+        const rows = K.drawOrder(cfg, doc).slice().reverse().map((i) => { const q = part(i); return { id: i.id, hidden: i.hide, name: i.img ? "圖片" : q.name, sub: `${i.img ? `${q.mm} mm・` : ""}${plus(q.price)}`, edit: !!(i.img || i.g), pic: i.img ? `<img src="${esc(fileUrl(i.img))}" alt="">` : K.icon(q.shape, i.c || q.color, q.glyph) }; });
         return addBar([["parts", cfg.partLabel || "配件"], ...(cfg.text ? [["text", "文字"]] : [])], adding, "k-item-up", busy) + pick + window.DSLayers.html([{ key: "", items: rows }], sel, detail);
       },
       onPick(id) {
@@ -418,10 +420,8 @@
         busy = false; sh.commit();
       } catch (e) { busy = false; sh.side(); sh.status(e.message || "上傳失敗，請稍後再試。"); }
     }
-    sh.root.addEventListener("input", (e) => { const s = cur(); if (e.target.id !== "k-imm" || !s?.img) return; s.mm = Number(e.target.value); inside(s); e.target.previousElementSibling.textContent = `${s.mm} mm（${plus(K.imgPrice(s.mm))}）`; sh.stage(); }, sh.sig);
     sh.root.addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
-      if (e.target.id === "k-imm") return sh.commit();
       if (!f) return;
       if (e.target.matches(".k-item-up")) { e.target.value = ""; return addImage(f); }
       if (!e.target.matches(".k-frame-up")) return;
@@ -449,7 +449,7 @@
       sh.commit();
     }, sh.sig);
     hand.bind(sh);
-    bindLayers(sh, doc, () => "", (id) => { sel = id; if (id) adding = ""; });
+    bindLayers(sh, doc, () => "", (id) => { sel = id; if (id) adding = ""; }, (id) => (editing = editing === id ? null : id));
     sh.start();
   };
 
