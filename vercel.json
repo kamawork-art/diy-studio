@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "regions": ["sin1"],
+  "functions": {
+    "api/index.ts": { "includeFiles": "{public/kinds.js,public/blocks.js,prototype/samples/*.json}" }
+  },
   "rewrites": [
     {
       "source": "/(.*)",

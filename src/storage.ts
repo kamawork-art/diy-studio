@@ -1,4 +1,4 @@
-import { put } from "@vercel/blob";
+import { del, put } from "@vercel/blob";
 import type { Db } from "./db.js";
 import { newId } from "./vendor/kama-core/index.js";
 
@@ -17,6 +17,8 @@ export interface Storage {
   save(o: { kind: string; mime: string; data: Buffer; width?: number | null; height?: number | null; owner?: string | null; used?: boolean }): Promise<StoredFile>;
   load(id: string): Promise<{ mime: string; data: Buffer; owner: string | null; kind: string; width: number | null; height: number | null } | null>;
   markUsed(ids: string[]): Promise<void>;
+  /** 清掉沒下單的舊草稿與沒人用的圖片（隱私權政策寫明定期清除） */
+  cleanup(): Promise<{ designs: number; files: number }>;
 }
 
 export function createStorage(db: Db, env: Record<string, string | undefined>): Storage {
@@ -50,6 +52,22 @@ export function createStorage(db: Db, env: Record<string, string | undefined>): 
         data = Buffer.from(await res.arrayBuffer());
       }
       return { mime: f.mime, data, owner: f.owner, kind: f.kind, width: f.width, height: f.height };
+    },
+    async cleanup() {
+      // 購物車放 90 天、沒進購物車的草稿放 30 天（與訪客代號的期限一致）
+      await db.query("DELETE FROM ds_cart_items WHERE created_at < now() - interval '90 days'");
+      const d = await db.query("DELETE FROM ds_designs d WHERE updated_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM ds_cart_items c WHERE c.design_id = d.id)");
+      const f = await db.query(
+        `DELETE FROM ds_files WHERE id IN (
+           SELECT f.id FROM ds_files f WHERE NOT f.used AND f.owner IS NOT NULL AND f.kind IN ('upload','text_raster') AND f.created_at < now() - interval '3 days'
+             AND NOT EXISTS (SELECT 1 FROM ds_designs d WHERE position(f.id in d.doc::text) > 0)
+             AND NOT EXISTS (SELECT 1 FROM ds_order_items i WHERE position(f.id in i.design_snapshot::text) > 0)
+           ORDER BY f.created_at LIMIT 300)
+         RETURNING blob_url`,
+      );
+      const urls = f.rows.map((x) => x.blob_url).filter(Boolean);
+      if (urls.length && blobToken) await del(urls, { token: blobToken });
+      return { designs: d.rowCount ?? 0, files: f.rowCount ?? 0 };
     },
     async markUsed(ids) {
       if (ids.length) await db.query("UPDATE ds_files SET used = true WHERE id = ANY($1)", [ids]);

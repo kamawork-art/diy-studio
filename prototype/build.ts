@@ -12,6 +12,7 @@ import { AI_STYLES } from "../src/ai-image.js";
 import { EXTRA_PARTS, FITTINGS, KIND_PRODUCTS, KINDS } from "../src/sample-kinds.js";
 import { KINDS_MORE, MORE_PRODUCTS, PAGE_PRODUCTS } from "../src/sample-more.js";
 import { B_PRINT, B_PRODUCTS, FITTINGS_B } from "../src/sample-b.js";
+import { DEFAULT_LIB } from "../src/lib-default.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "../src/sample-products.js";
 
 const root = new URL("../", import.meta.url);
@@ -36,7 +37,7 @@ const samples = (process.argv.includes("--no-samples") ? [] : readdirSync(dir)).
 
 const parts: Record<string, string> = {
   "/*__THEME__*/": read("public/kama-theme.css"),
-  "/*__SHOP__*/": read("public/diy-studio.css"),
+  "/*__SHOP__*/": `${read("public/diy-studio.css")}\n${read("public/builder.css")}`,
   "/*__SITE__*/": read("public/site.js"),
   "/*__CUTOUT__*/": read("public/cutout.js"),
   "/*__QR__*/": read("public/qr.js"),
@@ -47,8 +48,9 @@ const parts: Record<string, string> = {
   "/*__KINDSMORE__*/": read("public/kinds-more.js"),
   "/*__KINDSUI__*/": read("public/kinds-ui.js"),
   "/*__BLOCKS__*/": read("public/blocks.js"),
+  "/*__BUILDER__*/": read("public/builder.js"),
   "/*__BEADS__*/": read("public/beads.js"),
-  "/*__APP__*/": read("prototype/app.js").replace("/*__BUILDER__*/", () => read("prototype/builder.js")).replace("/*__CUSTOM__*/ []", () => JSON.stringify(samples)).replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)).replace("/*__KIND_DATA__*/ {}", () => JSON.stringify({ kinds: [...KINDS.map((k) => ({ ...k, engine: k.id })), ...KINDS_MORE, { id: "custom", engine: "custom", name: "複合設計", desc: "同時變色、刻字、放照片與配件" }], products: [...KIND_PRODUCTS.map((p) => ({ ...p, kind: p.mode })), ...MORE_PRODUCTS, ...B_PRODUCTS], parts: [...EXTRA_PARTS, ...FITTINGS, ...FITTINGS_B] })).replace("/*__AI_STYLES__*/ []", () => JSON.stringify(AI_STYLES.map(({ id, name }) => ({ id, name })))),
+  "/*__APP__*/": read("prototype/app.js").replace("/*__LIB__*/ {}", () => JSON.stringify(DEFAULT_LIB)).replace("/*__CUSTOM__*/ []", () => JSON.stringify(samples)).replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)).replace("/*__KIND_DATA__*/ {}", () => JSON.stringify({ kinds: [...KINDS.map((k) => ({ ...k, engine: k.id })), ...KINDS_MORE, { id: "custom", engine: "custom", name: "複合設計", desc: "同時變色、刻字、放照片與配件" }], products: [...KIND_PRODUCTS.map((p) => ({ ...p, kind: p.mode })), ...MORE_PRODUCTS, ...B_PRODUCTS], parts: [...EXTRA_PARTS, ...FITTINGS, ...FITTINGS_B] })).replace("/*__AI_STYLES__*/ []", () => JSON.stringify(AI_STYLES.map(({ id, name }) => ({ id, name })))),
 };
 let html = read("prototype/shell.html");
 for (const [mark, body] of Object.entries(parts)) {

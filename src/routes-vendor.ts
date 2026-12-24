@@ -4,7 +4,7 @@ import { badge, esc, fmtTime, L, pageHead } from "./web.js";
 import { passwordActor } from "./vendor/kama-audit/index.js";
 import { SHIP_LABEL, STATUS_LABEL, STATUS_TONE, VENDOR_MOVES, type OrderStatus, type ShipMethod } from "../shared/shop-core/src/index.js";
 import { assemblyFor, generatePrintFiles } from "./fulfil.js";
-import { restock } from "./routes-admin.js";
+import { itemPic, itemFonts, restock, sheetName } from "./routes-admin.js";
 
 /**
  * 廠商後台：廠商只看得到分給自己的訂單，收件資料只顯示出貨需要的（姓名、手機、門市或地址）。
@@ -73,14 +73,14 @@ export function mountVendor(web: Hono<any>, app: App) {
       const moves = VENDOR_MOVES.filter(([from]) => from === o.status);
       right = `<div class="ds-panel"><div class="ds-panel-head"><h2 class="ds-h2 mb-0">訂單 ${esc(o.order_no)}</h2>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</div>
         <div><div class="small text-muted">出貨資料</div>${esc(o.buyer_name)}・${esc(o.buyer_phone)}<br>${SHIP_LABEL[o.ship_method as ShipMethod]}：${store ? `${esc(store.name)}（店號 ${esc(store.id)}）` : esc(o.ship_address ?? "")}</div></div>
-        <div class="ds-panel mt-3"><h3 class="ds-h3">製作項目</h3>${items
+        <div class="ds-panel mt-3"><h3 class="ds-h3">製作項目</h3>${itemFonts(items)}${items
           .map((i) => {
             const files = (i.print_spec?.files ?? []) as { label: string; id: string }[];
-            return `<div class="ds-line align-items-start"><img class="ds-line-img" src="/admin/orders/${esc(o.id)}/items/${esc(i.id)}/preview.png" alt=""><div class="flex-grow-1">
+            return `<div class="ds-line align-items-start">${itemPic(o.id, i)}<div class="flex-grow-1">
             <div class="ds-line-t">${esc(i.product_snapshot.name)} × ${i.qty}</div><div class="small text-muted">${esc(i.variant_name ?? "")}</div>
             <div class="d-flex flex-wrap gap-2 mt-2">${files.map((f) => `<a class="btn btn-sm btn-outline-primary" href="/files/${esc(f.id)}?download=${esc(o.order_no)}">下載 ${esc(f.label)}</a>`).join("")}
             <form method="post" action="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/print"><button class="btn btn-sm btn-outline-secondary" data-busy="產生中…">${files.length ? "重新產生印刷檔" : "產生印刷檔"}</button></form>
-            ${i.product_snapshot.mode === "beads" ? `<a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly" target="_blank" rel="noopener noreferrer">檢視組裝單</a><a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly?format=csv">下載組裝單 CSV</a>` : ""}
+            ${i.product_snapshot.mode !== "print" ? `<a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly" target="_blank" rel="noopener noreferrer">檢視${sheetName(i)}</a><a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly?format=csv">下載組裝單 CSV</a>` : ""}
             </div></div></div>`;
           })
           .join("")}</div>
@@ -147,6 +147,8 @@ export function mountVendor(web: Hono<any>, app: App) {
       await restock(app, row.id);
       await app.db.query("INSERT INTO ds_order_events (order_id, actor, from_status, to_status, message) VALUES ($1,'系統','pending_payment','payment_expired','付款期限已過，系統自動取消')", [row.id]);
     }
+    // 清理一天一次（台灣凌晨 3 點那次）；失敗不影響訂單逾期處理
+    if (new Date().getUTCHours() === 19) await app.storage.cleanup().then((x) => console.log(JSON.stringify({ msg: "清理草稿", ...x })), (e) => console.error(JSON.stringify({ level: "error", msg: "清理草稿失敗", err: String(e?.message ?? e).slice(0, 200) })));
     return c.json({ expired: r.rows.length });
   });
 }

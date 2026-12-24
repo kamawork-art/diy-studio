@@ -33,6 +33,7 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db, f
       product: { label: "產品", fields: { name: "名稱", base_price: "價格", active: "上架", summary: "簡介" } },
       variant: { label: "款式" },
       part: { label: "串珠零件" },
+      lib: { label: "材料" },
       vendor: { label: "廠商" },
       sticker: { label: "貼圖" },
       order: { label: "訂單", mask: ["buyer_phone", "buyer_email"], keep: [] },
@@ -61,6 +62,7 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db, f
         const blank = view.blankFileId ? await load(view.blankFileId) : null;
         return renderPreview(blank, view, view.printArea, layers, load, used(view.id)?.background);
       }
+      if (p.mode === "custom") return emptyPng(); // 積木商品的示意圖直接畫在頁面上（SVG），不走這裡
       const d = cleanBeadDesign(doc, p.id);
       return beadsPreviewPng(db, d?.slots.map((s) => s.beadId) ?? []);
     },

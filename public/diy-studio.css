@@ -329,3 +329,10 @@ code { font-size: .875rem; }
 .ds-layer-e { flex: none; min-height: 32px; padding: 0 .7rem; border: 1px solid var(--kama-line); border-radius: 8px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; position: relative; }
 .ds-layer-e::after { content: ""; position: absolute; inset: -7px -2px; }
 .ds-layer-e[aria-expanded="true"] { border-color: var(--kama-primary); color: var(--kama-primary); font-weight: 700; }
+/* 積木商品的示意圖直接是 SVG：和照片一樣等比例放進框裡 */
+.ds-card-img > svg, .ds-gallery > svg, .ds-line-img > svg { width: 100%; height: 100%; display: block; }
+.ds-card-img > svg { padding: .4rem; }
+span.ds-line-img { display: block; overflow: hidden; }
+/* 購物車：手機寬度不夠時，數量與按鈕換到下一列，名稱才不會被擠成直排 */
+@media (max-width: 575.98px) { .ds-line-cart { flex-wrap: wrap; } .ds-line-cart > .flex-grow-1 { flex: 1 1 calc(100% - 72px - .75rem); } .ds-line-cart > form { flex: 1 0 100%; justify-content: flex-end; } }
+.ds-panel-head + .kama-subtabs, .ds-split-list .kama-subtabs { margin: .5rem 0 .75rem; }

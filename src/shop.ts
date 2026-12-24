@@ -1,17 +1,20 @@
 import type { Db } from "./db.js";
 import { checkLayers, summarizeBeads, type BeadCatalog, type BeadDesign, type BeadType, type Design, type Issue, type PrintDesign } from "../shared/diy-customizer/src/index.js";
 import { DEFAULT_SHIPPING, type ShippingRules } from "../shared/shop-core/src/index.js";
+import { cleanCustomConfig, customAssetIds, loadLib, priceCustom, type CustomConfig, type CustomDoc, type Lib } from "./blocks.js";
 import { cleanBeadsConfig, cleanPrintConfig, type BeadsConfig, type PrintConfig } from "./product.js";
+
+export type AnyDesign = Design | CustomDoc;
 
 export interface Product {
   id: string;
   slug: string;
   name: string;
-  mode: "print" | "beads";
+  mode: "print" | "beads" | "custom";
   summary: string;
   description: string;
   base_price: number;
-  config: PrintConfig | BeadsConfig;
+  config: PrintConfig | BeadsConfig | CustomConfig;
   cover_file: string | null;
   active: boolean;
   sort: number;
@@ -26,10 +29,13 @@ export interface Variant {
   active: boolean;
 }
 
-function toProduct(r: any, variants: Variant[], vendors: string[]): Product {
+/** 設定逐欄清理；積木商品另需材料庫（訂單快照則帶著自己的材料） */
+export const cleanConfig = (mode: string, raw: any, lib?: Lib) => (mode === "print" ? cleanPrintConfig(raw) : mode === "custom" ? cleanCustomConfig(raw, lib ?? raw?.lib ?? { colors: [], parts: [] }) : cleanBeadsConfig(raw));
+
+function toProduct(r: any, variants: Variant[], vendors: string[], lib?: Lib): Product {
   return {
     ...r,
-    config: r.mode === "print" ? cleanPrintConfig(r.config) : cleanBeadsConfig(r.config),
+    config: cleanConfig(r.mode, r.config, lib),
     variants,
     vendors,
   };
@@ -39,20 +45,22 @@ export async function getProduct(db: Db, key: { id?: string; slug?: string }, on
   const r = await db.query(`SELECT * FROM ds_products WHERE ${key.id ? "id = $1" : "slug = $1"} ${onlyActive ? "AND active" : ""}`, [key.id ?? key.slug]);
   const p = r.rows[0];
   if (!p) return null;
-  const [v, vd] = await Promise.all([
+  const [v, vd, lib] = await Promise.all([
     db.query("SELECT id, name, price_delta, stock, active FROM ds_variants WHERE product_id = $1 ORDER BY sort, name", [p.id]),
     db.query("SELECT vendor_id FROM ds_product_vendors WHERE product_id = $1", [p.id]),
+    p.mode === "custom" ? loadLib(db) : undefined,
   ]);
-  return toProduct(p, v.rows as Variant[], vd.rows.map((x) => x.vendor_id));
+  return toProduct(p, v.rows as Variant[], vd.rows.map((x) => x.vendor_id), lib);
 }
 
 export async function listProducts(db: Db, onlyActive: boolean): Promise<Product[]> {
   const r = await db.query(`SELECT * FROM ds_products ${onlyActive ? "WHERE active" : ""} ORDER BY sort, created_at`);
+  const lib = r.rows.some((p) => p.mode === "custom") ? await loadLib(db) : undefined;
   const out: Product[] = [];
   for (const p of r.rows) {
     const v = await db.query("SELECT id, name, price_delta, stock, active FROM ds_variants WHERE product_id = $1 ORDER BY sort, name", [p.id]);
     const vd = await db.query("SELECT vendor_id FROM ds_product_vendors WHERE product_id = $1", [p.id]);
-    out.push(toProduct(p, v.rows as Variant[], vd.rows.map((x) => x.vendor_id)));
+    out.push(toProduct(p, v.rows as Variant[], vd.rows.map((x) => x.vendor_id), lib));
   }
   return out;
 }
@@ -107,7 +115,7 @@ export interface Priced {
 }
 
 /** 單價與檢查：金額一律在伺服器算 */
-export async function priceDesign(db: Db, product: Product, design: Design, variantId: string | null): Promise<Priced> {
+export async function priceDesign(db: Db, product: Product, design: AnyDesign, variantId: string | null): Promise<Priced> {
   const issues: Issue[] = [];
   let unit = product.base_price;
   if (product.variants.some((v) => v.active)) {
@@ -117,6 +125,10 @@ export async function priceDesign(db: Db, product: Product, design: Design, vari
       unit += v.price_delta;
       if (v.stock !== null && v.stock <= 0) issues.push({ level: "error", code: "variant_out", message: `「${v.name}」已售完。` });
     }
+  }
+  if (design.mode === "custom" && product.mode === "custom") {
+    const r = priceCustom(product.config as CustomConfig, design, unit);
+    return { unitPrice: r.price, issues: [...issues, ...r.issues.map((i) => ({ level: i.level, code: i.code ?? "custom", message: i.message }))] };
   }
   if (design.mode === "print" && product.mode === "print") {
     const cfg = product.config as PrintConfig;
@@ -169,7 +181,8 @@ export const shippingRules = (db: Db) => getSetting<ShippingRules>(db, "shipping
 export const shopInfo = (db: Db) => getSetting<ShopInfo>(db, "shop", DEFAULT_SHOP);
 
 /** 所有出現在設計稿裡的檔案代號（下單時標成「用到」，不會被清除） */
-export function designAssetIds(d: Design): string[] {
+export function designAssetIds(d: AnyDesign): string[] {
+  if (d.mode === "custom") return customAssetIds(d);
   const ids: string[] = [];
   const layers = d.mode === "print" ? d.views.flatMap((v) => v.layers) : d.slots.flatMap((s) => s.charmLayers ?? []);
   for (const l of layers) {
