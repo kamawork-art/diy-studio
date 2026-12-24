@@ -221,15 +221,17 @@ const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = 
 
 // ───────── 買家頁面 ─────────
 const R = {};
-const card = (p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${pic(coverOf(p))}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`;
+/** 一組卡片在電腦上一排放幾個（風格規範一之二之二）：5 個以內一排放完；更多就挑最後一排空格最少的欄數 */
+const rowCols = (n) => { const blank = (c) => (c - (n % c)) % c, lg = n <= 5 ? Math.max(2, n) : [4, 5, 3].reduce((b, c) => (blank(c) < blank(b) ? c : b)); return `row row-cols-2 row-cols-md-${Math.min(3, Math.max(2, n))} row-cols-lg-${lg} g-3`; };
+const card = (p) => `<div class="col"><a class="pt-card w-100 h-100" href="#p-${p.id}"><div class="pt-card-img">${pic(coverOf(p))}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a></div>`;
 function home(catId) {
   const cats = S.cats.filter((c) => c.active && S.products.some((p) => p.active && p.cat === c.id)), cur = cats.find((c) => c.id === catId);
   const list = (c) => S.products.filter((p) => p.active && p.cat === c.id);
   // 首頁：先選做法（圖卡）；進到某一類才列商品，上方可直接換類
   if (!cur) return show(frame("shop", "home", "", `<section class="pt-hero"><h1>選一種做法，動手設計專屬於您的商品</h1><p>共 ${cats.length} 種做法、${cats.reduce((n, c) => n + list(c).length, 0)} 款商品。於線上完成設計後下單，即由合作工坊製作並寄送。</p></section>
-    <div class="pt-grid pt-kindgrid">${cats.map((c) => `<a class="pt-card" href="#c-${c.id}"><div class="pt-card-img">${pic(coverOf(list(c)[0]))}</div><div class="pt-card-body"><b>${esc(c.name)}</b><div class="text-muted small">${esc(c.desc)}</div><div class="small pt-price">${list(c).length} 款商品</div></div></a>`).join("")}</div>`));
+    <div class="pt-kindgrid ${rowCols(cats.length)}">${cats.map((c) => `<div class="col"><a class="pt-card w-100 h-100" href="#c-${c.id}"><div class="pt-card-img">${pic(coverOf(list(c)[0]))}</div><div class="pt-card-body"><b>${esc(c.name)}</b><div class="text-muted small">${esc(c.desc)}</div><div class="small pt-price">${list(c).length} 款商品</div></div></a></div>`).join("")}</div>`));
   show(frame("shop", "home", `<a href="#home">商品</a> › ${esc(cur.name)}`, `<nav class="kama-chips" aria-label="切換做法">${cats.map((c) => `<a href="#c-${c.id}" class="ds-chip-link ${c === cur ? "on" : ""}" ${c === cur ? 'aria-current="page"' : ""}>${esc(c.name)}</a>`).join("")}</nav>
-    <section>${head(esc(cur.name), esc(cur.desc))}<div class="pt-grid">${list(cur).map(card).join("")}</div></section>`));
+    <section>${head(esc(cur.name), esc(cur.desc))}<div class="${rowCols(list(cur).length)}">${list(cur).map(card).join("")}</div></section>`));
 }
 R.home = () => home();
 
@@ -368,8 +370,8 @@ document.addEventListener("submit", (e) => {
 const split = (left, right) => `<div class="pt-split"><aside>${left}</aside><section>${right}</section></div>`;
 R.admin = () => {
   const by = (s) => S.orders.filter((o) => o.status === s).length;
-  const tile = (n, label, tone, f) => `<a class="ds-tile${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="#admin-orders" data-filter="${f}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${label}</div></a>`;
-  show(frame("admin", "admin", "", `${head("總覽", `訂單共 ${S.orders.length} 筆；上架中產品 ${S.products.filter((p) => p.active).length}／${S.products.length} 個。`, `<a class="btn btn-primary" href="#admin-orders" data-filter="paid">處理待製作訂單</a>`)}<div class="ds-tiles">${tile(by("paid"), "已付款待製作", "todo", "paid")}${tile(S.orders.filter((o) => !o.vendor && ["paid", "in_production"].includes(o.status)).length, "尚未指定廠商", "alert", "novendor")}${tile(by("pending_payment"), "待付款", "", "pending_payment")}${tile(by("in_production"), "製作中", "", "in_production")}${tile(by("shipped"), "已出貨", "", "shipped")}</div>
+  const tile = (n, label, tone, f) => `<div class="col"><a class="ds-tile w-100 h-100${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="#admin-orders" data-filter="${f}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${label}</div></a></div>`;
+  show(frame("admin", "admin", "", `${head("總覽", `訂單共 ${S.orders.length} 筆；上架中產品 ${S.products.filter((p) => p.active).length}／${S.products.length} 個。`, `<a class="btn btn-primary" href="#admin-orders" data-filter="paid">處理待製作訂單</a>`)}<div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3">${tile(by("paid"), "已付款待製作", "todo", "paid")}${tile(S.orders.filter((o) => !o.vendor && ["paid", "in_production"].includes(o.status)).length, "尚未指定廠商", "alert", "novendor")}${tile(by("pending_payment"), "待付款", "", "pending_payment")}${tile(by("in_production"), "製作中", "", "in_production")}${tile(by("shipped"), "已出貨", "", "shipped")}</div>
   <div class="pt-panel"><h2 class="ds-h2">原型可試用的項目</h2><ol class="mb-0"><li>於「訂單」點選一筆，可變更狀態、指定廠商、產生印刷檔（依設計實際繪製 300 dpi 圖檔）。</li><li>於「產品」調整帆布袋的印刷範圍，右側預覽將即時更新；回到購物頁面設計時，虛線框即為新的範圍。</li><li>於「貼圖」上傳自行繪製的圖案；回到購物頁面設計帆布袋時，可由「加入貼圖」選用。</li><li>於「廠商後台」可確認廠商僅能檢視自己的訂單，並回報「開始製作」「已出貨」。</li></ol></div>`));
 };
 document.addEventListener("click", (e) => { const t = e.target.closest("[data-filter]"); if (t) S.orderFilter = t.dataset.filter; });

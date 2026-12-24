@@ -1022,7 +1022,6 @@ a.ds-line:hover, button.ds-line:hover { border-color: var(--kama-primary-border)
 .ds-row-head { font-size: .875rem; color: var(--kama-muted); font-weight: 600; }
 @media (max-width: 767.98px) { .ds-row-form { grid-template-columns: 1fr 1fr; padding-bottom: .75rem; border-bottom: 1px solid var(--kama-line); } .ds-row-head { display: none; } }
 .ds-savebar { display: flex; gap: .5rem; flex-wrap: wrap; }
-.ds-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--ds-gap); margin-bottom: var(--ds-gap); }
 /* 總覽：平常安靜，有待處理（todo）或有問題（alert）才上色 */
 .ds-tile { display: block; padding: var(--ds-gap); border-radius: var(--kama-radius); background: var(--kama-surface); border: 1px solid var(--kama-line); color: inherit; text-decoration: none; }
 .ds-tile:hover { border-color: var(--kama-primary-border); }
@@ -1048,7 +1047,6 @@ a.ds-line:hover, button.ds-line:hover { border-color: var(--kama-primary-border)
 @media (max-width: 991.98px) { .ds-ed { grid-template-columns: 1fr; } .ds-ed-side { position: static; } }
 .ds-bead-svg { width: 100%; max-width: 420px; display: block; margin: 0 auto; }
 .ds-bead { cursor: pointer; }
-.ds-palette-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .5rem; }
 .ds-pal { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .5rem .25rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); min-height: var(--kama-touch); }
 .ds-pal { color: var(--kama-ink); }
 .ds-pal:hover { border-color: var(--kama-primary); }
@@ -1068,7 +1066,6 @@ dialog.ds-stk { width: min(720px, calc(100vw - 24px)); max-height: none; border:
 dialog.ds-stk::backdrop, dialog.ds-cut::backdrop { background: rgba(0, 0, 0, .45); }
 .ds-stk-head { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1rem; border-bottom: 1px solid var(--kama-line); position: sticky; top: 0; background: var(--kama-surface); z-index: 1; }
 .ds-stk-body { padding: .75rem 1rem 1rem; }
-.ds-stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .5rem; }
 .ds-stk-item { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .4rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); background: var(--kama-surface); color: var(--kama-ink); min-height: var(--kama-touch); }
 .ds-stk-item:hover { border-color: var(--kama-primary); }
 .ds-stk-item img { width: 100%; aspect-ratio: 1; object-fit: contain; }
@@ -1142,8 +1139,7 @@ dialog.ds-ask::backdrop { background: rgba(0, 0, 0, .45); }
 }
 /* 小字不低於 14px */
 .small, small, .form-text { font-size: .875rem; }
-.ds-stk-grid { grid-template-columns: repeat(7, 1fr); }
-@media (max-width: 575.98px) { .ds-stk-grid { grid-template-columns: repeat(3, 1fr); } .ds-stk-item img { max-height: 64px; } }
+@media (max-width: 575.98px) { .ds-stk-item img { max-height: 64px; } }
 .ds-stk-pager { display: flex; gap: .75rem; align-items: center; justify-content: center; margin-top: .75rem; }
 .ds-stk-item { font-size: .875rem; }
 code { font-size: .875rem; }
@@ -1177,7 +1173,6 @@ code { font-size: .875rem; }
 .ds-toolbox { display: flex; flex-direction: column; gap: .75rem; }
 .ds-tools-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 32px; }
 .ds-tools-head b { overflow-wrap: anywhere; }
-.ds-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
 .ds-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-height: 58px; padding: .35rem .1rem; border: 1px solid transparent; border-radius: 10px; background: var(--ds-warm, #faf7f0); color: var(--kama-ink); font-size: .875rem; line-height: 1.3; cursor: pointer; }
 .ds-tool .kama-i { width: 20px; height: 20px; }
 .ds-tool:hover { border-color: var(--kama-primary-border, var(--kama-line)); }
@@ -1193,12 +1188,10 @@ code { font-size: .875rem; }
 .ds-sw-none { width: auto; padding: 0 .8rem; border-radius: 999px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; }
 .ds-sw-custom { display: inline-flex; align-items: center; gap: .4rem; min-height: 38px; font-size: .875rem; }
 .ds-sw-custom input { width: 42px; height: 38px; padding: 2px; border: 1px solid var(--kama-line); border-radius: 8px; background: var(--kama-surface); }
-.ds-fonts { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
 .ds-font { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding: .45rem .7rem; border: 1px solid var(--kama-line); border-radius: 10px; background: var(--kama-surface); color: var(--kama-ink); overflow: hidden; text-align: left; }
 .ds-font > span { font-size: 1.15rem; line-height: 1.5; white-space: nowrap; }
 .ds-font small { color: var(--kama-muted); }
 .ds-font.on, .ds-stk-item.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 0 -3px 0 var(--kama-primary); font-weight: 700; }
-.ds-masks { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
 .ds-shape-ic { width: 34px; height: 34px; }
 .ds-shape-ic path { fill: #57534e; }
 .ds-stk-item canvas { width: 100%; aspect-ratio: 1; background: #faf7f0; border-radius: 6px; }
@@ -1225,7 +1218,6 @@ code { font-size: .875rem; }
 
 /* AI 生圖 */
 .ds-ai-l { font-weight: 600; margin: .75rem 0 .35rem; }
-.ds-ai-made { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .5rem; }
 .ds-ai-made .ds-stk-item img { max-height: none; }
 .ds-ai-made .ds-stk-item img, .ds-ai-test { background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
 .ds-ai-test { display: block; width: min(100%, 280px); aspect-ratio: 1; object-fit: contain; margin-bottom: .75rem; }
@@ -1249,6 +1241,7 @@ code { font-size: .875rem; }
 .ds-k-letter { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #f5f5f0; border: 1px solid #a8a29e; font-weight: 800; }
 .ds-k-spacer { width: 14px; height: 32px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, .3); }
 .ds-k-qty { display: flex; flex-direction: column; gap: .25rem; }
+.ds-k-qty > .ds-pal { height: auto !important; }
 .ds-k-qty > .ds-pal { flex: 1; }
 .ds-k-qty > div { display: flex; align-items: center; justify-content: space-between; padding-inline: .15rem; }
 .ds-k-count { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem 1rem; }
@@ -1261,7 +1254,6 @@ code { font-size: .875rem; }
   .ds-k-stage { padding: .25rem; }
   .ds-ed-pin .ds-k-toolrow .ds-chip-link, .ds-ed-pin .ds-k-under .ds-chip-link { min-height: 40px; }
 }
-.ds-looks { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; margin-bottom: .75rem; }
 .ds-look { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .25rem; border: 1px solid var(--kama-line); border-radius: 10px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; }
 .ds-look canvas { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #faf7f0; }
 .ds-look.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 0 -3px 0 var(--kama-primary); font-weight: 700; }
@@ -1297,9 +1289,7 @@ code { font-size: .875rem; }
 .pt-hero{background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:16px;padding:1.25rem}
 .pt-hero h1{font-size:1.5rem;font-weight:700;line-height:1.35;margin:0 0 .25rem}
 .pt-hero p{margin:0;max-width:40em;color:var(--kama-muted);line-height:1.7}
-.pt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem}
-@media(max-width:600px){.pt-grid{grid-template-columns:1fr 1fr;gap:.6rem}}
-.pt-card{background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
+.pt-card{display:block;background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
 .pt-card:hover{border-color:var(--kama-primary)}
 .pt-card-img{aspect-ratio:4/3;background:#f4efe6;display:flex;align-items:center;justify-content:center}
 .pt-card-img img,.pt-card-img svg{width:100%;height:100%;object-fit:contain}
@@ -1326,7 +1316,6 @@ code { font-size: .875rem; }
 button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 .pt-split{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:1rem;align-items:start}
 .pt-split>aside,.pt-split>section{min-width:0}
-.pt-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:1rem}
 .pt-tile{display:flex;flex-direction:column;padding:1rem;background:var(--kama-surface);border:1px solid var(--kama-line);border-left:5px solid;border-radius:12px;color:inherit;text-decoration:none}
 .pt-tile b{font-size:2rem;line-height:1}
 .pt-tone-warning{border-left-color:#d97706}.pt-tone-primary{border-left-color:var(--kama-primary)}.pt-tone-info{border-left-color:#0284c7}.pt-tone-danger{border-left-color:#dc2626}.pt-tone-success{border-left-color:#16a34a}
@@ -2544,7 +2533,7 @@ window.__dsMountPrint = () => {
       <div class="ds-ed-hint small text-muted">拖曳可移動；四個角分別為刪除、旋轉、複製、縮放。觸控裝置可用兩指縮放與旋轉。</div>
     </div>
     <div class="ds-ed-side">
-      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools"></div><div class="ds-props"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
+      <div class="ds-panel ds-toolbox"><div class="ds-tools-head"></div><div class="ds-tools row row-cols-4 g-2"></div><div class="ds-props"></div><div class="ds-up-status small text-muted" aria-live="polite"></div></div>
       <div class="ds-panel ds-buy">
         ${boot.variants.length ? `<label class="form-label" for="ds-variant">款式</label><select class="form-select ds-variant mb-2" id="ds-variant">${boot.variants.map((v) => `<option value="${v.id}" ${v.soldOut ? "disabled" : ""}>${esc(v.name)}${v.delta ? `（${v.delta > 0 ? "+" : ""}${v.delta}）` : ""}${v.soldOut ? "（售完）" : ""}</option>`).join("")}</select>` : ""}
         <div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
@@ -3202,7 +3191,7 @@ window.__dsMountPrint = () => {
         pg = Math.min(pg, pages - 1);
         shown = list.slice(pg * per, pg * per + per);
         return `${cats.length > 1 ? `<div class="kama-chips mb-2">${["", ...cats].map((c) => `<button type="button" class="ds-chip-link ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c || "全部")}</button>`).join("")}</div>` : ""}
-          <div class="ds-stk-grid">${shown.map((x, i) => `<button type="button" class="ds-stk-item" data-pick="${i}">${cell(x, i)}<span>${esc(x.name)}</span></button>`).join("")}</div>
+          <div class="row row-cols-3 row-cols-sm-${Math.min(7, Math.max(3, shown.length))} g-2">${shown.map((x, i) => `<div class="col"><button type="button" class="ds-stk-item w-100 h-100" data-pick="${i}">${cell(x, i)}<span>${esc(x.name)}</span></button></div>`).join("")}</div>
           ${pages > 1 ? `<div class="ds-stk-pager"><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="-1" ${pg ? "" : "disabled"}>上一頁</button><span class="small">第 ${pg + 1}／${pages} 頁</span><button type="button" class="btn btn-sm btn-outline-secondary" data-pg="1" ${pg < pages - 1 ? "" : "disabled"}>下一頁</button></div>` : ""}<div class="small text-muted mt-2">${hint}</div>`;
       },
       (e, d, paint) => {
@@ -3308,7 +3297,7 @@ window.__dsMountPrint = () => {
           <div class="ds-ai-l">背景</div><div class="kama-chips">${chip("bg", "1", ai.clear, "透明背景")}${chip("bg", "", !ai.clear, "完整畫面")}</div>
           <button class="btn btn-primary w-100 mt-3" ${ai.busy || left <= 0 ? "disabled" : ""}>${ai.busy ? `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> 產生中，約需 10 至 60 秒…` : `產生圖片（今日尚餘 ${left} 次）`}</button>
           <div class="small text-danger mt-2" role="alert">${esc(ai.err)}</div>
-          ${ai.made.length ? `<div class="ds-ai-l">產生的圖片，點選即可加入設計</div><div class="ds-ai-made">${ai.made.map((m, i) => `<button type="button" class="ds-stk-item" data-ai-add="${i}"><img src="${esc(fileUrl(m.id))}" alt="第 ${ai.made.length - i} 張"><span>加入設計</span></button>`).join("")}</div>` : ""}
+          ${ai.made.length ? `<div class="ds-ai-l">產生的圖片，點選即可加入設計</div><div class="row row-cols-2 row-cols-sm-3 g-2 ds-ai-made">${ai.made.map((m, i) => `<div class="col"><button type="button" class="ds-stk-item w-100 h-100" data-ai-add="${i}"><img src="${esc(fileUrl(m.id))}" alt="第 ${ai.made.length - i} 張"><span>加入設計</span></button></div>`).join("")}</div>` : ""}
           <div class="small text-muted mt-2">${boot.ai.demo ? "原型以範例圖片示意，不會實際產生圖片。" : "描述將傳送至 Google 產生圖片，請勿填寫個人資料。"}請勿要求知名角色、品牌或真實人物。</div></form>`;
       },
       (e, d, paint) => {
@@ -3583,8 +3572,8 @@ window.__dsMountPrint = () => {
     $(".ds-tools").innerHTML = toolsFor(l)
       .map(([id, icon, name]) =>
         id === "upload"
-          ? `<label class="ds-tool" tabindex="0">${icon}<span>${name}</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label>`
-          : `<button type="button" class="ds-tool ${id === on ? "on" : ""}" data-tool="${id}" ${id === on ? 'aria-pressed="true"' : ""}>${icon}<span>${name}</span></button>`,
+          ? `<div class="col"><label class="ds-tool w-100 h-100" tabindex="0">${icon}<span>${name}</span><input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-up"></label></div>`
+          : `<div class="col"><button type="button" class="ds-tool w-100 h-100 ${id === on ? "on" : ""}" data-tool="${id}" ${id === on ? 'aria-pressed="true"' : ""}>${icon}<span>${name}</span></button></div>`,
       )
       .join("");
   }
@@ -3636,7 +3625,7 @@ window.__dsMountPrint = () => {
       l.type === "qr"
         ? `<label class="form-label" for="p-qr">網址或文字</label><input class="form-control" id="p-qr" data-k="text" maxlength="200" value="${esc(l.text)}"><div class="small text-muted mt-1">印製後無法更改，請先確認內容正確；目前寬度 ${(l.widthMm / 10).toFixed(1)} 公分，建議至少 2 公分。</div>`
         : `<label class="form-label" for="p-text">文字內容</label><textarea class="form-control" id="p-text" data-k="text" rows="2" maxlength="120">${esc(l.text)}</textarea><div class="small text-muted mt-1">按 Enter 可換行；弧形文字會合併為一行。</div>`,
-    font: (l) => `<div class="ds-fonts">${cfg.editor.fonts.map((f) => `<button type="button" class="ds-font ${f.id === l.fontId ? "on" : ""}" data-set="fontId" data-v="${f.id}" aria-pressed="${f.id === l.fontId}"><span style='font-family:${f.css}'>${f.latin ? "Hello 12" : "文字 Abc"}</span><small>${esc(f.name)}${f.latin ? "（英數）" : ""}</small></button>`).join("")}</div>`,
+    font: (l) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${cfg.editor.fonts.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${f.id === l.fontId ? "on" : ""}" data-set="fontId" data-v="${f.id}" aria-pressed="${f.id === l.fontId}"><span style='font-family:${f.css}'>${f.latin ? "Hello 12" : "文字 Abc"}</span><small>${esc(f.name)}${f.latin ? "（英數）" : ""}</small></button></div>`).join("")}</div>`,
     color: (l) =>
       l.type === "qr"
         ? `<div class="form-label">圖樣顏色</div>${swatches("color", l.color)}<div class="form-label mt-3">背景</div>${swatches("bg", l.bg, "透明")}<div class="small text-muted mt-2">圖樣須比背景深，手機才能掃描。</div>`
@@ -3650,14 +3639,14 @@ window.__dsMountPrint = () => {
     mask: (l) => {
       const cur = l.slot ? l.shape : l.mask || "";
       const list = [{ id: l.slot ? "rect" : "", name: "原形", d: 1 }, ...boot.shapes.filter((x) => x.mask)];
-      return `<div class="ds-masks">${list.map((x) => `<button type="button" class="ds-stk-item ${x.id === cur ? "on" : ""}" data-set="${l.slot ? "shape" : "mask"}" data-v="${x.id}" aria-pressed="${x.id === cur}">${shapeSvg(x.id || "rect")}<span>${x.name}</span></button>`).join("")}</div>`;
+      return `<div class="row row-cols-5 g-2">${list.map((x) => `<div class="col"><button type="button" class="ds-stk-item w-100 h-100 ${x.id === cur ? "on" : ""}" data-set="${l.slot ? "shape" : "mask"}" data-v="${x.id}" aria-pressed="${x.id === cur}">${shapeSvg(x.id || "rect")}<span>${x.name}</span></button></div>`).join("")}</div>`;
     },
     adjust: (l) => {
       const fs = cfg.editor.filters;
       const val = (k) => l.filters.find((f) => f.kind === k)?.value ?? 1;
       const has = (k) => l.filters.some((f) => f.kind === k);
       const same = (x) => JSON.stringify(x) === JSON.stringify(l.filters.map((f) => [f.kind, f.value ?? 1]));
-      return `<div class="ds-looks">${LOOKS.map(([n, x], i) => `<button type="button" class="ds-look ${same(x) ? "on" : ""}" data-act="look${i}" aria-pressed="${same(x)}"><canvas width="96" height="96" data-look="${i}"></canvas><span>${n}</span></button>`).join("")}</div>${l.origAssetId ? `<div class="mb-2">${btn("uncut", "還原去背前的圖片")}</div>` : ""}<div class="d-flex flex-wrap gap-2 align-items-center mb-1">${fs.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}${btn("nofilter", "還原原色", "btn-outline-secondary", !l.filters.length)}</div>
+      return `<div class="row row-cols-5 g-2 mb-3">${LOOKS.map(([n, x], i) => `<div class="col"><button type="button" class="ds-look w-100 h-100 ${same(x) ? "on" : ""}" data-act="look${i}" aria-pressed="${same(x)}"><canvas width="96" height="96" data-look="${i}"></canvas><span>${n}</span></button></div>`).join("")}</div>${l.origAssetId ? `<div class="mb-2">${btn("uncut", "還原去背前的圖片")}</div>` : ""}<div class="d-flex flex-wrap gap-2 align-items-center mb-1">${fs.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}${btn("nofilter", "還原原色", "btn-outline-secondary", !l.filters.length)}</div>
         ${fs.filter((f) => ["brightness", "contrast", "saturation"].includes(f)).map((f) => `<div class="ds-range"><label for="p-${f}">${FILTER_LABEL[f]}</label><output data-out="${f}">${pct(val(f))}</output><input type="range" class="form-range" id="p-${f}" min="0.3" max="1.7" step="0.02" data-filter="${f}" value="${val(f)}"></div>`).join("")}
         <div class="small text-muted">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>`;
     },
@@ -4683,8 +4672,10 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
 
   // ───────── 共用小零件 ─────────
   const mini = (act, t, dis, danger) => `<button type="button" class="ds-mini ${danger ? "ds-mini-danger" : ""}" data-act="${act}" ${dis ? "disabled" : ""}>${t}</button>`;
-  const cell = (id, pic, name, sub, on, dis) => `<button type="button" class="ds-pal ${on ? "on" : ""}" data-pick="${esc(id)}" ${dis ? "disabled" : ""} ${on ? 'aria-pressed="true"' : ""}><span class="ds-k-pic">${pic}</span><span class="ds-k-n">${esc(name)}</span><span class="small text-muted">${sub}</span></button>`;
-  const grid = (html) => `<div class="ds-palette-grid">${html}</div>`;
+  const cellBtn = (id, pic, name, sub, on, dis) => `<button type="button" class="ds-pal w-100 h-100 ${on ? "on" : ""}" data-pick="${esc(id)}" ${dis ? "disabled" : ""} ${on ? 'aria-pressed="true"' : ""}><span class="ds-k-pic">${pic}</span><span class="ds-k-n">${esc(name)}</span><span class="small text-muted">${sub}</span></button>`;
+  const cell = (...a) => `<div class="col">${cellBtn(...a)}</div>`;
+  /** 選項格：每排撐滿（row-cols）。側欄與手機一排最多 3 個、平板較寬可放 6 個；項目少時照數量，4 個排成 2×2 */
+  const grid = (html) => { const n = Math.max(2, (html.match(/<div class="col[ "]/g) || []).length), side = n === 4 ? 2 : Math.min(3, n); return `<div class="row row-cols-${side} row-cols-sm-${Math.min(4, n)} row-cols-md-${Math.min(6, n)} row-cols-lg-${side} g-2">${html}</div>`; };
   const plus = (n) => (n ? `+${n} 元` : "不加價");
   const dot = (hex) => `<span class="ds-swatch" style="background:${hex}"></span>`;
   const act = (id, t, cls = "btn-outline-secondary") => `<button type="button" class="btn btn-sm ${cls}" data-act="${id}">${t}</button>`;
@@ -5076,7 +5067,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         if (t === "_text") return `<label class="form-label" for="k-text">${esc(cfg.textLabel)}（最多 ${cfg.textMax} 字）</label><input class="form-control" id="k-text" maxlength="${cfg.textMax}" value="${esc(doc.text)}" placeholder="例如：生日快樂"><div class="form-text">不需要請留空。</div>${nav}`;
         const s = steps[i], g = got(s.id);
         const rule = s.type === "one" ? "選擇一項。" : s.type === "many" ? `可複選${s.min ? `，至少 ${s.min} 項` : ""}，最多 ${s.max} 項。` : `可重複選擇${s.min ? `，至少 ${s.min} 個` : ""}，最多 ${s.max} 個；已選 ${g.length} 個。`;
-        return `<p class="ds-sub mb-2">${rule}</p>${(cfg.preview ? (h) => `<div class="ds-k-big">${grid(h)}</div>` : grid)(open(s.options).map((o) => { const n = g.filter((x) => x === o.id).length; const c = cell(o.id, cfg.preview ? K.svg(p, { ...doc, text: "", pick: { ...Object.fromEntries(steps.map((x) => [x.id, [x.options[0].id]])), ...Object.fromEntries(Object.entries(doc.pick).filter(([, v]) => v.length)), [s.id]: [o.id] } }) : o.shape && K.icon && !["glass", "tin", "pot", "wood", "jar", "bar", "bag", "card"].includes(o.shape) && !o.shape.startsWith("_") ? K.icon(o.shape, o.hex) : dot(o.hex), o.name, plus(o.price), n > 0); return s.type === "count" ? `<div class="ds-k-qty">${c}${n ? `<div><button type="button" class="ds-mini" data-act="less:${o.id}" aria-label="減少${esc(o.name)}">減少</button><b>${n}</b></div>` : ""}</div>` : c; }).join(""))}${nav}`;
+        return `<p class="ds-sub mb-2">${rule}</p>${(cfg.preview ? (h) => `<div class="ds-k-big">${grid(h)}</div>` : grid)(open(s.options).map((o) => { const n = g.filter((x) => x === o.id).length; const c = cellBtn(o.id, cfg.preview ? K.svg(p, { ...doc, text: "", pick: { ...Object.fromEntries(steps.map((x) => [x.id, [x.options[0].id]])), ...Object.fromEntries(Object.entries(doc.pick).filter(([, v]) => v.length)), [s.id]: [o.id] } }) : o.shape && K.icon && !["glass", "tin", "pot", "wood", "jar", "bar", "bag", "card"].includes(o.shape) && !o.shape.startsWith("_") ? K.icon(o.shape, o.hex) : dot(o.hex), o.name, plus(o.price), n > 0); return s.type === "count" ? `<div class="col ds-k-qty">${c}${n ? `<div><button type="button" class="ds-mini" data-act="less:${o.id}" aria-label="減少${esc(o.name)}">減少</button><b>${n}</b></div>` : ""}</div>` : `<div class="col">${c}</div>`; }).join(""))}${nav}`;
       },
       onPick(id) {
         const s = steps.find((x) => x.id === sh.tab), g = got(s.id);
@@ -5182,7 +5173,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
           <label class="form-label mt-2" for="k-sub">下方小字（選填）</label><input class="form-control" id="k-sub" maxlength="16" value="${esc(doc.sub)}" placeholder="${esc(cfg.subPh || "例如：2027")}">
           <div class="form-label mt-2">排列</div><div class="kama-chips">${chip("dir", "h", doc.dir !== "v", "橫排")}${chip("dir", "v", doc.dir === "v", "直排（由右至左）")}</div>
           ${cfg.shape === "square" ? `<div class="form-label mt-2">結尾</div><div class="kama-chips">${chip("seal", "", !doc.seal, "不加字")}${chip("seal", "1", !!doc.seal, "加上「印」字")}</div>` : ""}`;
-        if (t === "style") return `<div class="form-label">字體</div><div class="ds-fonts">${cfg.fonts.map((f) => `<button type="button" class="ds-font ${doc.font === f ? "on" : ""}" data-act="font:${f}" aria-pressed="${doc.font === f}"><span style="font-family:${window.DSDraw ? esc(DSDraw.fontCss(f)) : "inherit"}">${esc((doc.text || "").replace(/\n/g, "").slice(0, 5) || "藏書章")}</span><small>${FN[f]}</small></button>`).join("")}</div><div class="form-label mt-3">外框</div><div class="kama-chips">${cfg.frames.map((f) => chip("frame", f, doc.frame === f, FR[f])).join("")}</div><div class="form-label mt-3">刻法</div><div class="kama-chips">${chip("inv", "", !doc.inv, "陽刻（字有顏色）")}${chip("inv", "1", !!doc.inv, "陰刻（底有顏色）")}</div>`;
+        if (t === "style") return `<div class="form-label">字體</div><div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${cfg.fonts.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${doc.font === f ? "on" : ""}" data-act="font:${f}" aria-pressed="${doc.font === f}"><span style="font-family:${window.DSDraw ? esc(DSDraw.fontCss(f)) : "inherit"}">${esc((doc.text || "").replace(/\n/g, "").slice(0, 5) || "藏書章")}</span><small>${FN[f]}</small></button></div>`).join("")}</div><div class="form-label mt-3">外框</div><div class="kama-chips">${cfg.frames.map((f) => chip("frame", f, doc.frame === f, FR[f])).join("")}</div><div class="form-label mt-3">刻法</div><div class="kama-chips">${chip("inv", "", !doc.inv, "陽刻（字有顏色）")}${chip("inv", "1", !!doc.inv, "陰刻（底有顏色）")}</div>`;
         if (t === "icon") return photoPanel() + grid(cfg.icons.map((k) => cell(k, k === "none" ? "—" : `<svg viewBox="-1.200 -1.200 2.400 2.400" fill="#44403c" color="#44403c" aria-hidden="true">${K.MONO[k]}</svg>`, IC[k], "不加價", doc.icon === k)).join(""));
         if (t === "size") return grid(cfg.sizes.map((z) => cell(z.id, `<b>${z.w}</b>`, `${z.w} × ${z.h} mm`, plus(z.price), doc.size === z.id)).join("")) + `<div class="small text-muted mt-2">字數較多時，請選擇較大的尺寸。</div>`;
         return `<div class="form-label">墨色</div><div class="kama-chips">${cfg.inks.map((i) => chip("ink", i.id, doc.ink === i.id, `<span class="ds-k-dot" style="background:${i.hex}"></span> ${esc(i.name)}`)).join("")}</div><div class="form-label mt-3">握柄</div>${grid(open(cfg.handles).map((h) => cell(h.id, dot(h.hex), h.name, plus(h.price), doc.handle === h.id)).join(""))}`;
@@ -5655,15 +5646,17 @@ const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = 
 
 // ───────── 買家頁面 ─────────
 const R = {};
-const card = (p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${pic(coverOf(p))}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`;
+/** 一組卡片在電腦上一排放幾個（風格規範一之二之二）：5 個以內一排放完；更多就挑最後一排空格最少的欄數 */
+const rowCols = (n) => { const blank = (c) => (c - (n % c)) % c, lg = n <= 5 ? Math.max(2, n) : [4, 5, 3].reduce((b, c) => (blank(c) < blank(b) ? c : b)); return `row row-cols-2 row-cols-md-${Math.min(3, Math.max(2, n))} row-cols-lg-${lg} g-3`; };
+const card = (p) => `<div class="col"><a class="pt-card w-100 h-100" href="#p-${p.id}"><div class="pt-card-img">${pic(coverOf(p))}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a></div>`;
 function home(catId) {
   const cats = S.cats.filter((c) => c.active && S.products.some((p) => p.active && p.cat === c.id)), cur = cats.find((c) => c.id === catId);
   const list = (c) => S.products.filter((p) => p.active && p.cat === c.id);
   // 首頁：先選做法（圖卡）；進到某一類才列商品，上方可直接換類
   if (!cur) return show(frame("shop", "home", "", `<section class="pt-hero"><h1>選一種做法，動手設計專屬於您的商品</h1><p>共 ${cats.length} 種做法、${cats.reduce((n, c) => n + list(c).length, 0)} 款商品。於線上完成設計後下單，即由合作工坊製作並寄送。</p></section>
-    <div class="pt-grid pt-kindgrid">${cats.map((c) => `<a class="pt-card" href="#c-${c.id}"><div class="pt-card-img">${pic(coverOf(list(c)[0]))}</div><div class="pt-card-body"><b>${esc(c.name)}</b><div class="text-muted small">${esc(c.desc)}</div><div class="small pt-price">${list(c).length} 款商品</div></div></a>`).join("")}</div>`));
+    <div class="pt-kindgrid ${rowCols(cats.length)}">${cats.map((c) => `<div class="col"><a class="pt-card w-100 h-100" href="#c-${c.id}"><div class="pt-card-img">${pic(coverOf(list(c)[0]))}</div><div class="pt-card-body"><b>${esc(c.name)}</b><div class="text-muted small">${esc(c.desc)}</div><div class="small pt-price">${list(c).length} 款商品</div></div></a></div>`).join("")}</div>`));
   show(frame("shop", "home", `<a href="#home">商品</a> › ${esc(cur.name)}`, `<nav class="kama-chips" aria-label="切換做法">${cats.map((c) => `<a href="#c-${c.id}" class="ds-chip-link ${c === cur ? "on" : ""}" ${c === cur ? 'aria-current="page"' : ""}>${esc(c.name)}</a>`).join("")}</nav>
-    <section>${head(esc(cur.name), esc(cur.desc))}<div class="pt-grid">${list(cur).map(card).join("")}</div></section>`));
+    <section>${head(esc(cur.name), esc(cur.desc))}<div class="${rowCols(list(cur).length)}">${list(cur).map(card).join("")}</div></section>`));
 }
 R.home = () => home();
 
@@ -5802,8 +5795,8 @@ document.addEventListener("submit", (e) => {
 const split = (left, right) => `<div class="pt-split"><aside>${left}</aside><section>${right}</section></div>`;
 R.admin = () => {
   const by = (s) => S.orders.filter((o) => o.status === s).length;
-  const tile = (n, label, tone, f) => `<a class="ds-tile${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="#admin-orders" data-filter="${f}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${label}</div></a>`;
-  show(frame("admin", "admin", "", `${head("總覽", `訂單共 ${S.orders.length} 筆；上架中產品 ${S.products.filter((p) => p.active).length}／${S.products.length} 個。`, `<a class="btn btn-primary" href="#admin-orders" data-filter="paid">處理待製作訂單</a>`)}<div class="ds-tiles">${tile(by("paid"), "已付款待製作", "todo", "paid")}${tile(S.orders.filter((o) => !o.vendor && ["paid", "in_production"].includes(o.status)).length, "尚未指定廠商", "alert", "novendor")}${tile(by("pending_payment"), "待付款", "", "pending_payment")}${tile(by("in_production"), "製作中", "", "in_production")}${tile(by("shipped"), "已出貨", "", "shipped")}</div>
+  const tile = (n, label, tone, f) => `<div class="col"><a class="ds-tile w-100 h-100${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="#admin-orders" data-filter="${f}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${label}</div></a></div>`;
+  show(frame("admin", "admin", "", `${head("總覽", `訂單共 ${S.orders.length} 筆；上架中產品 ${S.products.filter((p) => p.active).length}／${S.products.length} 個。`, `<a class="btn btn-primary" href="#admin-orders" data-filter="paid">處理待製作訂單</a>`)}<div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3">${tile(by("paid"), "已付款待製作", "todo", "paid")}${tile(S.orders.filter((o) => !o.vendor && ["paid", "in_production"].includes(o.status)).length, "尚未指定廠商", "alert", "novendor")}${tile(by("pending_payment"), "待付款", "", "pending_payment")}${tile(by("in_production"), "製作中", "", "in_production")}${tile(by("shipped"), "已出貨", "", "shipped")}</div>
   <div class="pt-panel"><h2 class="ds-h2">原型可試用的項目</h2><ol class="mb-0"><li>於「訂單」點選一筆，可變更狀態、指定廠商、產生印刷檔（依設計實際繪製 300 dpi 圖檔）。</li><li>於「產品」調整帆布袋的印刷範圍，右側預覽將即時更新；回到購物頁面設計時，虛線框即為新的範圍。</li><li>於「貼圖」上傳自行繪製的圖案；回到購物頁面設計帆布袋時，可由「加入貼圖」選用。</li><li>於「廠商後台」可確認廠商僅能檢視自己的訂單，並回報「開始製作」「已出貨」。</li></ol></div>`));
 };
 document.addEventListener("click", (e) => { const t = e.target.closest("[data-filter]"); if (t) S.orderFilter = t.dataset.filter; });
