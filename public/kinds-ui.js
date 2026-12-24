@@ -105,6 +105,7 @@
       if (b.disabled) return;
       b.disabled = true;
       try {
+        if (o.beforeCart) { api.status("處理文字中…"); await o.beforeCart(); }
         const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, qty: Number($(".ds-qty").value) || 1 }) });
         const j = await r.json();
         if (!r.ok) {
@@ -142,10 +143,10 @@
   // 上傳圖片：共用
   const fileUrl = (id) => (window.__fileUrl ? window.__fileUrl(id) : `/files/${id}`);
   const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("無法開啟此圖片；iPhone 的 HEIC 檔請先轉存為 JPG。")); i.src = src; });
-  const upload = async (blob, name) => {
+  const upload = async (blob, name, kind = "upload") => {
     const fd = new FormData();
     fd.append("file", blob, name);
-    fd.append("kind", "upload");
+    fd.append("kind", kind);
     const r = await fetch("/api/uploads", { method: "POST", body: fd }), j = await r.json();
     if (!r.ok) throw new Error(j.error || "上傳失敗，請稍後再試。");
     return j;
@@ -280,7 +281,7 @@
       },
     };
   }
-  Object.assign(window.DSUi, { direct, fileUrl, loadImg, uploadImage, upBtn, openCut });
+  Object.assign(window.DSUi, { direct, fileUrl, loadImg, upload, uploadImage, upBtn, openCut });
   /** 圖層清單：操作 doc.items（後面的疊在上層）；groupOf(i) 相同的才能互換順序 */
   const bindLayers = (sh, doc, groupOf, setSel, setEdit) => window.DSLayers.bind(sh.root, {
     select(id) { setSel(id); sh.paint(); },

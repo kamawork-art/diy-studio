@@ -25,17 +25,20 @@ import {
   type PayMethod,
   type ShipMethod,
 } from "../shared/shop-core/src/index.js";
-import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, listStickers, priceDesign, shippingRules, shopInfo, type Product } from "./shop.js";
-import { cleanPrintConfig, type PrintConfig, type BeadsConfig } from "./product.js";
+import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, listStickers, priceDesign, shippingRules, shopInfo, type AnyDesign, type Product } from "./shop.js";
+import { checkCustomAssets, cleanCustomDoc, customSvg, emptyCustomDoc, missingRaster, snapshotConfig, type CustomConfig } from "./blocks.js";
+import { cleanPrintConfig, FONTS, type PrintConfig, type BeadsConfig } from "./product.js";
 import { VERSION } from "./web.js";
 
 const MAX_UPLOAD = 4 * 1024 * 1024;
 
-function cleanDesign(p: Product, doc: unknown): Design | null {
+function cleanDesign(p: Product, doc: unknown): AnyDesign | null {
+  if (p.mode === "custom") return cleanCustomDoc(p.config as CustomConfig, doc);
   return p.mode === "print" ? cleanPrintDesign(doc, p.id) : cleanBeadDesign(doc, p.id, { maxLayers: 3, maxTextLength: 40, maxSlots: (p.config as BeadsConfig).maxSlots });
 }
 
-function emptyDesign(p: Product): Design {
+function emptyDesign(p: Product): AnyDesign {
+  if (p.mode === "custom") return emptyCustomDoc(p.config as CustomConfig);
   if (p.mode === "print") {
     const cfg = p.config as PrintConfig;
     return { schemaVersion: 1, mode: "print", productId: p.id, views: cfg.views.map((v) => ({ viewId: v.id, printAreaId: v.printArea.id, layers: [] })) };
@@ -43,6 +46,9 @@ function emptyDesign(p: Product): Design {
   const cfg = p.config as BeadsConfig;
   return { schemaVersion: 1, mode: "beads", productId: p.id, cordId: "", claspId: "", wristMm: Math.round((cfg.wristMinMm + cfg.wristMaxMm) / 2 / 5) * 5, slots: [] };
 }
+
+/** 款式在商品頁就選好了；設計器沒帶款式時沿用原本的選擇 */
+const variantOf = (body: any, doc: any): string | null => (typeof body?.variantId === "string" ? body.variantId : typeof doc?.variantId === "string" ? doc.variantId : null);
 
 async function loadDesign(app: App, c: Context, id: string) {
   const r = await app.db.query("SELECT * FROM ds_designs WHERE id = $1", [id]);
@@ -52,6 +58,11 @@ async function loadDesign(app: App, c: Context, id: string) {
   if (!p) return null;
   return { row: d, product: p };
 }
+
+/** 積木商品的示意圖要用到設計器的字型 */
+const fontLink = (ps: { mode: string }[]) => (ps.some((p) => p.mode === "custom") ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">` : "");
+/** 商品圖：有封面用封面；積木商品直接畫出範例設計 */
+const productPic = (p: Product) => (p.cover_file ? `<img src="/files/${esc(p.cover_file)}" alt="" loading="lazy">` : p.mode === "custom" ? customSvg(p.config as CustomConfig, (p.config as CustomConfig).sample, p.name) : `<span class="ds-card-emoji">${p.mode === "beads" ? "📿" : "👜"}</span>`);
 
 const json = (c: Context, body: unknown, status = 200) => c.json(body as any, status as any);
 
@@ -63,7 +74,7 @@ export function mountShop(web: Hono<any>, app: App) {
       ? products
           .map(
             (p) => `<div class="col"><a class="ds-card w-100 h-100" href="/p/${esc(p.slug)}">
-          <div class="ds-card-img">${p.cover_file ? `<img src="/files/${esc(p.cover_file)}" alt="" loading="lazy">` : `<span class="ds-card-emoji">${p.mode === "beads" ? "📿" : "👜"}</span>`}</div>
+          <div class="ds-card-img">${productPic(p)}</div>
           <div class="ds-card-body"><div class="fw-semibold">${esc(p.name)}</div><div class="text-muted small">${esc(p.summary)}</div>
           <div class="mt-1"><span class="ds-price">${money(p.base_price)}</span> <span class="text-muted small">起</span></div></div></a></div>`,
           )
@@ -71,7 +82,7 @@ export function mountShop(web: Hono<any>, app: App) {
       : `<div class="col-12"><div class="ds-empty">目前沒有上架的商品。${c.get("admin" as never) ? `請至<a href="/admin/products">產品</a>新增並上架。` : ""}</div></div>`;
     return shopPage(c, {
       title: "商品",
-      body: `<div class="ds-hero"><h1 class="ds-h1">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
+      body: `${fontLink(products)}<div class="ds-hero"><h1 class="ds-h1">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
       <ol class="ds-steps"><li><b>選擇商品</b><span>挑選款式與尺寸</span></li><li><b>線上設計</b><span>照片、文字、版型自由編排</span></li><li><b>下單製作</b><span>工廠製作後寄送到府或門市</span></li></ol>
       <div class="${products.length ? rowCols(products.length) : "row"}">${cards}</div>`,
     });
@@ -84,20 +95,22 @@ export function mountShop(web: Hono<any>, app: App) {
     const variants = p.variants.filter((v) => v.active);
     const views = p.mode === "print" ? (p.config as PrintConfig).views : [];
     const howTo =
-      p.mode === "print"
+      p.mode === "custom"
+        ? `可自行設計：${(p.config as CustomConfig).blocks.map((b) => b.name).join("、")}。`
+        : p.mode === "print"
         ? "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。"
         : "可逐顆選擇珠子並排列順序，加入字母珠、選擇手圍，亦可放上照片製作吊牌。";
     return shopPage(c, {
       path: "/",
       title: p.name,
       crumbs: [{ label: "商品", href: "/" }, { label: p.name }],
-      body: `<div class="row g-4 ds-has-buybar">
+      body: `${fontLink([p])}<div class="row g-4 ds-has-buybar">
         <div class="col-lg-6"><div class="ds-gallery">${
           p.cover_file
             ? `<img src="/files/${esc(p.cover_file)}" alt="">`
             : views[0]?.blankFileId
               ? `<img src="/files/${esc(views[0].blankFileId)}" alt="">`
-              : `<span class="ds-card-emoji">${p.mode === "beads" ? "📿" : "👜"}</span>`
+              : productPic(p)
         }</div></div>
         <div class="col-lg-6">
           <h1 class="ds-h1">${esc(p.name)}${p.active ? "" : ` ${badge("secondary", "未上架（僅管理員可見）")}`}</h1>
@@ -153,19 +166,24 @@ export function mountShop(web: Hono<any>, app: App) {
       boot.ai = cleanPrintConfig(p.config).editor.allowUpload ? await app.ai.forGuest(guestId(c), clientIp(c)) : null;
       boot.stickers = (await listStickers(app.db, true)).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
     }
+    else if (p.mode === "custom") {
+      boot.config = p.config;
+      boot.fonts = FONTS;
+      boot.stickers = (await listStickers(app.db, true)).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
+    }
     else {
       const parts = await listParts(app.db, true);
       boot.config = p.config;
       boot.parts = parts.map((x) => ({ id: x.id, kind: x.kind, name: x.name, lengthMm: x.length_mm, price: x.price, glyph: x.glyph, color: x.color, printable: x.printable, soldOut: x.stock !== null && x.stock <= 0 }));
     }
-    const script = p.mode === "print" ? "/designer.js" : "/beads.js";
+    const script = p.mode === "custom" ? "/custom.js" : p.mode === "print" ? "/designer.js" : "/beads.js";
     return shopPage(c, {
       title: `設計：${p.name}`,
       path: "/",
       crumbs: [{ label: p.name, href: `/p/${p.slug}` }, { label: "設計" }],
       body: `${pageHead(`設計：${p.name}`)}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"><noscript>設計器須啟用 JavaScript。</noscript></div>
         <script type="application/json" id="ds-boot">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>
-        ${p.mode === "print" ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">${["cutout", "qr", "draw", "layers"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : ["cutout", "layers", "kinds", "kinds-more", "kinds-ui"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}
+        ${p.mode === "custom" ? `${fontLink([p])}${["cutout", "draw", "layers", "kinds", "kinds-ui", "blocks"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : p.mode === "print" ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">${["cutout", "qr", "draw", "layers"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : ["cutout", "layers", "kinds", "kinds-more", "kinds-ui"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}
         <script src="${script}?v=${VERSION}" defer></script>`,
     });
   });
@@ -176,7 +194,8 @@ export function mountShop(web: Hono<any>, app: App) {
     const body = await c.req.json().catch(() => null);
     const doc = cleanDesign(found.product, body?.doc);
     if (!doc) return json(c, { error: "bad_design" }, 400);
-    const variantId = typeof body?.variantId === "string" ? body.variantId : null;
+    if (doc.mode === "custom") await checkCustomAssets(app.db, guestId(c), doc);
+    const variantId = variantOf(body, found.row.doc);
     await app.db.query("UPDATE ds_designs SET doc = $2, updated_at = now() WHERE id = $1", [found.row.id, JSON.stringify({ ...doc, variantId })]);
     const priced = await priceDesign(app.db, found.product, doc, variantId);
     return json(c, { ok: true, price: priced.unitPrice, issues: priced.issues, beads: priced.beadSummary ?? null });
@@ -258,20 +277,21 @@ export function mountShop(web: Hono<any>, app: App) {
     const body = await c.req.json().catch(() => null);
     const doc = cleanDesign(found.product, body?.doc ?? found.row.doc);
     if (!doc) return json(c, { error: "bad_design" }, 400);
-    const variantId = typeof body?.variantId === "string" ? body.variantId : null;
+    const variantId = variantOf(body, found.row.doc);
+    const assetsOk = doc.mode !== "custom" || (await checkCustomAssets(app.db, guestId(c), doc));
     const qty = Math.min(99, Math.max(1, Math.round(Number(body?.qty) || 1)));
     const priced = await priceDesign(app.db, found.product, doc, variantId);
     const errors = priced.issues.filter((i) => i.level === "error");
     // 文字圖層一定要有瀏覽器畫好的圖（印刷檔用）
-    const layers = doc.mode === "print" ? doc.views.flatMap((v) => v.layers) : doc.slots.flatMap((s) => s.charmLayers ?? []);
-    if (layers.some((l) => (l.type === "text" || l.type === "qr") && !l.rasterAssetId)) errors.push({ level: "error", code: "text_raster", message: "文字仍在處理中，請再點選一次。" });
+    const layers = doc.mode === "custom" ? [] : doc.mode === "print" ? doc.views.flatMap((v) => v.layers) : doc.slots.flatMap((s) => s.charmLayers ?? []);
+    if ((doc.mode === "custom" && missingRaster(found.product.config as CustomConfig, doc)) || layers.some((l) => (l.type === "text" || l.type === "qr") && !l.rasterAssetId)) errors.push({ level: "error", code: "text_raster", message: "文字仍在處理中，請再點選一次。" });
     // 用到的圖都要是自己上傳的
     const ids = designAssetIds(doc);
     if (ids.length) {
       // 自己上傳的圖，或店家的貼圖
       const r = await app.db.query("SELECT id, owner, kind FROM ds_files WHERE id = ANY($1)", [ids]);
       const mine = new Set(r.rows.filter((x) => x.owner === guestId(c) || x.kind === "sticker").map((x) => x.id));
-      if (ids.some((x) => !mine.has(x))) errors.push({ level: "error", code: "asset", message: "找不到其中一張圖片，請重新上傳。" });
+      if (!assetsOk || ids.some((x) => !mine.has(x))) errors.push({ level: "error", code: "asset", message: "找不到其中一張圖片，請重新上傳。" });
     }
     if (errors.length) return json(c, { ok: false, issues: errors }, 400);
     // 購物車放的是設計稿的「複本」，之後再改原本的設計不會影響購物車
@@ -306,10 +326,10 @@ export function mountShop(web: Hono<any>, app: App) {
     return shopPage(c, {
       title: "購物車",
       crumbs: [{ label: "購物車" }],
-      body: `${pageHead("購物車", { sub: `共 ${lines.reduce((n, l) => n + l.qty, 0)} 件商品` })}<div class="row g-4"><div class="col-lg-8"><div class="ds-list">${lines
+      body: `${fontLink(lines.map((l) => l.product))}${pageHead("購物車", { sub: `共 ${lines.reduce((n, l) => n + l.qty, 0)} 件商品` })}<div class="row g-4"><div class="col-lg-8"><div class="ds-list">${lines
         .map(
-          (l) => `<div class="ds-line">
-          <img class="ds-line-img" src="/api/designs/${esc(l.designId)}/preview.png" alt="" loading="lazy">
+          (l) => `<div class="ds-line ds-line-cart">
+          ${l.doc.mode === "custom" ? `<span class="ds-line-img">${customSvg(l.product.config as CustomConfig, l.doc)}</span>` : `<img class="ds-line-img" src="/api/designs/${esc(l.designId)}/preview.png" alt="" loading="lazy">`}
           <div class="flex-grow-1"><div class="fw-semibold">${esc(l.product.name)}</div>
             <div class="small text-muted">${l.variant ? esc(l.variant.name) + "・" : ""}${money(l.priced.unitPrice)} × ${l.qty}</div>
             ${l.priced.issues.filter((i) => i.level === "error").map((i) => `<div class="small text-danger">${esc(i.message)}</div>`).join("")}
@@ -541,7 +561,7 @@ export function mountShop(web: Hono<any>, app: App) {
             [
               newId(10),
               orderId,
-              JSON.stringify({ id: l.product.id, name: l.product.name, slug: l.product.slug, mode: l.product.mode, config: l.product.config, vendors: l.product.vendors }),
+              JSON.stringify({ id: l.product.id, name: l.product.name, slug: l.product.slug, mode: l.product.mode, config: l.product.mode === "custom" ? snapshotConfig(l.product.config as CustomConfig) : l.product.config, vendors: l.product.vendors }),
               l.variant?.name ?? null,
               JSON.stringify(l.doc),
               usedParts ? JSON.stringify(usedParts) : null,

@@ -1,4 +1,6 @@
 import pg from "pg";
+import { saveLibItem, type LibKind } from "./blocks.js";
+import { DEFAULT_LIB } from "./lib-default.js";
 import { auditSchemaSql } from "./vendor/kama-audit/index.js";
 
 export type Row = Record<string, any>;
@@ -9,7 +11,9 @@ export interface Db {
 }
 
 export function createDb(connectionString: string): Db {
-  const pool = new pg.Pool({ connectionString, max: 5, ssl: /localhost|127\.0\.0\.1|\/tmp/.test(connectionString) ? undefined : { rejectUnauthorized: false } });
+  const pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 15_000, idleTimeoutMillis: 20_000, ssl: /localhost|127\.0\.0\.1|\/tmp/.test(connectionString) ? undefined : true });
+  // Neon 閒置會休眠並切斷連線；沒接這個事件，整個程式會跟著結束
+  pool.on("error", (e) => console.error(JSON.stringify({ level: "warn", msg: "資料庫閒置連線中斷", err: String(e?.message ?? e).slice(0, 200) })));
   const query: Db["query"] = async (sql, params) => {
     const r = await pool.query(sql, params as any[]);
     return { rows: r.rows, rowCount: r.rowCount };
@@ -38,7 +42,7 @@ export function createDb(connectionString: string): Db {
   };
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** 資料表（可重複執行）。金額一律新台幣整數元；長度一律 mm。 */
 export const SCHEMA_SQL = `
@@ -72,7 +76,7 @@ CREATE TABLE IF NOT EXISTS ds_products (
   id text PRIMARY KEY,
   slug text UNIQUE NOT NULL,
   name text NOT NULL,
-  mode text NOT NULL CHECK (mode IN ('print','beads')),
+  mode text NOT NULL CHECK (mode IN ('print','beads','custom')),
   summary text NOT NULL DEFAULT '',
   description text NOT NULL DEFAULT '',
   base_price integer NOT NULL CHECK (base_price >= 0),
@@ -113,6 +117,18 @@ CREATE TABLE IF NOT EXISTS ds_bead_parts (
   stock integer,
   active boolean NOT NULL DEFAULT true,
   sort integer NOT NULL DEFAULT 0
+);
+
+-- 材料庫：積木商品共用的顏色與配件（data：色碼、分類、大小、圖形、圖片）
+CREATE TABLE IF NOT EXISTS ds_lib (
+  id text PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('color','part')),
+  name text NOT NULL,
+  price integer NOT NULL DEFAULT 0 CHECK (price >= 0),
+  data jsonb NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  sort integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- 貼圖：後台上傳，買家在疊圖設計器裡選用
@@ -250,6 +266,17 @@ export async function migrate(db: Db): Promise<void> {
     await q("SET LOCAL lock_timeout = '30s'");
     await q("SELECT pg_advisory_xact_lock(hashtext('diy-studio-migrate'))");
     await q(SCHEMA_SQL);
+    // 舊資料表的做法只有兩種，補上「積木組成」（只在需要時改，平常不鎖表）
+    await q(`DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ds_products_mode_check' AND conrelid = 'ds_products'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%custom%') THEN
+        ALTER TABLE ds_products DROP CONSTRAINT ds_products_mode_check;
+        ALTER TABLE ds_products ADD CONSTRAINT ds_products_mode_check CHECK (mode IN ('print','beads','custom'));
+      END IF; END $$`);
+    // 材料庫第一次建立時放入常用的顏色與配件；之後由後台管理，不再覆蓋
+    if ((await q("SELECT 1 FROM ds_meta WHERE key = 'lib_seeded'")).rowCount === 0) {
+      for (const [kind, items] of Object.entries(DEFAULT_LIB)) for (const x of items) await saveLibItem(q, kind as LibKind, x);
+      await q("INSERT INTO ds_meta (key, value) VALUES ('lib_seeded', 'true')");
+    }
     await q(auditSchemaSql({ prefix: "ds_" }));
     await q("INSERT INTO ds_meta (key, value) VALUES ('schema', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify(SCHEMA_VERSION)]);
   });

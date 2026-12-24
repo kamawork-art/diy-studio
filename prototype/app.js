@@ -631,7 +631,30 @@ document.addEventListener("click", async (e) => {
   move(o, to, `廠商 ${S.vendors.find((x) => x.id === o.vendor).name}`, to === "shipped" ? `物流單號 ${o.tracking}` : ""); S.vendorOrder = o.id; R.vendor(); toast(`已回報為「${STATUS[to][0]}」；買家的訂單頁將同步顯示。`);
 });
 
-/*__BUILDER__*/
+// ───────── 商品產生器（public/builder.js，正式後台用同一份） ─────────
+S.lib = /*__LIB__*/ {}; // 共用材料庫：顏色與配件只建一次，各商品勾選使用
+const B = window.DSBlocks, U = window.DSUi;
+K.fontName = (id) => FONTS.find((f) => f.id === id)?.name;
+const { attachLib, builderBody, bdPaint, newCustom, openBuilder, libBody } = window.DSBuilderInit({
+  S, files, product, nid, toast, ask, tag, fonts: FONTS, libHref: "#admin-lib",
+  save: (blob) => { const id = nid("f"); files.set(id, URL.createObjectURL(blob)); return id; },
+  draw: () => R["admin-products"](), drawLib: () => R["admin-lib"](), isOpen: () => location.hash === "#admin-products" && !S.newProduct,
+  uses: (kind, id) => S.products.filter((p) => p.mode === "custom" && p.cfg.blocks.some((b) => (b[kind] || []).includes(id))).map((p) => p.name),
+  tryIt: (p) => { location.hash = `p-${p.id}`; setTimeout(() => $("#start")?.click(), 60); },
+});
+/** 匯入商品檔：檢查規則在 blocks.js，這裡只負責存圖與加入材料 */
+function unpackProduct(j) {
+  const pics = new Map(B.picIds(j).map((old) => { const id = nid("f"); files.set(id, j.files[old]); return [old, id]; }));
+  const u = B.unpack(j, { lib: S.lib, id: nid, fonts: FONTS.map((f) => f.id), pics });
+  S.lib.colors.push(...u.added.colors); S.lib.parts.push(...u.added.parts);
+  return attachLib(Object.assign(newCustom(u.name), { price: u.price, summary: u.summary, desc: u.desc, cfg: u.cfg, sample: u.sample }));
+}
+R["admin-lib"] = () => { const { left, right } = libBody(); show(frame("admin", "admin-products", "🔒 管理員 › 產品 › 材料庫", head("產品", "顏色與配件建立一次，所有以積木組成的商品皆可選用。") + prodTabs("admin-lib") + split(left, right))); };
+document.addEventListener("change", async (e) => {
+  if (e.target.id === "np-file" && e.target.files[0]) { try { openBuilder(unpackProduct(JSON.parse(await e.target.files[0].text()))); toast("已匯入商品（下架中）。"); } catch (err) { toast(err instanceof SyntaxError ? "此檔案並非商品檔。" : err.message); } }
+});
+// 只用這個產生器做出來的示範商品（prototype/samples/*.json，由匯出功能產生）
+for (const j of /*__CUSTOM__*/ []) { const p = unpackProduct(j); p.slug = p.id; p.active = !B.problems(p.cfg).length; S.products.push(p); }
 
 // ───────── 路由（只用 #名稱） ─────────
 function route() {
