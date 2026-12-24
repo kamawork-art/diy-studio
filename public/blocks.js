@@ -210,7 +210,7 @@
     const U = window.DSUi, boot = U.bootOf(), cfg = boot.config, doc = U.docOf(boot, "custom"), p = { mode: "custom", cfg };
     const block = (id) => find(cfg.blocks, id), cur = () => doc.items.find((i) => i.id === sel), plus = U.plus;
     const FN = boot.fonts || [], fontName = (id) => find(FN, id)?.name || id;
-    let sel = null, cat = "", busy = false, draft = "", adding = null; // adding：展開中的挑選區；null＝依有沒有內容決定
+    let sel = null, cat = "", busy = false, draft = "", adding = null, editing = null; // editing：展開設定的圖層；adding：展開中的挑選區；null＝依有沒有內容決定
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
     /** 圖文區：中心不離開範圍；配件：整個留在範圍內 */
@@ -239,15 +239,14 @@
     const chips = (list, on, key) => `<div class="kama-chips">${list.map(([id, t]) => `<button type="button" class="ds-chip-link ${id === on ? "on" : ""}" data-act="${key}:${esc(id)}" aria-pressed="${id === on}">${t}</button>`).join("")}</div>`;
     const sws = (list, on, key) => `<div class="ds-sws">${list.map((c) => `<button type="button" class="ds-sw ${on === c.id || on === c.hex ? "on" : ""}" style="background:${c.hex}" data-act="${key}:${esc(c.id)}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
     const fonts = (list, on, key, sample) => `<div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${list.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${on === f ? "on" : ""}" data-act="${key}:${f}" aria-pressed="${on === f}"><span style="font-family:${esc(fontOf(f))}">${esc((sample || "文字 Abc").slice(0, 8))}</span><small>${esc(fontName(f))}</small></button></div>`).join("")}</div>`;
-    const slide = (id, name, v, min, max, unit, step = 1) => `<div class="ds-range"><label for="${id}">${name}</label><output>${f1(v)} ${unit}</output><input type="range" class="form-range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
     const maxMm = (b) => Math.max(b.box.w, b.box.h) * (b.type === "art" ? 1.6 : 0.8);
     /** 大小上限：照片至少要能鋪滿範圍 */
     const topMm = (b, i) => Math.max(maxMm(b), b.type === "art" && i.img ? Math.max(b.box.w * Math.max(1, i.h / i.w), b.box.h * Math.max(1, i.w / i.h)) * 1.5 : 0);
     function tune(b) {
       const s = cur();
-      if (!s || s.b !== b.id || s.part) return "";
+      if (!s || s.b !== b.id || s.part || editing !== s.id) return "";
       const text = s.t !== undefined;
-      return `<div>${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}${slide("k-mm", "大小", s.mm, minMm(b), Math.round(topMm(b, s)), "mm")}${slide("k-rot", "旋轉", s.rot || 0, -180, 180, "°")}
+      return `<div>${text ? `<label class="form-label" for="k-it">文字內容</label><input class="form-control mb-2" id="k-it" maxlength="30" value="${esc(s.t)}">` : ""}
         ${text ? `<div class="form-label mt-2">顏色</div>${sws(U.open(cfg.lib.colors).slice(0, 24), s.c, "icol")}<div class="form-label mt-2">字型</div>${fonts(FN.map((f) => f.id), s.font, "ifont", s.t)}` : !s.stk ? `<div class="mt-2 d-flex flex-wrap gap-2">${b.type === "art" ? U.act("fill", "填滿範圍") + U.act("fit", "完整顯示") : ""}${window.DSCutout ? U.act("icut", "去背") : ""}</div>` : ""}</div>`;
     }
     const fixed = (i) => !!block(i.b).snap?.length, minMm = (b) => Math.max(2, Math.round(maxMm(b) * 0.05));
@@ -296,7 +295,7 @@
           : on === "stk" ? U.grid(boot.stickers.slice(0, 12).map((x) => U.cell(`stk:${x.id}`, `<img src="${esc(K.urlOf(x.fileId))}" alt="" style="max-width:100%;max-height:100%">`, x.name, "不加價", false)).join(""))
             : on === "parts" ? `${cs.length > 1 ? U.cats(cs, cat, "cat") : ""}${U.grid(list.filter((x) => x.category === cat).map((x) => U.cell(x.id, partIcon(x), x.name, plus(x.price), false)).join(""))}` : "";
         const note = art ? (b.price ? `使用此區加 ${b.price} 元。` : "") : `已放 ${items.length}／${b.snap?.length ? Math.min(b.max, b.snap.length) : b.max} 個${b.required ? "，至少須放 1 個" : ""}。`;
-        const rows = items.reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? `圖片 ${f1(i.mm)} mm` : itemInfo(cfg, i)?.name || "配件", pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) }));
+        const rows = items.reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? "圖片" : itemInfo(cfg, i)?.name || "配件", edit: i.t !== undefined || (!!i.img && !i.stk), sub: [i.img && !i.stk ? `${Math.round(i.mm)} mm` : "", i.part || (i.img && !art) ? plus(itemInfo(cfg, i)?.price) : ""].filter(Boolean).join("・"), pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) }));
         return `${note ? `<p class="ds-sub mb-2">${note}</p>` : ""}${U.addBar(ways, on, b.photo ? "k-bk-up" : "", busy)}${box ? `<div class="ds-add-box">${box}</div>` : ""}${window.DSLayers.html([{ key: b.id, items: rows }], sel, tune(b))}`;
       },
       onPick(id) {
@@ -344,14 +343,14 @@
       const s = cur(), b = block(sh.tab), v = e.target.value;
       if (e.target.id === "k-word") draft = v;
       if (e.target.id === "k-eng") { doc.text[b.id] = { ...(doc.text[b.id] || {}), t: v }; return sh.stage(); }
-      if (!s || !["k-mm", "k-rot", "k-it"].includes(e.target.id)) return;
-      if (e.target.id === "k-it") s.t = v; else { s[e.target.id === "k-mm" ? "mm" : "rot"] = Number(v); e.target.previousElementSibling.textContent = `${v} ${e.target.id === "k-mm" ? "mm" : "°"}`; }
+      if (!s || e.target.id !== "k-it") return;
+      s.t = v;
       inside(s); sh.stage();
     }, sh.sig);
     sh.root.addEventListener("change", (e) => {
       const f = e.target.files?.[0];
       if (e.target.id === "k-it" && !e.target.value.trim()) { doc.items = doc.items.filter((i) => i.id !== sel); sel = null; }
-      if (["k-mm", "k-rot", "k-it", "k-eng"].includes(e.target.id)) return sh.commit();
+      if (["k-it", "k-eng"].includes(e.target.id)) return sh.commit();
       if (f && e.target.matches(".k-bk-up")) { e.target.value = ""; addImage(block(sh.tab), f); }
     }, sh.sig);
     sh.root.addEventListener("submit", (e) => {
@@ -363,7 +362,7 @@
       add(b, { t, font: FN[0]?.id || "sans", c: "#292524", mm: f1(Math.min(b.box.h * 0.3, (b.box.w * 0.8) / textW(t))) });
     }, sh.sig);
     hand.bind(sh);
-    U.bindLayers(sh, doc, (i) => i.b, (id) => { sel = id; if (id) adding = ""; });
+    U.bindLayers(sh, doc, (i) => i.b, (id) => { sel = id; if (id) adding = ""; }, (id) => (editing = editing === id ? null : id));
     sh.start();
   };
 })();
