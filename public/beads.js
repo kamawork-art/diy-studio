@@ -1,283 +1,181 @@
-/* DIY 工作室：串珠設計器。珠子沿一條線排，畫面上捲成圓圈；長度與價格由伺服器重算。 */
+/* DIY 工作室：串珠設計器（手鍊、狗狗項圈、項鍊、吊繩、耳環）。珠子可直接拖曳換位置。
+   外殼在 kinds-ui.js，畫法與長度、算價在 kinds.js；正式系統的價格由伺服器重算。 */
 window.__dsMountBeads = () => {
   "use strict";
-  const boot = window.__boot || JSON.parse(document.getElementById("ds-boot").textContent);
-  const root = document.getElementById("ds-editor");
-  const cfg = boot.config;
-  const parts = boot.parts;
-  const byId = new Map(parts.map((p) => [p.id, p]));
-  const KIND = { bead: "珠子", spacer: "隔珠", letter: "字母珠", charm: "吊牌" };
-  const doc = boot.doc && boot.doc.mode === "beads" ? boot.doc : { mode: "beads", slots: [] };
-  const cords = parts.filter((p) => p.kind === "cord");
-  const clasps = parts.filter((p) => p.kind === "clasp");
-  if (!byId.has(doc.cordId)) doc.cordId = cords[0]?.id || "";
-  if (!byId.has(doc.claspId)) doc.claspId = clasps[0]?.id || "";
-  doc.wristMm = Math.min(cfg.wristMaxMm, Math.max(cfg.wristMinMm, doc.wristMm || 160));
-  let sel = doc.slots.length ? doc.slots.length - 1 : -1;
-  let tab = "bead";
-  const undo = [];
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const money = (n) => `NT$ ${Math.round(n).toLocaleString("zh-TW")}`;
+  const K = window.DSKinds, U = window.DSUi, esc = K.esc;
+  const boot = U.bootOf(), cfg = boot.config, lay = K.layoutOf(cfg), ear = lay === "earrings";
+  const doc = boot.doc && boot.doc.mode === "beads" ? boot.doc : K.empty({ mode: "beads", cfg });
+  const fits = (p) => !p.for || p.for.includes(lay);
+  const parts = boot.parts.filter(fits), all = boot.parts, byId = new Map(all.map((p) => [p.id, p]));
+  const kindOf = (k) => parts.filter((p) => p.kind === k);
+  // 有專用配件（例如耳鉤、項圈插扣）就只列專用的
+  const special = (k) => { const l = kindOf(k), s = l.filter((p) => p.for); return s.length && k === "clasp" ? s : l; };
+  const cords = special("cord"), clasps = special("clasp");
+  if (!cords.some((p) => p.id === doc.cordId)) doc.cordId = cords[0]?.id || "";
+  if (!clasps.some((p) => p.id === doc.claspId)) doc.claspId = clasps[0]?.id || "";
+  doc.wristMm = Math.min(cfg.wristMaxMm, Math.max(cfg.wristMinMm, doc.wristMm || cfg.defaultMm || 160));
+  const p = { mode: "beads", cfg };
+  const KIND = { bead: "珠子", spacer: "隔珠", letter: "字母", charm: "吊飾" };
+  let sel = null; // [第幾條, 第幾顆]
+  let last = null, msg = "";
+  const arr = (s) => (ear && s === 1 && doc.same === false ? (doc.slotsR ||= []) : doc.slots);
+  const side = () => (ear && doc.same === false && sel ? sel[0] : ear && doc.same === false ? cur : 0);
+  let cur = 0; // 耳環不同款時，目前編輯哪一耳
+  const name = (id) => byId.get(id)?.name || "";
 
-  root.innerHTML = `<div class="ds-ed">
-    <div class="ds-ed-stage">
-      <div class="ds-panel"><svg class="ds-bead-svg" viewBox="0 0 400 400" role="img" aria-label="手鍊預覽"></svg>
-        <div class="d-flex flex-wrap gap-2 justify-content-center mt-2">
-          <button type="button" class="btn btn-outline-secondary" data-act="left">往前移</button>
-          <button type="button" class="btn btn-outline-secondary" data-act="right">往後移</button>
-          <button type="button" class="btn btn-outline-danger" data-act="del">刪除此顆</button>
-          <button type="button" class="btn btn-outline-secondary" data-act="undo">復原</button>
-          <button type="button" class="btn btn-outline-secondary" data-act="clear">全部清空</button>
-        </div>
-        <div class="ds-charm small mt-2"></div>
-      </div>
-      <div class="ds-panel"><h2 class="ds-h3">長度</h2><div class="ds-meter"><div class="ds-meter-ok"></div><div class="ds-meter-now"></div></div><div class="ds-len small mt-1"></div></div>
-    </div>
-    <div class="ds-ed-side">
-      <div class="ds-panel"><div class="row g-2">
-        <div class="col-6"><label class="form-label">手圍（公分）</label><input class="form-control ds-wrist" type="number" step="0.5" min="${cfg.wristMinMm / 10}" max="${cfg.wristMaxMm / 10}" value="${doc.wristMm / 10}"></div>
-        <div class="col-6 small text-muted d-flex align-items-end">請以軟尺貼合手腕測量一圈。</div>
-        <div class="col-6"><label class="form-label">繩子</label><select class="form-select ds-cord">${cords.map((p) => `<option value="${p.id}" ${p.id === doc.cordId ? "selected" : ""}>${esc(p.name)}${p.price ? `（+${p.price}）` : ""}</option>`).join("")}</select></div>
-        <div class="col-6"><label class="form-label">扣頭</label><select class="form-select ds-clasp">${clasps.map((p) => `<option value="${p.id}" ${p.id === doc.claspId ? "selected" : ""}>${esc(p.name)}${p.price ? `（+${p.price}）` : ""}</option>`).join("")}</select></div>
-      </div></div>
-      <div class="ds-panel"><div class="kama-chips ds-tabs mb-2"></div><div class="ds-palette"></div>
-        <form class="ds-letters gap-2 mt-2"><input class="form-control" maxlength="20" placeholder="例如：LOVE" aria-label="輸入英文字母"><button class="btn btn-outline-primary">加入字母</button></form>
-        <div class="ds-letter-msg small text-muted mt-1"></div></div>
-      <div class="ds-panel"><div class="d-flex justify-content-between"><span>單價</span><span class="ds-price ds-unit">—</span></div>
-        <div class="ds-issues small mt-2" aria-live="polite"></div>
-        <label class="form-label mt-2" for="ds-qty">數量</label><div class="d-flex gap-2"><input class="form-control ds-qty" id="ds-qty" type="number" min="1" max="99" value="1"><button class="btn btn-primary flex-grow-1 ds-cart ds-buy-inline" type="button">加入購物車</button></div>
-        <div class="small text-muted mt-2 ds-saved" aria-live="polite">設計將自動儲存為草稿。</div></div>
-    </div></div>
-    <div class="ds-buybar"><div><div class="small text-muted">單價</div><div class="ds-price ds-unit2">—</div></div><button class="btn btn-primary ds-cart2" type="button">加入購物車</button></div>`;
-  root.classList.add("ds-has-buybar");
-  const $ = (s) => root.querySelector(s);
-
-  // ───────── 圓圈預覽 ─────────
-  function drawStrand() {
-    const n = doc.slots.length;
-    const svg = $(".ds-bead-svg");
-    const totalLen = doc.slots.reduce((s, x) => s + (byId.get(x.beadId)?.lengthMm || 6), 0) || 1;
-    const R = 150;
-    let acc = 0;
-    const scale = Math.min((2 * Math.PI * R) / totalLen, 6);
-    const items = doc.slots.map((s, i) => {
-      const p = byId.get(s.beadId);
-      const len = p?.lengthMm || 6;
-      const mid = acc + len / 2;
-      acc += len;
-      // 從扣頭（上方）開始逆時針排，下半圈的字母才會從左讀到右
-      const a = -Math.PI / 2 - (mid / totalLen) * Math.PI * 2;
-      const x = 200 + R * Math.cos(a);
-      const y = 200 + R * Math.sin(a);
-      const r = Math.max(5, (len * scale) / 2);
-      const fill = p?.color || "#c9b79c";
-      const glyph = p?.kind === "letter" ? `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${r * 1.1}" font-weight="700" fill="#1f2937">${esc(p.glyph || "")}</text>` : "";
-      const charm = p?.kind === "charm" ? `<rect x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" rx="3" fill="${fill}" stroke="${i === sel ? "#2563eb" : "#6b5b45"}" stroke-width="${i === sel ? 3 : 1}"/>${s.charmLayers?.length ? `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${r}">🖼</text>` : ""}` : `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${i === sel ? "#2563eb" : "#6b5b45"}" stroke-width="${i === sel ? 3 : 1}"/>`;
-      return `<g data-i="${i}" class="ds-bead" tabindex="0" role="button" aria-label="第 ${i + 1} 顆 ${esc(p?.name || "")}">${charm}${glyph}</g>`;
-    });
-    svg.innerHTML = `<circle cx="200" cy="200" r="${R}" fill="none" stroke="#b9ab95" stroke-width="2" stroke-dasharray="${n ? "0" : "6 6"}"/>
-      ${n ? "" : `<text x="200" y="200" text-anchor="middle" fill="#8a7d69" font-size="16">請點選珠子以加入手鍊</text>`}
-      <rect x="190" y="38" width="20" height="10" rx="3" fill="#a8a29e"/>${items.join("")}`;
-    const s = sel >= 0 ? doc.slots[sel] : null;
-    const p = s && byId.get(s.beadId);
-    $(".ds-charm").innerHTML = p?.kind === "charm" && p.printable
-      ? `<div class="d-flex align-items-center gap-2 justify-content-center"><span>此吊牌可放置照片：</span><label class="btn btn-sm btn-outline-primary mb-0">${s.charmLayers?.length ? "更換照片" : "上傳照片"}<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-charm-up"></label>${s.charmLayers?.length ? `<button type="button" class="btn btn-sm btn-outline-danger" data-act="nocharm">移除照片</button>` : ""}</div>`
-      : p ? `<div class="text-center text-muted">已選第 ${sel + 1} 顆：${esc(p.name)}（新加入的珠子將排在其後）</div>` : "";
-  }
-  $(".ds-bead-svg").addEventListener("click", (e) => {
-    const g = e.target.closest("[data-i]");
-    sel = g ? Number(g.dataset.i) : -1;
-    drawStrand();
-  });
-
-  // ───────── 珠子盤 ─────────
-  function renderPalette() {
-    const kinds = Object.keys(KIND).filter((k) => parts.some((p) => p.kind === k));
-    if (!kinds.includes(tab)) tab = kinds[0] || "bead";
-    $(".ds-tabs").innerHTML = kinds.map((k) => `<button type="button" class="ds-chip-link ${k === tab ? "on" : ""}" data-tab="${k}">${KIND[k]}</button>`).join("");
-    const list = parts.filter((p) => p.kind === tab);
-    $(".ds-palette").innerHTML = list.length
-      ? `<div class="ds-palette-grid">${list
-          .map((p) => `<button type="button" class="ds-pal" data-id="${p.id}" ${p.soldOut ? "disabled" : ""} title="${esc(p.name)}"><span class="ds-swatch ${p.kind === "charm" ? "sq" : ""}" style="background:${esc(p.color || "#ccc")}">${p.kind === "letter" ? esc(p.glyph || "") : ""}</span><span class="small">${esc(p.name)}</span><span class="small text-muted">${p.soldOut ? "售完" : `+${p.price}`}</span></button>`)
-          .join("")}</div>`
-      : `<div class="text-muted small">此類零件尚未提供。</div>`;
-    // 英文字輸入只在「字母珠」分頁出現
-    $(".ds-letters").style.display = tab === "letter" ? "flex" : "none";
-    $(".ds-letter-msg").style.display = tab === "letter" ? "" : "none";
-  }
-  $(".ds-tabs").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-tab]");
-    if (!b) return;
-    tab = b.dataset.tab;
-    renderPalette();
-  });
-  $(".ds-palette").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-id]");
-    if (!b) return;
-    insert([b.dataset.id]);
-  });
-  $(".ds-letters").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const input = $(".ds-letters input");
-    const r = await fetch(`/api/letters?text=${encodeURIComponent(input.value)}`);
-    const j = await r.json();
-    if (j.beadIds.length) insert(j.beadIds);
-    $(".ds-letter-msg").textContent = j.missing.length ? `下列字母尚無對應的珠子：${j.missing.join("、")}` : "";
-    input.value = "";
-  });
-
-  function push() {
-    undo.push(JSON.stringify(doc.slots));
-    if (undo.length > 60) undo.shift();
-  }
-  function insert(ids) {
-    push();
-    const at = sel >= 0 ? sel + 1 : doc.slots.length;
-    doc.slots.splice(at, 0, ...ids.map((beadId) => ({ beadId })));
-    sel = at + ids.length - 1;
-    changed();
-  }
-  root.addEventListener("click", (e) => {
-    const act = e.target.closest("[data-act]")?.dataset.act;
-    if (!act) return;
-    if (act === "undo") {
-      if (undo.length) doc.slots = JSON.parse(undo.pop());
-      sel = Math.min(sel, doc.slots.length - 1);
-      return changed();
-    }
-    if (act === "clear") {
-      if (!doc.slots.length) return;
-      // 按兩次才清空（不用瀏覽器的確認視窗，有些環境不能用）
-      const b = e.target.closest("[data-act]");
-      if (b.dataset.armed !== "1") {
-        b.dataset.armed = "1";
-        b.textContent = "再點選一次以清空";
-        setTimeout(() => {
-          b.dataset.armed = "";
-          b.textContent = "全部清空";
-        }, 3000);
-        return;
-      }
-      b.dataset.armed = "";
-      b.textContent = "全部清空";
-      push();
-      doc.slots = [];
-      sel = -1;
-      return changed();
-    }
-    if (sel < 0) return;
-    push();
-    if (act === "del") {
-      doc.slots.splice(sel, 1);
-      sel = Math.min(sel, doc.slots.length - 1);
-    } else if (act === "left" && sel > 0) {
-      [doc.slots[sel - 1], doc.slots[sel]] = [doc.slots[sel], doc.slots[sel - 1]];
-      sel--;
-    } else if (act === "right" && sel < doc.slots.length - 1) {
-      [doc.slots[sel + 1], doc.slots[sel]] = [doc.slots[sel], doc.slots[sel + 1]];
-      sel++;
-    } else if (act === "nocharm") delete doc.slots[sel].charmLayers;
-    changed();
-  });
-
-  // 吊牌照片：吊牌是正方形，邊長＝零件長度（mm），照片撐滿
-  root.addEventListener("change", async (e) => {
-    if (!e.target.classList.contains("ds-charm-up")) return;
-    const file = e.target.files[0];
-    if (!file || sel < 0) return;
-    const p = byId.get(doc.slots[sel].beadId);
-    $(".ds-saved").textContent = "上傳中…";
-    try {
-      const img = await new Promise((res, rej) => {
-        const i = new Image();
-        i.onload = () => res(i);
-        i.onerror = () => rej(new Error("無法開啟此圖片。"));
-        i.src = URL.createObjectURL(file);
-      });
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      const k = Math.min(1, 2000 / side);
-      const c = document.createElement("canvas");
-      c.width = c.height = Math.round(side * k);
-      c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, c.width, c.height);
-      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
-      const fd = new FormData();
-      fd.append("file", blob, "charm.jpg");
-      fd.append("kind", "upload");
-      const r = await fetch("/api/uploads", { method: "POST", body: fd });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
-      const L = p.lengthMm || 20;
-      push();
-      doc.slots[sel].charmLayers = [{ id: "C" + Math.random().toString(36).slice(2, 9), type: "image", assetId: j.id, pixelWidth: j.width, pixelHeight: j.height, filters: [], cx: L / 2, cy: L / 2, widthMm: L, heightMm: L, rotationDeg: 0, flipX: false, flipY: false, opacity: 1 }];
-      changed();
-    } catch (err) {
-      $(".ds-saved").textContent = err.message || "上傳失敗，請稍後再試。";
-    }
-  });
-
-  $(".ds-wrist").addEventListener("change", (e) => {
-    doc.wristMm = Math.round(Number(e.target.value) * 10) || doc.wristMm;
-    changed();
-  });
-  $(".ds-cord").addEventListener("change", (e) => ((doc.cordId = e.target.value), changed()));
-  $(".ds-clasp").addEventListener("change", (e) => ((doc.claspId = e.target.value), changed()));
-
-  // ───────── 存草稿、算價 ─────────
-  let t = null;
-  function changed() {
-    drawStrand();
-    clearTimeout(t);
-    $(".ds-saved").textContent = "儲存中…";
-    t = setTimeout(save, 500);
-  }
-  async function save() {
-    try {
-      const r = await fetch(`/api/designs/${boot.designId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc }) });
-      const j = await r.json();
-      if (!r.ok) throw new Error();
-      $(".ds-unit").textContent = $(".ds-unit2").textContent = money(j.price);
-      showIssues(j.issues);
-      const b = j.beads;
+  const sh = DSShell({
+    boot, doc,
+    hint: "拖曳珠子可調整順序；新的珠子會加在選取的珠子後方。",
+    keep: (d) => ({ cordId: d.cordId, claspId: d.claspId, wristMm: d.wristMm, ...(d.loops ? { loops: d.loops } : {}) }),
+    onReplace: () => (sel = null),
+    acts: () => U.mini("dup", "重複此顆", !sel) + U.mini("del", "刪除此顆", !sel, true),
+    stage(el) { el.innerHTML = K.svg(p, doc, all, { edit: true, sel: sel && [doc.same !== false && ear ? 0 : sel[0], sel[1]], attrs: 'class="ds-k-svg" role="group" aria-label="串珠預覽"' }); },
+    under() {
+      const b = last, c = sel && byId.get(arr(sel[0])[sel[1]]?.beadId);
+      let m = "";
       if (b) {
-        const max = Math.max(b.targetMaxMm + 20, b.lengthMm + 10);
-        $(".ds-meter-ok").style.left = `${(b.targetMinMm / max) * 100}%`;
-        $(".ds-meter-ok").style.width = `${((b.targetMaxMm - b.targetMinMm) / max) * 100}%`;
-        $(".ds-meter-now").style.width = `${Math.min(100, (b.lengthMm / max) * 100)}%`;
-        const ok = b.lengthMm >= b.targetMinMm && b.lengthMm <= b.targetMaxMm;
-        $(".ds-meter").classList.toggle("ok", ok);
-        $(".ds-len").textContent = `目前 ${(b.lengthMm / 10).toFixed(1)} 公分（含扣頭），合適長度為 ${(b.targetMinMm / 10).toFixed(1)}～${(b.targetMaxMm / 10).toFixed(1)} 公分${ok ? "　✓ 長度合適" : ""}`;
+        const max = Math.max(b.targetMaxMm * 1.15, b.lengthMm + 5), ok = b.lengthMm >= b.targetMinMm && b.lengthMm <= b.targetMaxMm;
+        const diff = b.lengthMm < b.targetMinMm ? `，尚差約 ${((b.targetMinMm - b.lengthMm) / 10).toFixed(1)} 公分` : b.lengthMm > b.targetMaxMm ? `，超出約 ${((b.lengthMm - b.targetMaxMm) / 10).toFixed(1)} 公分` : "，✓ 長度合適";
+        m = `<div class="ds-meter ${ok ? "ok" : ""}"><div class="ds-meter-ok" style="left:${(b.targetMinMm / max) * 100}%;width:${((b.targetMaxMm - b.targetMinMm) / max) * 100}%"></div><div class="ds-meter-now" style="width:${Math.min(100, (b.lengthMm / max) * 100)}%"></div></div><div class="small mt-1">目前 ${(b.lengthMm / 10).toFixed(1)} 公分${diff}${c ? `｜已選：${esc(c.name)}` : ""}</div>`;
       }
-      $(".ds-saved").textContent = "草稿已儲存於此裝置。";
-    } catch {
-      $(".ds-saved").textContent = "草稿儲存失敗，請確認網路連線。";
-    }
-  }
-  function showIssues(list) {
-    $(".ds-issues").innerHTML = (list || []).filter((i) => i.code !== "empty").map((i) => `<div class="${i.level === "error" ? "text-danger" : "text-warning-emphasis"}"><b>${i.level === "error" ? "須修正：" : "提醒："}</b>${esc(i.message)}</div>`).join("");
-  }
-
-  $(".ds-cart").addEventListener("click", async () => {
-    const btn = $(".ds-cart");
-    if (btn.disabled) return;
-    btn.disabled = true;
-    try {
-      const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, qty: Number($(".ds-qty").value) || 1 }) });
-      const j = await r.json();
-      if (!r.ok) {
-        showIssues(j.issues || [{ level: "error", message: "無法加入購物車" }]);
-        throw new Error("請先修正上方標示「須修正」的項目。");
+      return m;
+    },
+    tabs: () => [...Object.keys(KIND).filter((k) => kindOf(k).length).map((k) => [k, KIND[k]]), ["quick", "快速排列"], ["size", "尺寸與配件"]],
+    panel(t) {
+      const which = ear && doc.same === false ? `<div class="kama-chips mb-2">${["左耳", "右耳"].map((n, i) => `<button type="button" class="ds-chip-link ${cur === i ? "on" : ""}" data-act="ear:${i}" aria-pressed="${cur === i}">編輯${n}</button>`).join("")}</div>` : "";
+      if (t === "size") {
+        const opt = (list, v) => list.map((x) => `<option value="${x.id}" ${x.id === v ? "selected" : ""}>${esc(x.name)}${x.price ? `（+${x.price} 元）` : ""}</option>`).join("");
+        return `<div class="row g-3"><div class="col-6"><label class="form-label" for="b-size">${esc(cfg.measure || "手圍")}（公分）</label><input class="form-control" id="b-size" type="number" step="0.5" min="${cfg.wristMinMm / 10}" max="${cfg.wristMaxMm / 10}" value="${doc.wristMm / 10}"></div><div class="col-6 small text-muted d-flex align-items-end">${esc(cfg.tip || "以軟尺貼合手腕測量一圈。")}</div>
+          ${cfg.maxLoops > 1 ? `<div class="col-12"><div class="form-label">圈數</div><div class="kama-chips">${Array.from({ length: cfg.maxLoops }, (_, i) => `<button type="button" class="ds-chip-link ${(doc.loops || 1) === i + 1 ? "on" : ""}" data-act="loops:${i + 1}" aria-pressed="${(doc.loops || 1) === i + 1}">${["單圈", "雙圈", "三圈"][i]}</button>`).join("")}</div></div>` : ""}
+          ${ear ? `<div class="col-12"><div class="form-label">左右樣式</div><div class="kama-chips"><button type="button" class="ds-chip-link ${doc.same !== false ? "on" : ""}" data-act="same:1" aria-pressed="${doc.same !== false}">左右相同</button><button type="button" class="ds-chip-link ${doc.same === false ? "on" : ""}" data-act="same:" aria-pressed="${doc.same === false}">左右不同</button></div></div>` : ""}
+          <div class="col-6"><label class="form-label" for="b-cord">線材</label><select class="form-select" id="b-cord">${opt(cords, doc.cordId)}</select></div><div class="col-6"><label class="form-label" for="b-clasp">${ear ? "耳鉤" : "扣頭"}</label><select class="form-select" id="b-clasp">${opt(clasps, doc.claspId)}</select></div></div>`;
       }
-      location.href = j.next;
-    } catch (e) {
-      $(".ds-saved").textContent = e.message;
-      btn.disabled = false;
-      if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" });
-    }
+      if (t === "quick") return `${which}<p class="ds-sub mb-2">先排好一小段，再重複鋪滿整條。</p><div class="ds-btns">${U.act("fill", "重複鋪滿", "btn-outline-primary")}${U.act("sym", "左右對稱")}${U.act("rev", "反轉順序")}${boot.sample ? U.act("sample", "套用範例") : ""}${U.act("rand", "隨機排列")}</div>`;
+      const list = kindOf(t);
+      return `${which}${U.grid(list.map((x) => U.cell(x.id, x.hang ? K.icon(x.shape, x.color) : x.kind === "spacer" ? `<span class="ds-k-spacer" style="background:${esc(x.color)}"></span>` : x.kind === "letter" ? `<span class="ds-k-letter">${esc(x.glyph)}</span>` : K.icon(K.beadShape(x), x.color || "#cccccc"), x.name, x.soldOut ? "售完" : U.plus(x.price), false, x.soldOut)).join(""))}
+        ${t === "letter" ? `<form class="ds-letters d-flex gap-2 mt-2"><input class="form-control" maxlength="20" placeholder="例如：LOVE" aria-label="輸入英文字母"><button class="btn btn-outline-primary">加入字母</button></form><div class="small text-muted mt-1">${esc(msg)}</div>` : ""}
+        ${t === "charm" ? photoRow() : ""}`;
+    },
+    onPick: (id) => insert([id]),
+    onAct(a) {
+      const [k, v] = a.split(":");
+      if (k === "ear") { cur = Number(v); sel = null; sh.stage(); return sh.side(); }
+      if (k === "loops") doc.loops = Number(v);
+      if (k === "same") { doc.same = v === "1"; if (!doc.same && !doc.slotsR?.length) doc.slotsR = U.clone(doc.slots); if (doc.same) cur = 0; sel = null; }
+      const list = arr(side());
+      if (k === "del" && sel) { arr(sel[0]).splice(sel[1], 1); const n = arr(sel[0]).length; sel = n ? [sel[0], Math.min(sel[1], n - 1)] : null; }
+      if (k === "dup" && sel) insert([arr(sel[0])[sel[1]].beadId], true);
+      if (k === "nophoto" && sel) delete arr(sel[0])[sel[1]].charmLayers;
+      if (k === "sample") sh.replace({ ...boot.sample, wristMm: doc.wristMm });
+      if (k === "rev") list.reverse();
+      if (k === "sym" && list.length) list.push(...U.clone(list.slice(0, -1)).reverse());
+      if (k === "rand") { const pool = parts.filter((x) => ["bead", "spacer"].includes(x.kind) && !x.soldOut).sort(() => Math.random() - 0.5).slice(0, 4); list.splice(0, list.length, ...pool.map((x) => ({ beadId: x.id }))); fill(list); }
+      if (k === "fill") { if (!list.length) return sh.status("請先加入幾顆珠子，再重複鋪滿。"); fill(list); }
+      if (["sym", "rev", "fill", "rand"].includes(k)) sel = null;
+      sh.commit();
+    },
+    onPrice(j) { last = j.beads; sh.stage(); },
   });
-  $(".ds-cart2").addEventListener("click", () => $(".ds-cart").click());
+  function photoRow() {
+    const s = sel && arr(sel[0])[sel[1]], c = s && byId.get(s.beadId);
+    if (!c?.printable) return `<div class="small text-muted mt-2">「照片吊牌」加入後，可放上照片。</div>`;
+    return `<div class="d-flex align-items-center gap-2 mt-2"><label class="btn btn-sm btn-outline-primary mb-0">${s.charmLayers?.length ? "更換吊牌照片" : "上傳吊牌照片"}<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="ds-charm-up"></label>${s.charmLayers?.length ? U.act("nophoto", "移除照片") : ""}</div>`;
+  }
+  /** 照目前的排列一直重複，到長度合適為止 */
+  function fill(list) {
+    const clasp = byId.get(doc.claspId)?.lengthMm || 0, target = doc.wristMm * (cfg.maxLoops > 1 ? doc.loops || 1 : 1), min = target + cfg.easeMinMm, max = target + cfg.easeMaxMm;
+    const len = () => list.reduce((n, x) => n + (byId.get(x.beadId)?.lengthMm || 0), clasp);
+    // 吊飾只留一個，不跟著重複
+    const unit = U.clone(list.filter((x) => !byId.get(x.beadId)?.hang));
+    if (!unit.length) return;
+    for (let i = 0; len() < min && list.length < cfg.maxSlots; i++) { const x = unit[i % unit.length]; if (len() + (byId.get(x.beadId)?.lengthMm || 0) > max) break; list.push(U.clone(x)); }
+    // 吊飾移到正中間（吊繩、耳環移到最下面）
+    const hang = list.filter((x) => byId.get(x.beadId)?.hang), rest = list.filter((x) => !byId.get(x.beadId)?.hang);
+    if (hang.length) { const at = lay === "drop" || ear ? rest.length : Math.ceil(rest.length / 2); rest.splice(at, 0, ...hang); list.splice(0, list.length, ...rest); }
+  }
+  function insert(ids, quiet) {
+    const s = side(), list = arr(s);
+    if (list.length + ids.length > cfg.maxSlots) return sh.status(`最多 ${cfg.maxSlots} 顆珠子。`);
+    const at = sel && sel[0] === s ? sel[1] + 1 : list.length;
+    list.splice(at, 0, ...ids.map((beadId) => ({ beadId })));
+    sel = [s, at + ids.length - 1];
+    if (!quiet) sh.commit();
+  }
 
-  renderPalette();
-  drawStrand();
-  save();
+  // 拖曳換位置：移到哪一顆附近就插到那裡
+  const st = sh.$(".ds-k-stage");
+  let drag = null;
+  st.addEventListener("pointerdown", (e) => {
+    const g = e.target.closest("[data-i]");
+    if (g) {
+      const s = ear && doc.same !== false ? 0 : Number(g.dataset.s);
+      sel = [s, Number(g.dataset.i)];
+      if (ear && doc.same === false) cur = s;
+      drag = { show: Number(g.dataset.s) };
+      st.setPointerCapture(e.pointerId);
+    } else sel = null;
+    sh.stage();
+    sh.side();
+  }, sh.sig);
+  st.addEventListener("pointermove", (e) => {
+    if (!drag || !sel) return;
+    const q = U.point(st.querySelector("svg"), e), pl = K.beadPlaces(cfg, doc, all)[drag.show].items;
+    let to = sel[1], bd = Math.hypot(pl[to].x - q.x, pl[to].y - q.y) - 3;
+    pl.forEach((b, i) => { const d = Math.hypot(b.x - q.x, b.y - q.y); if (d < bd) { bd = d; to = i; } });
+    if (to === sel[1]) return;
+    const list = arr(sel[0]);
+    list.splice(to, 0, list.splice(sel[1], 1)[0]);
+    sel = [sel[0], to];
+    sh.stage();
+  }, sh.sig);
+  const end = () => { if (drag) { drag = null; sh.commit(); } };
+  st.addEventListener("pointerup", end, sh.sig);
+  st.addEventListener("pointercancel", end, sh.sig);
+  // 鍵盤：左右鍵移動、Delete 刪除
+  st.addEventListener("keydown", (e) => {
+    const g = e.target.closest("[data-i]");
+    if (!g) return;
+    const s = ear && doc.same !== false ? 0 : Number(g.dataset.s), i = Number(g.dataset.i), list = arr(s), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (e.key === "Enter" || e.key === " ") sel = [s, i];
+    else if (e.key === "Delete" || e.key === "Backspace") { list.splice(i, 1); sel = null; }
+    else if (d && list[i + d]) { [list[i], list[i + d]] = [list[i + d], list[i]]; sel = [s, i + d]; }
+    else return;
+    e.preventDefault();
+    sh.commit();
+    if (sel) st.querySelector(`[data-s="${sel[0]}"][data-i="${sel[1]}"]`)?.focus();
+  }, sh.sig);
+
+  sh.root.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = e.target.querySelector("input").value.trim();
+    if (!v) return;
+    const j = await (await fetch(`/api/letters?text=${encodeURIComponent(v)}`)).json();
+    msg = j.missing.length ? `下列字母尚無對應的珠子：${j.missing.join("、")}` : "";
+    if (j.beadIds.length) insert(j.beadIds);
+    else sh.side();
+  }, sh.sig);
+  sh.root.addEventListener("change", async (e) => {
+    const t = e.target;
+    if (t.id === "b-size") { doc.wristMm = Math.min(cfg.wristMaxMm, Math.max(cfg.wristMinMm, Math.round(Number(t.value) * 10) || doc.wristMm)); return sh.commit(); }
+    if (t.id === "b-cord") { doc.cordId = t.value; return sh.commit(); }
+    if (t.id === "b-clasp") { doc.claspId = t.value; return sh.commit(); }
+    if (!t.classList.contains("ds-charm-up") || !t.files[0] || !sel) return;
+    const at = sel, L = byId.get(arr(at[0])[at[1]].beadId).lengthMm || 20;
+    sh.status("上傳中…");
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("無法開啟此圖片。")); i.src = URL.createObjectURL(t.files[0]); });
+      const s = Math.min(img.naturalWidth, img.naturalHeight), k = Math.min(1, 2000 / s), c = document.createElement("canvas");
+      c.width = c.height = Math.round(s * k);
+      c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, c.width, c.height);
+      const fd = new FormData();
+      fd.append("file", await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92)), "charm.jpg");
+      fd.append("kind", "upload");
+      const r = await fetch("/api/uploads", { method: "POST", body: fd }), j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      arr(at[0])[at[1]].charmLayers = [{ id: "C" + Math.random().toString(36).slice(2, 9), type: "image", assetId: j.id, pixelWidth: j.width, pixelHeight: j.height, filters: [], cx: L / 2, cy: L / 2, widthMm: L, heightMm: L, rotationDeg: 0, flipX: false, flipY: false, opacity: 1 }];
+      sh.commit();
+    } catch (err) { sh.status(err.message || "上傳失敗，請稍後再試。"); }
+  }, sh.sig);
+  sh.start();
 };
-if (document.getElementById("ds-boot")) window.__dsMountBeads();
+if (document.getElementById("ds-boot") && document.getElementById("ds-editor")?.dataset.mode === "beads") window.__dsMountBeads();

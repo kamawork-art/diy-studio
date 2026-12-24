@@ -265,3 +265,48 @@ code { font-size: .875rem; }
 .ds-ai-made .ds-stk-item img { max-height: none; }
 .ds-ai-made .ds-stk-item img, .ds-ai-test { background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
 .ds-ai-test { display: block; width: min(100%, 280px); aspect-ratio: 1; object-fit: contain; margin-bottom: .75rem; }
+
+/* ───── 各種做法的設計器（串珠、配件擺放、選色選材質、格子圖案、材料組合） ───── */
+.ds-k-stage { padding: .75rem; }
+.ds-k-svg { display: block; width: 100%; height: auto; max-height: min(62vh, 560px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ds-k-svg .ds-bead { cursor: grab; }
+.ds-k-svg .ds-bead:focus { outline: none; }
+.ds-k-svg .ds-bead:focus-visible { outline: 2px solid var(--kama-primary); outline-offset: 2px; }
+.ds-k-grid { display: block; width: min(100%, 62vh, 560px); aspect-ratio: 1; touch-action: none; cursor: crosshair; border: 1px solid var(--kama-line); border-radius: 8px; }
+.ds-k-acts { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ds-mini-danger:not(:disabled) { color: #b42318; border-color: #fda29b; }
+.ds-k-under:empty { display: none; }
+.ds-k-tabs { flex-wrap: wrap; }
+.ds-k-toolrow { display: flex; gap: .35rem; justify-content: center; flex-wrap: wrap; }
+.ds-k-pic { display: grid; place-items: center; width: 44px; height: 44px; }
+.ds-k-pic svg { width: 100%; height: 100%; }
+.ds-k-n { font-size: .875rem; line-height: 1.35; text-align: center; }
+.ds-pal.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 0 -3px 0 var(--kama-primary); font-weight: 700; }
+.ds-k-letter { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #f5f5f0; border: 1px solid #a8a29e; font-weight: 800; }
+.ds-k-spacer { width: 14px; height: 32px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, .3); }
+.ds-k-qty { display: flex; flex-direction: column; gap: .25rem; }
+.ds-k-qty > .ds-pal { flex: 1; }
+.ds-k-qty > div { display: flex; align-items: center; justify-content: space-between; padding-inline: .15rem; }
+.ds-k-count { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem 1rem; }
+.ds-k-count > div { display: flex; align-items: center; gap: .4rem; }
+.ds-k-count b { margin-left: auto; }
+.ds-k-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); flex: none; }
+@media (max-width: 991.98px) {
+  .ds-k-svg { max-height: 36dvh; }
+  .ds-k-grid { width: min(100%, 42dvh); }
+  .ds-k-stage { padding: .25rem; }
+  .ds-ed-pin .ds-k-toolrow .ds-chip-link, .ds-ed-pin .ds-k-under .ds-chip-link { min-height: 40px; }
+}
+.ds-looks { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; margin-bottom: .75rem; }
+.ds-look { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .25rem; border: 1px solid var(--kama-line); border-radius: 10px; background: var(--kama-surface); color: var(--kama-ink); font-size: .875rem; }
+.ds-look canvas { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #faf7f0; }
+.ds-look.on { border-color: var(--kama-primary); background: var(--kama-primary-subtle); box-shadow: inset 0 -3px 0 var(--kama-primary); font-weight: 700; }
+.ds-draw { display: block; width: min(100%, 52dvh); margin: 0 auto .5rem; aspect-ratio: 1; touch-action: none; cursor: crosshair; border: 1px solid var(--kama-line); border-radius: 8px; background: repeating-conic-gradient(#f1f1f1 0 25%, #fff 0 50%) 0 0 / 24px 24px; }
+.ds-k-yarn { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; align-items: center; padding: .35rem 0; }
+.ds-k-big .ds-k-pic { width: 76px; height: 76px; }
+/* 多頁商品（卡片、桌曆、相片書）：上一頁｜頁面｜下一頁 */
+.ds-ed-views:has(select) { display: flex; flex-wrap: nowrap; gap: .35rem; align-items: center; }
+.ds-ed-views select { width: 8rem; min-width: 0; min-height: 36px; }
+.ds-ed-views .ds-mini { flex: none; }
+@media (max-width: 575.98px) { .ds-ed-views:has(select) { width: 100%; } .ds-ed-views select { flex: 1; } }
+@media (max-width: 991.98px) { .ds-ed-pin .ds-ed-bar:has(.ds-ed-views select) { flex-wrap: wrap; } .ds-ed-pin .ds-ed-views:has(select) { flex: 1 1 100%; } }

@@ -9,6 +9,9 @@ import { SAMPLE_STICKERS } from "../src/sample-stickers.js";
 import { FONTS } from "../src/product.js";
 import { SHAPES, TEMPLATES } from "../shared/diy-customizer/src/index.js";
 import { AI_STYLES } from "../src/ai-image.js";
+import { EXTRA_PARTS, FITTINGS, KIND_PRODUCTS, KINDS } from "../src/sample-kinds.js";
+import { KINDS_MORE, MORE_PRODUCTS, PAGE_PRODUCTS } from "../src/sample-more.js";
+import { B_PRINT, B_PRODUCTS, FITTINGS_B } from "../src/sample-b.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "../src/sample-products.js";
 
 const root = new URL("../", import.meta.url);
@@ -25,7 +28,7 @@ const stickers = await Promise.all(
   }),
 );
 
-const catalog = SAMPLE_PRODUCTS.map((p, i) => ({ ...p, cover: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(coverSvg(p, i))}`, views: p.views.map(({ svg, ...v }) => ({ ...v, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` })) }));
+const catalog = [...SAMPLE_PRODUCTS.map((p, i) => ({ ...p, kind: "print", cover: coverSvg(p, i) })), ...B_PRINT.map((p, i) => ({ ...p, cover: coverSvg(p, i + 2) })), ...PAGE_PRODUCTS].map((p) => ({ ...p, cover: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(p.cover)}`, views: p.views.map(({ svg, ...v }) => ({ ...v, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` })) }));
 
 const parts: Record<string, string> = {
   "/*__THEME__*/": read("public/kama-theme.css"),
@@ -35,8 +38,11 @@ const parts: Record<string, string> = {
   "/*__QR__*/": read("public/qr.js"),
   "/*__DRAW__*/": read("public/draw.js"),
   "/*__DESIGNER__*/": read("public/designer.js"),
+  "/*__KINDS__*/": read("public/kinds.js"),
+  "/*__KINDSMORE__*/": read("public/kinds-more.js"),
+  "/*__KINDSUI__*/": read("public/kinds-ui.js"),
   "/*__BEADS__*/": read("public/beads.js"),
-  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)).replace("/*__AI_STYLES__*/ []", () => JSON.stringify(AI_STYLES.map(({ id, name }) => ({ id, name })))),
+  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)).replace("/*__KIND_DATA__*/ {}", () => JSON.stringify({ kinds: [...KINDS.map((k) => ({ ...k, engine: k.id })), ...KINDS_MORE], products: [...KIND_PRODUCTS.map((p) => ({ ...p, kind: p.mode })), ...MORE_PRODUCTS, ...B_PRODUCTS], parts: [...EXTRA_PARTS, ...FITTINGS, ...FITTINGS_B] })).replace("/*__AI_STYLES__*/ []", () => JSON.stringify(AI_STYLES.map(({ id, name }) => ({ id, name })))),
 };
 let html = read("prototype/shell.html");
 for (const [mark, body] of Object.entries(parts)) {

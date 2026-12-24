@@ -99,6 +99,11 @@ window.__dsMountPrint = () => {
 
   // ───────── 視角分頁 ─────────
   function renderViewTabs() {
+    if (views.length > 4) {
+      const n = (v) => doc.views.find((x) => x.viewId === v.id).layers.length;
+      $(".ds-ed-views").innerHTML = `<button type="button" class="ds-mini" data-i="${viewIdx - 1}" ${viewIdx ? "" : "disabled"}>上一頁</button><select class="form-select form-select-sm" aria-label="選擇頁面">${views.map((v, i) => `<option value="${i}" ${i === viewIdx ? "selected" : ""}>${esc(v.name)}${n(v) ? " ✓" : ""}</option>`).join("")}</select><button type="button" class="ds-mini" data-i="${viewIdx + 1}" ${viewIdx < views.length - 1 ? "" : "disabled"}>下一頁</button>`;
+      return;
+    }
     $(".ds-ed-views").innerHTML = views
       .map((v, i) => {
         const n = doc.views.find((x) => x.viewId === v.id).layers.length;
@@ -106,9 +111,10 @@ window.__dsMountPrint = () => {
       })
       .join("");
   }
+  $(".ds-ed-views").addEventListener("change", (e) => goView(Number(e.target.value)));
   $(".ds-ed-views").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-i]");
-    if (!b) return;
+    const b = e.target.closest("button[data-i]");
+    if (!b || b.disabled) return;
     goView(Number(b.dataset.i));
   });
   function goView(i) {
@@ -893,6 +899,71 @@ window.__dsMountPrint = () => {
     });
   }
 
+  // ───────── 手繪：畫完存成透明圖片加入，可再縮放、旋轉 ─────────
+  function openDraw() {
+    let color = "#111827", width = 14, erase = false;
+    const strokes = [];
+    const dlg = openDialog(
+      "手繪",
+      () => `<canvas class="ds-draw" width="1200" height="1200" aria-label="手繪畫布"></canvas><div class="ds-sws">${COLORS.map((c) => `<button type="button" class="ds-sw ${c === color ? "on" : ""}" style="background:${c}" data-dc="${c}" aria-label="顏色 ${c}"></button>`).join("")}<label class="ds-sw-custom">自訂<input type="color" data-dcc value="${color}" aria-label="自訂顏色"></label></div>
+        <div class="ds-range"><label for="ds-dw">筆刷粗細</label><output></output><input type="range" class="form-range" id="ds-dw" min="4" max="80" value="${width}"></div><div class="ds-btns mt-2"><button type="button" class="btn btn-outline-secondary" data-de aria-pressed="false">橡皮擦</button><button type="button" class="btn btn-outline-secondary" data-du>復原一筆</button><button type="button" class="btn btn-primary" data-dok>加入設計</button></div><div class="small text-danger mt-1" role="alert"></div>`,
+      async (e, d) => {
+        const c = e.target.closest("[data-dc]");
+        const eb = d.querySelector("[data-de]");
+        const mode = (v) => { erase = v; eb.setAttribute("aria-pressed", v); eb.classList.toggle("active", v); };
+        if (c) { color = c.dataset.dc; mode(false); d.querySelectorAll("[data-dc]").forEach((x) => x.classList.toggle("on", x === c)); }
+        else if (e.target.closest("[data-de]")) mode(!erase);
+        else if (e.target.closest("[data-du]")) { strokes.pop(); paint(); }
+        else if (e.target.closest("[data-dok]")) {
+          const box = bounds();
+          if (!box) return (d.querySelector("[role=alert]").textContent = "尚未畫上任何內容。");
+          e.target.disabled = true;
+          try {
+            const o = document.createElement("canvas");
+            o.width = box.w;
+            o.height = box.h;
+            o.getContext("2d").drawImage(cv, -box.x, -box.y);
+            const j = await uploadBlob(await new Promise((r) => o.toBlob(r, "image/png")), "draw.png");
+            await cacheImage(j.id);
+            d.close();
+            addLayer({ ...base(), type: "image", assetId: j.id, pixelWidth: j.width, pixelHeight: j.height, filters: [], ...fitBox(j.width / j.height) });
+          } catch (err) {
+            d.querySelector("[role=alert]").textContent = err.message || "加入失敗，請稍後再試。";
+            e.target.disabled = false;
+          }
+        }
+      },
+    );
+    const cv = dlg.querySelector(".ds-draw");
+    const g = cv.getContext("2d", { willReadFrequently: true });
+    const paint = () => {
+      g.clearRect(0, 0, 1200, 1200);
+      g.lineCap = g.lineJoin = "round";
+      for (const s of strokes) {
+        g.globalCompositeOperation = s.erase ? "destination-out" : "source-over";
+        g.strokeStyle = s.color;
+        g.lineWidth = s.width;
+        g.beginPath();
+        s.pts.forEach(([x, y], i) => { const n = s.pts[i + 1]; if (!i) { g.moveTo(x, y); g.lineTo(x + 0.1, y); } else if (n) g.quadraticCurveTo(x, y, (x + n[0]) / 2, (y + n[1]) / 2); else g.lineTo(x, y); });
+        g.stroke();
+      }
+      g.globalCompositeOperation = "source-over";
+    };
+    /** 畫到的範圍（去掉四周空白） */
+    function bounds() {
+      const d = g.getImageData(0, 0, 1200, 1200).data;
+      let x0 = 1200, y0 = 1200, x1 = -1, y1 = -1;
+      for (let y = 0; y < 1200; y++) for (let x = 0; x < 1200; x++) if (d[(y * 1200 + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    }
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 1200, ((e.clientY - r.top) / r.height) * 1200]; };
+    let cur = null;
+    cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); cur = { color, width, erase, pts: [pt(e)] }; strokes.push(cur); paint(); });
+    cv.addEventListener("pointermove", (e) => { if (!cur) return; cur.pts.push(pt(e)); paint(); });
+    for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, () => (cur = null));
+    dlg.addEventListener("input", (e) => { if (e.target.id === "ds-dw") width = Number(e.target.value); if ("dcc" in e.target.dataset) color = e.target.value; });
+  }
+
   // ───────── QR code ─────────
   function openQr() {
     const dlg = openDialog(
@@ -1021,6 +1092,7 @@ window.__dsMountPrint = () => {
         ["addtext", sv("text"), "文字"],
         stickers.length && ["stickers", ic("star"), "貼圖"],
         ["shapes", sv("shape"), "形狀"],
+        cfg.editor.allowUpload && ["draw", ic("edit"), "手繪"],
         ["templates", ic("layout"), "版型"],
         ["bg", sv("fill"), "底色"],
         ["qr", sv("qr"), "QR code"],
@@ -1032,6 +1104,8 @@ window.__dsMountPrint = () => {
     if (l.type === "shape") return [["swap", sv("shape"), "換形狀"], ["color", sv("fill"), "顏色"], ["border", sv("border"), "外框"], ["tile", sv("tile"), "重複"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
     return [["content", ic("edit"), "內容"], ["color", sv("fill"), "顏色"], ["pos", sv("pos"), "位置"], ["layers", sv("layers"), "圖層"]];
   }
+  // 一鍵濾鏡：都由既有的調色項目組成，印刷檔也畫得出來
+  const LOOKS = [["原圖", []], ["明亮", [["brightness", 1.12], ["saturation", 1.1]]], ["鮮豔", [["contrast", 1.1], ["saturation", 1.45]]], ["柔和", [["brightness", 1.1], ["contrast", 0.82], ["saturation", 0.85]]], ["日系", [["brightness", 1.18], ["contrast", 0.88], ["saturation", 0.75]]], ["底片", [["contrast", 1.16], ["saturation", 0.78], ["brightness", 0.96]]], ["濃郁", [["contrast", 1.28], ["saturation", 1.2], ["brightness", 0.94]]], ["復古", [["sepia", 1], ["contrast", 0.95]]], ["黑白", [["grayscale", 1]]], ["高反差", [["grayscale", 1], ["contrast", 1.5]]]];
   const DEFAULT_TAB = { text: "content", image: "adjust", shape: "color", qr: "content" };
   const curTab = () => {
     const l = sel();
@@ -1067,7 +1141,7 @@ window.__dsMountPrint = () => {
     const l = sel();
     status("");
     toWork();
-    const act = { done: () => select(null), addtext: addText, stickers: openStickers, shapes: () => openShapes(false), swap: () => openShapes(true), templates: openTemplates, qr: openQr, ai: openAi, crop: () => openCrop(l), cutout: () => startCutout(l) }[id];
+    const act = { done: () => select(null), addtext: addText, stickers: openStickers, shapes: () => openShapes(false), swap: () => openShapes(true), templates: openTemplates, qr: openQr, ai: openAi, draw: openDraw, crop: () => openCrop(l), cutout: () => startCutout(l) }[id];
     if (act) return void act();
     tab = tab === id && !l ? "" : id;
     renderTools();
@@ -1117,7 +1191,8 @@ window.__dsMountPrint = () => {
       const fs = cfg.editor.filters;
       const val = (k) => l.filters.find((f) => f.kind === k)?.value ?? 1;
       const has = (k) => l.filters.some((f) => f.kind === k);
-      return `${l.origAssetId ? `<div class="mb-2">${btn("uncut", "還原去背前的圖片")}</div>` : ""}<div class="d-flex flex-wrap gap-2 align-items-center mb-1">${fs.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}${btn("nofilter", "還原原色", "btn-outline-secondary", !l.filters.length)}</div>
+      const same = (x) => JSON.stringify(x) === JSON.stringify(l.filters.map((f) => [f.kind, f.value ?? 1]));
+      return `<div class="ds-looks">${LOOKS.map(([n, x], i) => `<button type="button" class="ds-look ${same(x) ? "on" : ""}" data-act="look${i}" aria-pressed="${same(x)}"><canvas width="96" height="96" data-look="${i}"></canvas><span>${n}</span></button>`).join("")}</div>${l.origAssetId ? `<div class="mb-2">${btn("uncut", "還原去背前的圖片")}</div>` : ""}<div class="d-flex flex-wrap gap-2 align-items-center mb-1">${fs.filter((f) => f === "grayscale" || f === "sepia").map((f) => `<label class="ds-chip"><input type="checkbox" data-filter="${f}" ${has(f) ? "checked" : ""}><span>${FILTER_LABEL[f]}</span></label>`).join("")}${btn("nofilter", "還原原色", "btn-outline-secondary", !l.filters.length)}</div>
         ${fs.filter((f) => ["brightness", "contrast", "saturation"].includes(f)).map((f) => `<div class="ds-range"><label for="p-${f}">${FILTER_LABEL[f]}</label><output data-out="${f}">${pct(val(f))}</output><input type="range" class="form-range" id="p-${f}" min="0.3" max="1.7" step="0.02" data-filter="${f}" value="${val(f)}"></div>`).join("")}
         <div class="small text-muted">解析度約 <span data-live="dpi">${live(l, "dpi")}</span> dpi（建議 ${area().minDpi} 以上）</div>`;
     },
@@ -1148,6 +1223,16 @@ window.__dsMountPrint = () => {
     if (!force && key === propsKey && el.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return renderLive();
     propsKey = key;
     el.innerHTML = t && PANEL[t] ? PANEL[t](l) : `<div class="text-muted small">請選擇工具加入內容；點選畫面上的圖片或文字即可調整。</div>`;
+    // 一鍵濾鏡的小預覽
+    const img = l && images.get(l.assetId);
+    if (img?.naturalWidth) for (const c of el.querySelectorAll("[data-look]")) {
+      const g = c.getContext("2d", { willReadFrequently: true });
+      const m = Math.min(img.naturalWidth, img.naturalHeight);
+      g.drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, 96, 96);
+      const d = g.getImageData(0, 0, 96, 96);
+      D.applyFilters(d.data, LOOKS[Number(c.dataset.look)][1].map(([kind, value]) => ({ kind, value })));
+      g.putImageData(d, 0, 0);
+    }
   }
   function live(l, k) {
     if (k === "size") return `${(l.widthMm / 10).toFixed(1)} × ${(l.heightMm / 10).toFixed(1)} 公分`;
@@ -1288,6 +1373,7 @@ window.__dsMountPrint = () => {
     else if (act === "up") swapLayer(l, 1);
     else if (act === "down") swapLayer(l, -1);
     else if (act === "nofilter") l.filters = [];
+    else if (/^look\d+$/.test(act)) l.filters = LOOKS[Number(act.slice(4))][1].map(([kind, value]) => ({ kind, value }));
     else if (act === "copyview") {
       other.layers.push(toOther(l));
       status(`已複製到${views[(viewIdx + 1) % views.length].name}。`);
