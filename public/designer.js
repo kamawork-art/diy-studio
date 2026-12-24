@@ -501,13 +501,14 @@ window.__dsMountPrint = () => {
   $(".ds-redo").addEventListener("click", doRedo);
 
   let saveTimer = null;
-  let lastIssues = [];
+  let lastIssues = [], ready = true;
   function scheduleSave() {
     clearTimeout(saveTimer);
     $(".ds-saved").textContent = "儲存中…";
     saveTimer = setTimeout(save, 700);
   }
   async function save() {
+    saveTimer = null;
     try {
       const r = await fetch(`/api/designs/${boot.designId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId }) });
       const j = await r.json();
@@ -521,8 +522,9 @@ window.__dsMountPrint = () => {
     }
   }
   function renderIssues() {
-    $(".ds-issues").innerHTML = lastIssues
-      .filter((i) => i.code !== "empty" || !doc.views.some((v) => v.layers.length || v.background))
+    const list = lastIssues.filter((i) => i.code !== "empty" || !doc.views.some((v) => v.layers.length || v.background));
+    ready = window.DSGate(root, list);
+    $(".ds-issues").innerHTML = list
       .map((i) => (i.code === "empty" ? `<div class="text-muted">${esc(i.message)}</div>` : `<div class="${i.level === "error" ? "text-danger" : "text-warning-emphasis"}"><b>${i.level === "error" ? "須修正：" : "提醒："}</b>${esc(i.message)}</div>`))
       .join("");
   }
@@ -1431,6 +1433,7 @@ window.__dsMountPrint = () => {
   $(".ds-cart").addEventListener("click", async () => {
     const b = $(".ds-cart");
     if (b.disabled) return;
+    if (!ready && !saveTimer) { $(".ds-saved").textContent = "設計尚未完成，請先依上方說明調整。"; if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     b.disabled = $(".ds-cart2").disabled = true;
     b.textContent = $(".ds-cart2").textContent = "處理中…";
     clearTimeout(saveTimer);
@@ -1451,6 +1454,7 @@ window.__dsMountPrint = () => {
       $(".ds-saved").textContent = e.message;
       b.disabled = $(".ds-cart2").disabled = false;
       b.textContent = $(".ds-cart2").textContent = "加入購物車";
+      renderIssues();
       if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" });
     }
   });

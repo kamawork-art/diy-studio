@@ -23,22 +23,37 @@ window.__dsMountBeads = () => {
   let cur = 0; // 耳環不同款時，目前編輯哪一耳
   const name = (id) => byId.get(id)?.name || "";
 
+  // ───────── 防呆：放不下的珠子不讓加，並說明原因 ─────────
+  let note = ""; // 顯示在預覽下方，下一次改動後清掉
+  const warn = (t) => { note = t; sh.stage(); };
+  const cm = (mm) => (mm / 10).toFixed(1), lenOf = (id) => byId.get(id)?.lengthMm || 0;
+  const total = (list) => list.reduce((n, x) => n + lenOf(x.beadId), lenOf(doc.claspId));
+  const roomOf = (list) => K.beadRange(cfg, doc)[1] - total(list);
+  /** 庫存還夠不夠再用 n 顆（左右相同的耳環，一次用兩顆） */
+  const stockOk = (id, n = 1) => { const q = byId.get(id)?.stock; return q == null || K.strandsOf(cfg, doc).flat().filter((x) => x.beadId === id).length + n * (ear && doc.same !== false ? 2 : 1) <= q; };
+  const canAdd = (id, list) => list.length < cfg.maxSlots && lenOf(id) <= roomOf(list) + 0.01 && stockOk(id);
+  const picked = () => (sel && sel[0] === side() ? arr(sel[0])[sel[1]] : null);
+  const canSwap = (id, list) => { const s = picked(); return !!s && s.beadId !== id && lenOf(id) - lenOf(s.beadId) <= roomOf(list) + 0.01 && stockOk(id); };
+  /** 太長時由尾端移除珠子（吊飾保留），直到長度合適 */
+  function trim() { let n = 0; for (const list of new Set(K.strandsOf(cfg, doc))) while (list.length && (roomOf(list) < -0.01 || list.length > cfg.maxSlots)) { let i = list.length - 1; while (i > 0 && byId.get(list[i].beadId)?.hang) i--; list.splice(i, 1); n++; } sel = null; return n; }
+
   const sh = DSShell({
     boot, doc,
     hint: "拖曳珠子可調整順序；新的珠子會加在選取的珠子後方。",
     keep: (d) => ({ cordId: d.cordId, claspId: d.claspId, wristMm: d.wristMm, ...(d.loops ? { loops: d.loops } : {}) }),
     onReplace: () => (sel = null),
-    acts: () => U.mini("dup", "重複此顆", !sel) + U.mini("del", "刪除此顆", !sel, true),
+    acts: () => U.mini("dup", "重複此顆", !picked() || !canAdd(picked().beadId, arr(side()))) + U.mini("del", "刪除此顆", !sel, true),
     stage(el) { el.innerHTML = K.svg(p, doc, all, { edit: true, sel: sel && [doc.same !== false && ear ? 0 : sel[0], sel[1]], attrs: 'class="ds-k-svg" role="group" aria-label="串珠預覽"' }); },
     under() {
-      const b = last, c = sel && byId.get(arr(sel[0])[sel[1]]?.beadId);
+      const b = last, over = K.strandsOf(cfg, doc).some((l) => roomOf(l) < -0.01), some = arr(side()).length, c = sel && byId.get(arr(sel[0])[sel[1]]?.beadId);
       let m = "";
       if (b) {
         const max = Math.max(b.targetMaxMm * 1.15, b.lengthMm + 5), ok = b.lengthMm >= b.targetMinMm && b.lengthMm <= b.targetMaxMm;
         const diff = b.lengthMm < b.targetMinMm ? `，尚差約 ${((b.targetMinMm - b.lengthMm) / 10).toFixed(1)} 公分` : b.lengthMm > b.targetMaxMm ? `，超出約 ${((b.lengthMm - b.targetMaxMm) / 10).toFixed(1)} 公分` : "，✓ 長度合適";
         m = `<div class="ds-meter ${ok ? "ok" : ""}"><div class="ds-meter-ok" style="left:${(b.targetMinMm / max) * 100}%;width:${((b.targetMaxMm - b.targetMinMm) / max) * 100}%"></div><div class="ds-meter-now" style="width:${Math.min(100, (b.lengthMm / max) * 100)}%"></div></div><div class="small mt-1">目前 ${(b.lengthMm / 10).toFixed(1)} 公分${diff}${c ? `｜已選：${esc(c.name)}` : ""}</div>`;
       }
-      return m;
+      const fix = over ? U.act("trim", "移除多餘的珠子", "btn-outline-danger") : some && total(arr(side())) < K.beadRange(cfg, doc)[0] ? U.act("fill", "重複鋪滿", "btn-outline-primary") : "";
+      return `${m}${note ? `<div class="small mt-1 ds-bead-note" role="status">${esc(note)}</div>` : ""}${fix ? `<div class="mt-2">${fix}</div>` : ""}`;
     },
     tabs: () => [...Object.keys(KIND).filter((k) => kindOf(k).length).map((k) => [k, KIND[k]]), ["quick", "快速排列"], ["size", "尺寸與配件"]],
     panel(t) {
@@ -51,14 +66,22 @@ window.__dsMountBeads = () => {
           <div class="col-6"><label class="form-label" for="b-cord">線材</label><select class="form-select" id="b-cord">${opt(cords, doc.cordId)}</select></div><div class="col-6"><label class="form-label" for="b-clasp">${ear ? "耳鉤" : "扣頭"}</label><select class="form-select" id="b-clasp">${opt(clasps, doc.claspId)}</select></div></div>`;
       }
       if (t === "quick") return `${which}<p class="ds-sub mb-2">先排好一小段，再重複鋪滿整條。</p><div class="ds-btns">${U.act("fill", "重複鋪滿", "btn-outline-primary")}${U.act("sym", "左右對稱")}${U.act("rev", "反轉順序")}${boot.sample ? U.act("sample", "套用範例") : ""}${U.act("rand", "隨機排列")}</div>`;
-      const list = kindOf(t);
-      return `${which}${U.grid(list.map((x) => U.cell(x.id, x.hang ? K.icon(x.shape, x.color) : x.kind === "spacer" ? `<span class="ds-k-spacer" style="background:${esc(x.color)}"></span>` : x.kind === "letter" ? `<span class="ds-k-letter">${esc(x.glyph)}</span>` : K.icon(K.beadShape(x), x.color || "#cccccc"), x.name, x.soldOut ? "售完" : U.plus(x.price), false, x.soldOut)).join(""))}
+      const list = kindOf(t), line = arr(side()), full = line.length && list.some((x) => !x.soldOut) && !list.some((x) => !x.soldOut && canAdd(x.id, line));
+      const state = (x) => (x.soldOut ? ["售完", true] : canAdd(x.id, line) ? [U.plus(x.price), false] : canSwap(x.id, line) ? ["更換此顆", false] : [stockOk(x.id) ? (picked()?.beadId === x.id ? "使用中" : "放不下") : "庫存不足", true]);
+      return `${which}${full ? `<div class="small mb-2 ds-bead-note">${picked() ? "長度已足夠。點選珠子可更換目前選取的那一顆。" : "長度已足夠。如需調整，請先點選預覽中的珠子，再更換或刪除。"}</div>` : ""}${U.grid(list.map((x) => U.cell(x.id, x.hang ? K.icon(x.shape, x.color) : x.kind === "spacer" ? `<span class="ds-k-spacer" style="background:${esc(x.color)}"></span>` : x.kind === "letter" ? `<span class="ds-k-letter">${esc(x.glyph)}</span>` : K.icon(K.beadShape(x), x.color || "#cccccc"), x.name, state(x)[0], false, state(x)[1])).join(""))}
         ${t === "letter" ? `<form class="ds-letters d-flex gap-2 mt-2"><input class="form-control" maxlength="20" placeholder="例如：LOVE" aria-label="輸入英文字母"><button class="btn btn-outline-primary">加入字母</button></form><div class="small text-muted mt-1">${esc(msg)}</div>` : ""}
         ${t === "charm" ? photoRow() : ""}`;
     },
-    onPick: (id) => insert([id]),
+    onPick(id) {
+      const list = arr(side());
+      if (canAdd(id, list)) return insert([id]);
+      if (!canSwap(id, list)) return warn("長度已滿，放不下這顆珠子；請先刪除一顆。");
+      list[sel[1]] = { beadId: id };
+      sh.commit();
+    },
     onAct(a) {
       const [k, v] = a.split(":");
+      if (k !== "ear") note = "";
       if (k === "ear") { cur = Number(v); sel = null; sh.stage(); return sh.side(); }
       if (k === "loops") doc.loops = Number(v);
       if (k === "same") { doc.same = v === "1"; if (!doc.same && !doc.slotsR?.length) doc.slotsR = U.clone(doc.slots); if (doc.same) cur = 0; sel = null; }
@@ -66,8 +89,10 @@ window.__dsMountBeads = () => {
       if (k === "del" && sel) { arr(sel[0]).splice(sel[1], 1); const n = arr(sel[0]).length; sel = n ? [sel[0], Math.min(sel[1], n - 1)] : null; }
       if (k === "dup" && sel) insert([arr(sel[0])[sel[1]].beadId], true);
       if (k === "nophoto" && sel) delete arr(sel[0])[sel[1]].charmLayers;
-      if (k === "sample") sh.replace({ ...boot.sample, wristMm: doc.wristMm });
+      if (k === "sample") { sh.replace({ ...boot.sample, wristMm: doc.wristMm }); if (trim()) note = "範例已依目前尺寸縮短。"; }
+      if (k === "trim") note = `已移除 ${trim()} 顆珠子。`;
       if (k === "rev") list.reverse();
+      if (k === "sym" && list.length) { const half = list.slice(0, -1); if (total(list) + total(half) - lenOf(doc.claspId) > K.beadRange(cfg, doc)[1] || list.length + half.length > cfg.maxSlots) return warn("對稱後會超出長度；請先刪除到約一半的珠子，再套用左右對稱。"); }
       if (k === "sym" && list.length) list.push(...U.clone(list.slice(0, -1)).reverse());
       if (k === "rand") { const pool = parts.filter((x) => ["bead", "spacer"].includes(x.kind) && !x.soldOut).sort(() => Math.random() - 0.5).slice(0, 4); list.splice(0, list.length, ...pool.map((x) => ({ beadId: x.id }))); fill(list); }
       if (k === "fill") { if (!list.length) return sh.status("請先加入幾顆珠子，再重複鋪滿。"); fill(list); }
@@ -88,14 +113,19 @@ window.__dsMountBeads = () => {
     // 吊飾只留一個，不跟著重複
     const unit = U.clone(list.filter((x) => !byId.get(x.beadId)?.hang));
     if (!unit.length) return;
-    for (let i = 0; len() < min && list.length < cfg.maxSlots; i++) { const x = unit[i % unit.length]; if (len() + (byId.get(x.beadId)?.lengthMm || 0) > max) break; list.push(U.clone(x)); }
+    for (let i = 0; len() < min && list.length < cfg.maxSlots; i++) { const x = unit[i % unit.length]; if (!stockOk(x.beadId)) { note = `「${name(x.beadId)}」庫存不足，無法鋪滿；請加入其他珠子。`; break; } if (len() + (byId.get(x.beadId)?.lengthMm || 0) > max) break; list.push(U.clone(x)); }
     // 吊飾移到正中間（吊繩、耳環移到最下面）
     const hang = list.filter((x) => byId.get(x.beadId)?.hang), rest = list.filter((x) => !byId.get(x.beadId)?.hang);
     if (hang.length) { const at = lay === "drop" || ear ? rest.length : Math.ceil(rest.length / 2); rest.splice(at, 0, ...hang); list.splice(0, list.length, ...rest); }
   }
   function insert(ids, quiet) {
     const s = side(), list = arr(s);
-    if (list.length + ids.length > cfg.maxSlots) return sh.status(`最多 ${cfg.maxSlots} 顆珠子。`);
+    const need = ids.reduce((n, id) => n + lenOf(id), 0), room = Math.max(0, roomOf(list));
+    if (list.length + ids.length > cfg.maxSlots) return warn(`最多 ${cfg.maxSlots} 顆珠子。`);
+    if (need > room + 0.01) return warn(`放不下：需要 ${cm(need)} 公分，剩餘 ${cm(room)} 公分。請先刪除部分珠子。`);
+    const lack = ids.find((id) => !stockOk(id, ids.filter((x) => x === id).length));
+    if (lack) return warn(`「${name(lack)}」庫存不足。`);
+    note = "";
     const at = sel && sel[0] === s ? sel[1] + 1 : list.length;
     list.splice(at, 0, ...ids.map((beadId) => ({ beadId })));
     sel = [s, at + ids.length - 1];
@@ -137,7 +167,7 @@ window.__dsMountBeads = () => {
     if (!g) return;
     const s = ear && doc.same !== false ? 0 : Number(g.dataset.s), i = Number(g.dataset.i), list = arr(s), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (e.key === "Enter" || e.key === " ") sel = [s, i];
-    else if (e.key === "Delete" || e.key === "Backspace") { list.splice(i, 1); sel = null; }
+    else if (e.key === "Delete" || e.key === "Backspace") { list.splice(i, 1); sel = null; note = ""; }
     else if (d && list[i + d]) { [list[i], list[i + d]] = [list[i + d], list[i]]; sel = [s, i + d]; }
     else return;
     e.preventDefault();
@@ -156,7 +186,13 @@ window.__dsMountBeads = () => {
   }, sh.sig);
   sh.root.addEventListener("change", async (e) => {
     const t = e.target;
-    if (t.id === "b-size") { doc.wristMm = Math.min(cfg.wristMaxMm, Math.max(cfg.wristMinMm, Math.round(Number(t.value) * 10) || doc.wristMm)); return sh.commit(); }
+    if (t.id === "b-size") {
+      const want = Math.round(Number(t.value) * 10), mm = Math.min(cfg.wristMaxMm, Math.max(cfg.wristMinMm, want || doc.wristMm));
+      note = want === mm ? "" : `${cfg.measure || "手圍"}須介於 ${cfg.wristMinMm / 10}～${cfg.wristMaxMm / 10} 公分，已調整為 ${mm / 10} 公分。`;
+      doc.wristMm = mm;
+      return sh.commit();
+    }
+    if (t.id === "b-clasp") note = "";
     if (t.id === "b-cord") { doc.cordId = t.value; return sh.commit(); }
     if (t.id === "b-clasp") { doc.claspId = t.value; return sh.commit(); }
     if (!t.classList.contains("ds-charm-up") || !t.files[0] || !sel) return;

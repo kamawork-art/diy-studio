@@ -79,7 +79,7 @@ export function mountShop(web: Hono<any>, app: App) {
           <div class="mt-1"><span class="ds-price">${money(p.base_price)}</span> <span class="text-muted small">起</span></div></div></a></div>`,
           )
           .join("")
-      : `<div class="col-12"><div class="ds-empty">目前沒有上架的商品。${c.get("admin" as never) ? `請至<a href="/admin/products">產品</a>新增並上架。` : ""}</div></div>`;
+      : `<div class="col-12"><div class="ds-empty">目前沒有上架的商品。${c.get("admin" as never) ? `請至<a href="/admin/products">產品</a>新增並上架。` : `可先<a href="/prototype/">試用原型</a>。`}</div></div>`;
     return shopPage(c, {
       title: "商品",
       body: `${fontLink(products)}<div class="ds-hero"><h1 class="ds-h1">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
@@ -174,7 +174,7 @@ export function mountShop(web: Hono<any>, app: App) {
     else {
       const parts = await listParts(app.db, true);
       boot.config = p.config;
-      boot.parts = parts.map((x) => ({ id: x.id, kind: x.kind, name: x.name, lengthMm: x.length_mm, price: x.price, glyph: x.glyph, color: x.color, printable: x.printable, soldOut: x.stock !== null && x.stock <= 0 }));
+      boot.parts = parts.map((x) => ({ id: x.id, kind: x.kind, name: x.name, lengthMm: x.length_mm, price: x.price, glyph: x.glyph, color: x.color, printable: x.printable, stock: x.stock, soldOut: x.stock !== null && x.stock <= 0 }));
     }
     const script = p.mode === "custom" ? "/custom.js" : p.mode === "print" ? "/designer.js" : "/beads.js";
     return shopPage(c, {

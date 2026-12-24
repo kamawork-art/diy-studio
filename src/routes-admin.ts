@@ -3,7 +3,7 @@ import type { Hono, Context } from "hono";
 import { B, cleanCustomConfig, cleanCustomDoc, customProblems, customSvg, FONT_IDS, loadLib, saveLibItem, storedConfig, type CustomConfig, type Lib, type LibItem } from "./blocks.js";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { adminConfigured, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, guestId, SETTINGS_TABS, startAdmin, VERSION } from "./web.js";
+import { adminConfigured, adminMissing, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, guestId, SETTINGS_TABS, startAdmin, VERSION } from "./web.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
@@ -63,6 +63,17 @@ export function mountAdmin(web: Hono<any>, app: App) {
   const isAdmin = (c: Context) => Boolean(c.get("admin" as never));
 
   // 登入
+  web.get("/login", (c) =>
+    isAdmin(c)
+      ? c.redirect("/admin", 303)
+      : L.render(c, {
+          title: "登入",
+          area: "auth",
+          body: `<h1 class="ds-h1">登入</h1><p class="ds-sub">會員登入尚未開放。購物無須登入，訂單可用查詢碼查看。</p><div class="d-grid gap-2 mt-3"><a class="btn btn-primary" href="/">瀏覽商品</a><a class="btn btn-outline-secondary" href="/orders/lookup">訂單查詢</a></div>`,
+          rescue: { href: "/admin/login" },
+        }),
+  );
+
   web.get("/admin/login", (c) => {
     const configured = adminConfigured(app.env);
     return L.render(c, {
@@ -73,8 +84,8 @@ export function mountAdmin(web: Hono<any>, app: App) {
         ? `<h1 class="ds-h1">🔒 系統管理</h1><p class="ds-sub">測試期間尚未串接會員登入，請以管理密碼登入系統管理與廠商後台。</p>
           <form method="post" action="/admin/login" class="vstack gap-2 mt-3"><label class="form-label mb-0" for="adm-pw">管理密碼</label><input type="password" class="form-control" id="adm-pw" name="password" autocomplete="current-password" required>
           <button class="btn btn-primary">登入</button></form>`
-        : `<h1 class="ds-h1">🔒 系統管理尚未啟用</h1><p class="small">請於 Vercel 專案 diy-studio 的環境變數設定下列兩項：</p>
-          <ul class="small"><li><code>ADMIN_PASSWORD</code>：管理密碼，至少 12 個字元</li><li><code>SESSION_SECRET</code>：至少 32 個字元的隨機字串</li></ul>
+        : `<h1 class="ds-h1">🔒 系統管理尚未啟用</h1><p class="small">下列設定須於 Vercel 專案 diy-studio 的環境變數修正：</p>
+          <ul class="small">${adminMissing(app.env).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
           <p class="small text-muted mb-0">設定完成並重新部署後，本頁將顯示密碼欄位。</p>`,
     });
   });
@@ -344,6 +355,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
   function newProductForms(products: { slug: string }[]) {
     const more = SAMPLE_PRODUCTS.some((sp) => !products.some((x) => x.slug === sp.slug)) || customSamples().some((x) => !products.some((q) => q.slug === x.slug));
     return `<div class="vstack gap-3">
+      ${products.length ? "" : `<form method="post" action="/admin/products/sample" class="ds-panel"><h2 class="ds-h2">先放入範例商品</h2><p class="ds-sub">建立印圖、串珠與積木三種做法的範例並直接上架，可立即試用整個流程；之後可修改、下架或刪除。</p><input type="hidden" name="publish" value="1"><button class="btn btn-primary" data-busy="建立中…">建立並上架範例商品</button></form>`}
       <form method="post" action="/admin/products/new" class="ds-panel"><h2 class="ds-h2">以積木組成新商品</h2><p class="ds-sub">上傳商品照片，加入變色、刻字、圖文、配件等積木；買家的設計畫面、價格與製作單將自動產生。</p>
         <input type="hidden" name="mode" value="custom"><label class="form-label" for="np-name">商品名稱</label><div class="d-flex flex-wrap gap-2"><input class="form-control" style="flex:1 1 14rem;width:auto" id="np-name" name="name" required maxlength="40" placeholder="例如：刻字保溫瓶"><button class="btn btn-primary">開始建立</button></div></form>
       <div class="ds-panel" id="np-import"><h2 class="ds-h2">匯入商品檔</h2><p class="ds-sub">匯入先前匯出的商品檔（.json），約 4 MB 以內。</p><label class="btn btn-outline-primary">選擇商品檔<input type="file" hidden accept=".json,application/json"></label><div class="small mt-2" role="status"></div></div>
@@ -556,7 +568,18 @@ export function mountAdmin(web: Hono<any>, app: App) {
   });
 
   web.post("/admin/products/sample", async (c) => {
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
     await createSamples(app);
+    if (form.publish === "1") {
+      // 只上架剛建立的範例；設定沒完成的積木商品照樣擋下
+      let n = 0;
+      for (const p of await listProducts(app.db, false)) {
+        if (p.mode === "custom" && customProblems(p.config as CustomConfig).length) continue;
+        n += (await app.db.query("UPDATE ds_products SET active = true, updated_at = now() WHERE id = $1 AND NOT active", [p.id])).rowCount ?? 0;
+      }
+      await app.audit.record({ actor, action: "上架範例商品", entity: { type: "product" }, summary: `${n} 款` });
+      return c.redirect(`/admin/products?ok=${encodeURIComponent(`已建立並上架 ${n} 款範例商品。尺寸與售價為示範值，正式販售前請依廠商規格調整。`)}`, 303);
+    }
     return c.redirect(`/admin/products?ok=${encodeURIComponent("已建立範例資料：帆布袋、串珠手鍊、另外 12 款商品、串珠零件與貼圖。產品預設為下架，確認後再上架。")}`, 303);
   });
 
