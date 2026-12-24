@@ -169,3 +169,14 @@ test("0.5.0：版型照片位置沒放照片要擋下；形狀、底色、裁切
   const g = await at([shape({ shape: "rect", widthMm: 10, heightMm: 10, tile: { style: "grid", gapMm: 10 } })], undefined, pts);
   assert.deepEqual(g.map((p) => p![3]), [255, 255, 255, 255, 0, 0], "每 20 mm 一格、間距透明、禁印區留白");
 });
+
+test("0.8.1：關閉的圖層會保留在設計稿，但不檢查、不印製", async () => {
+  const area = { id: "f", x: 0, y: 0, widthMm: 100, heightMm: 100, bleedMm: 0, minDpi: 10, printDpi: 100, noPrintZones: [] };
+  const l = { id: "s1", type: "shape", shape: "rect", fill: "#ff0000", cx: 50, cy: 50, widthMm: 40, heightMm: 40, rotationDeg: 0, flipX: false, flipY: false, opacity: 1, hidden: true };
+  const d = cleanPrintDesign({ mode: "print", views: [{ viewId: "v", printAreaId: "f", layers: [l, { ...l, id: "s2", hidden: "yes" }] }] }, "p1")!;
+  assert.deepEqual(d.views[0]!.layers.map((x) => x.hidden), [true, undefined]);
+  assert.deepEqual(checkLayers(area, [{ ...l, cx: 900 } as any]), []);
+  const r = await renderPrintFile(area, [l as any], async () => null, { ...DEFAULT_OUTPUT, dpi: 25.4, bleedMm: 0 });
+  const { data } = await sharp(r.data).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  assert.ok([...data].every((v: number, i: number) => i % 4 !== 3 || v === 0), "整張透明");
+});

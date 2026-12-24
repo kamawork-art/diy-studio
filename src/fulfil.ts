@@ -25,7 +25,7 @@ export async function generatePrintFiles(app: App, order: any, item: any): Promi
     const cfg = cleanPrintConfig(product.config);
     const d = cleanPrintDesign(item.design_snapshot, product.id);
     for (const v of d?.views ?? []) {
-      if (!v.layers.length && !v.background) continue;
+      if (!v.layers.some((l) => !l.hidden) && !v.background) continue;
       const pv = cfg.views.find((x) => x.id === v.viewId);
       if (!pv) continue;
       const r = await renderPrintFile(pv.printArea, v.layers, load, out, v.background);

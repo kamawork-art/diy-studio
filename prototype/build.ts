@@ -40,6 +40,7 @@ const parts: Record<string, string> = {
   "/*__SITE__*/": read("public/site.js"),
   "/*__CUTOUT__*/": read("public/cutout.js"),
   "/*__QR__*/": read("public/qr.js"),
+  "/*__LAYERS__*/": read("public/layers.js"),
   "/*__DRAW__*/": read("public/draw.js"),
   "/*__DESIGNER__*/": read("public/designer.js"),
   "/*__KINDS__*/": read("public/kinds.js"),

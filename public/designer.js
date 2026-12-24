@@ -276,7 +276,7 @@ window.__dsMountPrint = () => {
     }
     // 選取框與四角按鈕（左上刪除、右上旋轉、右下縮放、左下複製）
     const l = sel();
-    if (!l) return;
+    if (!l || l.hidden) return;
     const cs = cornersPx(l);
     ctx.strokeStyle = "#2563eb";
     ctx.lineWidth = 1.5;
@@ -351,7 +351,7 @@ window.__dsMountPrint = () => {
     const r = canvas.getBoundingClientRect();
     const px = [e.clientX - r.left, e.clientY - r.top];
     const tol = e.pointerType === "touch" ? 22 : 15;
-    const l = sel();
+    const l = sel()?.hidden ? null : sel();
     if (pointers.size === 2 && l) {
       const [a, b] = [...pointers.values()];
       drag = { mode: "pinch", start: drag?.start || snapshot(), dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), l0: JSON.parse(JSON.stringify(l)) };
@@ -369,7 +369,7 @@ window.__dsMountPrint = () => {
       }
     }
     const [xm, ym] = eventMm(e);
-    const top = [...curLayers()].reverse().find((x) => hit(x, xm, ym)) || [...curLayers()].reverse().find((x) => x.tile);
+    const top = [...curLayers()].reverse().find((x) => !x.hidden && hit(x, xm, ym)) || [...curLayers()].reverse().find((x) => !x.hidden && x.tile);
     if (top) drag = { mode: "move", start: snapshot(), id: top.id, ox: xm - top.cx, oy: ym - top.cy };
     else if (zoom > 1) drag = { mode: "pan", x: e.clientX, y: e.clientY, ox, oy };
     if ((top ? top.id : null) !== selected) select(top ? top.id : null);
@@ -437,7 +437,7 @@ window.__dsMountPrint = () => {
       const hh = (Math.abs(x.widthMm * Math.sin(rad)) + Math.abs(x.heightMm * Math.cos(rad))) / 2;
       return { hw, hh };
     };
-    const others = curLayers().filter((x) => x !== l && !x.tile);
+    const others = curLayers().filter((x) => x !== l && !x.tile && !x.hidden);
     const me = box(l);
     const run = (key, half, size) => {
       const targets = [a[size] / 2, 0, a[size], ...others.flatMap((x) => [x[key], x[key] - box(x)[half], x[key] + box(x)[half]])];
@@ -1207,10 +1207,9 @@ window.__dsMountPrint = () => {
         ${range("opacity", "不透明度", 0.1, 1, 0.05, l.opacity, pct)}<div class="small text-muted">大小 <span data-live="size">${live(l, "size")}</span></div>`;
     },
     layers: () => {
+      const pic = (l) => (l.type === "image" ? `<img src="${esc(fileUrl(l.assetId))}" alt="">` : l.type === "shape" ? shapeSvg(l.shape) : l.type === "qr" ? "QR" : "字");
       const arr = curLayers();
-      return arr.length
-        ? `<div class="ds-layers">${[...arr].reverse().map((l) => `<div class="ds-line ${l.id === selected ? "on" : ""}"><button type="button" class="ds-line-t flex-grow-1 text-start" data-pick-layer="${l.id}">${esc(nameOf(l))}</button><button type="button" class="ds-mini" data-lup="${l.id}" ${l === arr[arr.length - 1] ? "disabled" : ""}>上移</button><button type="button" class="ds-mini" data-ldn="${l.id}" ${l === arr[0] ? "disabled" : ""}>下移</button></div>`).join("")}</div>${views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : ""}`
-        : `<div class="text-muted small">此面尚未加入任何內容。</div>`;
+      return window.DSLayers.html([{ key: "", items: [...arr].reverse().map((l) => ({ id: l.id, hidden: l.hidden, name: nameOf(l), pic: pic(l) })) }], selected) + (arr.length && views.length > 1 ? `<div class="mt-2">${btn("copyall", `整面複製到${esc(views[(viewIdx + 1) % views.length].name)}`)}</div>` : "");
     },
     bg: () => `<div class="form-label">可印範圍底色</div>${swatches("background", curDoc().background ?? null, "無")}<div class="small text-muted mt-2">底色將印滿整個可印範圍；選「無」則保留商品原本的顏色。</div>`,
   };
@@ -1323,23 +1322,22 @@ window.__dsMountPrint = () => {
     if (!e.target.matches("textarea")) document.activeElement?.blur?.();
     commit(s);
   });
+  window.DSLayers.bind(props, {
+    select(id) { selected = id; refresh(false); },
+    toggle(id) { const s = snapshot(), l = findLayer(id); if (l.hidden) delete l.hidden; else l.hidden = true; commit(s); },
+    remove(id) { const s = snapshot(); curDoc().layers = curLayers().filter((x) => x.id !== id); if (selected === id) selected = null; commit(s); },
+    order(_, ids) { const s = snapshot(); curDoc().layers = [...ids].reverse().map(findLayer); commit(s); },
+  });
   props.addEventListener("click", (e) => {
     const l = sel();
     const set = e.target.closest("[data-set]");
     const sw = e.target.closest("[data-swk]");
-    const pick = e.target.closest("[data-pick-layer]");
-    const move = e.target.closest("[data-lup],[data-ldn]");
     const act = e.target.closest("[data-act]")?.dataset.act;
-    if (pick) {
-      selected = pick.dataset.pickLayer;
-      return refresh(false);
-    }
-    if (!set && !sw && !move && !act) return;
+    if (!set && !sw && !act) return;
     if (act === "uncut") return void undoCutout(l);
     const s = snapshot();
     if (set) setProp(l, set.dataset.set, set.dataset.v);
     else if (sw) setProp(l, sw.dataset.swk, sw.dataset.sw || null);
-    else if (move) swapLayer(findLayer(move.dataset.lup || move.dataset.ldn), move.dataset.lup ? 1 : -1);
     else doAct(act, l);
     commit(s);
   });
