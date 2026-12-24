@@ -336,3 +336,6 @@ span.ds-line-img { display: block; overflow: hidden; }
 /* 購物車：手機寬度不夠時，數量與按鈕換到下一列，名稱才不會被擠成直排 */
 @media (max-width: 575.98px) { .ds-line-cart { flex-wrap: wrap; } .ds-line-cart > .flex-grow-1 { flex: 1 1 calc(100% - 72px - .75rem); } .ds-line-cart > form { flex: 1 0 100%; justify-content: flex-end; } }
 .ds-panel-head + .kama-subtabs, .ds-split-list .kama-subtabs { margin: .5rem 0 .75rem; }
+/* 防呆：還不能下單的按鈕（可以按，按了會說明原因） */
+.ds-blocked, .ds-blocked:hover, .ds-blocked:focus { background: #e7e5e4 !important; border-color: #d6d3d1 !important; color: #57534e !important; box-shadow: none !important; }
+.ds-bead-note { padding: .4rem .6rem; border-radius: var(--kama-radius-sm); background: var(--kama-primary-subtle); color: var(--kama-primary-text); }

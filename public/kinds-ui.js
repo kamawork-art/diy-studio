@@ -85,15 +85,21 @@
       if (p && !p.disabled) return o.onPick?.(p.dataset.pick, p);
       if (a && !a.disabled) return o.onAct?.(a.dataset.act, a);
     }, sig);
+    let ready = true;
     function issues(list) {
-      $(".ds-issues").innerHTML = (list || []).filter((i) => i.code !== "empty").map((i) => `<div class="${i.level === "error" ? "text-danger" : "text-warning-emphasis"}"><b>${i.level === "error" ? "須修正：" : "提醒："}</b>${esc(i.message)}</div>`).join("");
+      ready = window.DSGate(root, list);
+      $(".ds-issues").innerHTML = (list || []).map((i) => i.code === "empty" ? `<div class="text-muted">${esc(i.message)}</div>` : `<div class="${i.level === "error" ? "text-danger" : "text-warning-emphasis"}"><b>${i.level === "error" ? "須修正：" : "提醒："}</b>${esc(i.message)}</div>`).join("");
     }
     function later() { api.status("儲存中…"); clearTimeout(timer); timer = setTimeout(save, 450); }
+    /** 不能下單時，說明原因並捲到說明處 */
+    function explain() { api.status("設計尚未完成，請先依上方說明調整。"); if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" }); }
     async function save() {
+      timer = null;
       try {
         const r = await fetch(`/api/designs/${boot.designId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc }) });
         const j = await r.json();
         if (!r.ok) throw new Error();
+        if (timer) return; // 等待期間又改了，以下一次的結果為準
         $(".ds-unit").textContent = $(".ds-unit2").textContent = money(j.price);
         issues(j.issues);
         o.onPrice?.(j);
@@ -103,15 +109,16 @@
     $(".ds-cart").addEventListener("click", async () => {
       const b = $(".ds-cart");
       if (b.disabled) return;
+      if (!ready && !timer) return explain();
       b.disabled = true;
       try {
         if (o.beforeCart) { api.status("處理文字中…"); await o.beforeCart(); }
         const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, qty: Number($(".ds-qty").value) || 1 }) });
         const j = await r.json();
         if (!r.ok) {
-          const list = (j.issues || [{ level: "error", message: "無法加入購物車，請稍後再試。" }]).map((i) => ({ ...i, code: "" }));
+          const list = (j.issues || [{ level: "error", message: "無法加入購物車，請稍後再試。" }]);
           issues(list);
-          throw new Error("請先修正標示「須修正」的項目。");
+          throw new Error("設計尚未完成，請先依上方說明調整。");
         }
         location.href = j.next;
       } catch (e) {

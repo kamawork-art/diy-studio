@@ -174,7 +174,7 @@ export function mountShop(web: Hono<any>, app: App) {
     else {
       const parts = await listParts(app.db, true);
       boot.config = p.config;
-      boot.parts = parts.map((x) => ({ id: x.id, kind: x.kind, name: x.name, lengthMm: x.length_mm, price: x.price, glyph: x.glyph, color: x.color, printable: x.printable, soldOut: x.stock !== null && x.stock <= 0 }));
+      boot.parts = parts.map((x) => ({ id: x.id, kind: x.kind, name: x.name, lengthMm: x.length_mm, price: x.price, glyph: x.glyph, color: x.color, printable: x.printable, stock: x.stock, soldOut: x.stock !== null && x.stock <= 0 }));
     }
     const script = p.mode === "custom" ? "/custom.js" : p.mode === "print" ? "/designer.js" : "/beads.js";
     return shopPage(c, {
