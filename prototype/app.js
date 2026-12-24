@@ -21,7 +21,9 @@ STICKERS.forEach((x, i) => files.set(`stk-${i}`, x.url));
 const CATALOG = /*__CATALOG__*/ [];
 CATALOG.forEach((c) => files.set(`cover-${c.slug}`, c.cover));
 CATALOG.forEach((c) => c.views.forEach((v) => files.set(`blank-${c.slug}-${v.id}`, v.url)));
-const coverOf = (p) => (p.mode === "print" ? files.get(`cover-${p.baseId || p.id}`) || blankOf(p) : K.dataUrl(K.svg(p, p.sample, S.parts)));
+const coverOf = (p) => (p.mode === "print" ? files.get(`cover-${p.baseId || p.id}`) || blankOf(p) : K.svg(p, p.sample, S.parts));
+/** 圖：網址用 img；SVG 直接放進頁面（字型才會正確） */
+const pic = (src, alt = "") => (String(src).startsWith("<svg") ? `<span class="pt-svg" role="img" aria-label="${esc(alt)}">${src}</span>` : `<img src="${src}" alt="${esc(alt)}">`);
 const blankOf = (p, variantId, i = 0) => files.get((p.baseId || p.id) === "tote" ? (variantId === "black" ? "blank-black" : "blank-ivory") : p.views[i].blankFileId);
 
 // 六種做法與各做法的範例商品（組頁面時由 src/sample-kinds.ts 放進來）
@@ -64,17 +66,17 @@ const S = {
 };
 S.parts.push(...KD.parts);
 S.products.push(...CATALOG.map((c) => ({
-  id: c.slug, slug: c.slug, name: c.name, mode: "print", price: c.price, summary: c.summary, desc: c.description, how: c.how, active: ["tshirt", "hoodie", "pillow", "puzzle"].includes(c.slug), vendors: ["v1"],
+  id: c.slug, slug: c.slug, name: c.name, mode: "print", price: c.price, summary: c.summary, desc: c.description, how: c.how, kind: c.kind, active: c.kind !== "print" || ["tshirt", "hoodie", "pillow", "puzzle"].includes(c.slug), vendors: ["v1"],
   variants: c.variants.map((v, k) => ({ id: `${c.slug}-v${k}`, name: v.name, delta: v.delta, stock: null })),
   views: c.views.map((v) => ({ id: v.id, name: v.name, blankFileId: `blank-${c.slug}-${v.id}`, blankWidthMm: v.w, blankHeightMm: v.h, printArea: { id: v.id, x: v.area.x, y: v.area.y, widthMm: v.area.w, heightMm: v.area.h, bleedMm: 3, minDpi: 150, printDpi: 300, noPrintZones: v.zones || [] } })),
 })));
 S.products.find((p) => p.id === "tote").active = false;
 S.products.push(...KD.products.map((p) => ({ ...p, slug: p.id, active: true, variants: [], vendors: p.mode === "beads" ? ["v2"] : ["v1", "v2"] })));
 // 商品分類：後台可改名稱、排序、隱藏與新增；每一類對應一種做法
-S.cats = KD.kinds.map((k) => ({ id: k.id, name: k.name, mode: k.id, desc: k.desc, active: true }));
-for (const p of S.products) p.cat = p.mode;
+S.cats = KD.kinds.map((k) => ({ id: k.id, name: k.name, kind: k.id, mode: k.engine, desc: k.desc, active: true }));
+for (const p of S.products) p.cat = p.kind ||= p.mode;
 const catOf = (id) => S.cats.find((c) => c.id === id);
-const kindName = (mode) => KD.kinds.find((k) => k.id === mode).name;
+const kindName = (id) => KD.kinds.find((k) => k.id === id).name;
 const STATUS = { pending_payment: ["待付款", "warning"], paid: ["已付款", "primary"], in_production: ["製作中", "info"], shipped: ["已出貨", "info"], arrived: ["已到店", "success"], completed: ["完成", "success"], cancelled: ["已取消", "secondary"] };
 const NEXT = { pending_payment: ["paid", "cancelled"], paid: ["in_production", "cancelled"], in_production: ["shipped"], shipped: ["arrived"], arrived: ["completed"], completed: [], cancelled: [] };
 const SHIP = { cvs_711: "7-ELEVEN 取貨", cvs_family: "全家取貨", home: "宅配到府" };
@@ -133,6 +135,7 @@ function priceOf(p, doc, variantId) {
     let n = 0;
     for (const vd of doc.views) { const pv = p.views.find((x) => x.id === vd.viewId); if (!pv) continue; n += vd.layers.length + (vd.background ? 1 : 0); issues.push(...checkLayers(pv.printArea, vd.layers, pv.name)); }
     if (!n) issues.push({ level: "error", code: "empty", message: "尚未加入任何圖片或文字。" });
+    else if (p.kind === "cards") { const none = p.views.filter((v) => { const d = doc.views.find((x) => x.viewId === v.id); return !d || (!d.layers.length && !d.background); }); if (none.length) issues.push({ level: "warning", message: `尚有 ${none.length} 頁空白：${none.slice(0, 4).map((v) => v.name).join("、")}${none.length > 4 ? "等" : ""}。` }); }
     return { price: unit, issues, beads: null };
   }
   const r = K.price(p, doc, S.parts);
@@ -188,7 +191,7 @@ async function loadAll(vd) {
 // 購物車縮圖：在瀏覽器把設計畫在白胚上（正式系統是伺服器畫）
 async function thumbOf(p, doc, variantId) {
   const c = document.createElement("canvas");
-  if (p.mode !== "print") return K.dataUrl(K.svg(p, doc, S.parts));
+  if (p.mode !== "print") return K.svg(p, doc, S.parts);
   const used = (v) => doc.views.find((x) => x.viewId === v.id && (x.layers.length || x.background));
   const v = p.views.find(used) || p.views[0], k = 228 / v.blankWidthMm; c.width = v.blankWidthMm * k; c.height = v.blankHeightMm * k;
   const g = c.getContext("2d"), a = v.printArea, vd = used(v);
@@ -218,19 +221,21 @@ const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = 
 
 // ───────── 買家頁面 ─────────
 const R = {};
-const card = (p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img"><img src="${coverOf(p)}" alt=""></div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`;
+const card = (p) => `<a class="pt-card" href="#p-${p.id}"><div class="pt-card-img">${pic(coverOf(p))}</div><div class="pt-card-body"><b>${esc(p.name)}</b><div class="text-muted small">${esc(p.summary)}</div><div class="pt-price">${money(p.price)} <small class="text-muted">起</small></div></div></a>`;
 function home(catId) {
   const cats = S.cats.filter((c) => c.active && S.products.some((p) => p.active && p.cat === c.id)), cur = cats.find((c) => c.id === catId);
   const list = (c) => S.products.filter((p) => p.active && p.cat === c.id);
-  const nav = `<nav class="pt-kinds" aria-label="商品分類"><a href="#home" class="pt-kind ${cur ? "" : "on"}" ${cur ? "" : 'aria-current="page"'}><b>全部做法</b><span>${cats.reduce((n, c) => n + list(c).length, 0)} 款商品</span></a>${cats.map((c) => `<a href="#c-${c.id}" class="pt-kind ${c === cur ? "on" : ""}" ${c === cur ? 'aria-current="page"' : ""}><b>${esc(c.name)}</b><span>${list(c).length} 款商品</span></a>`).join("")}</nav>`;
-  const sec = (c) => `<section class="pt-sec"><div class="ds-head mb-2"><div class="ds-head-main"><h2 class="ds-h1">${esc(c.name)}</h2><p class="ds-sub">${esc(c.desc)}</p></div></div><div class="pt-grid">${list(c).map(card).join("")}</div></section>`;
-  show(frame("shop", "home", cur ? `<a href="#home">商品</a> › ${esc(cur.name)}` : "", `${cur ? "" : `<section class="pt-hero"><h1>選一種做法，動手設計專屬於您的商品</h1><p>圖片編輯、串珠、配件擺放、配色、格子圖案、材料組合，於線上完成設計後下單，即由合作工坊製作並寄送。</p></section>`}${nav}${(cur ? [cur] : cats).map(sec).join("")}`));
+  // 首頁：先選做法（圖卡）；進到某一類才列商品，上方可直接換類
+  if (!cur) return show(frame("shop", "home", "", `<section class="pt-hero"><h1>選一種做法，動手設計專屬於您的商品</h1><p>共 ${cats.length} 種做法、${cats.reduce((n, c) => n + list(c).length, 0)} 款商品。於線上完成設計後下單，即由合作工坊製作並寄送。</p></section>
+    <div class="pt-grid pt-kindgrid">${cats.map((c) => `<a class="pt-card" href="#c-${c.id}"><div class="pt-card-img">${pic(coverOf(list(c)[0]))}</div><div class="pt-card-body"><b>${esc(c.name)}</b><div class="text-muted small">${esc(c.desc)}</div><div class="small pt-price">${list(c).length} 款商品</div></div></a>`).join("")}</div>`));
+  show(frame("shop", "home", `<a href="#home">商品</a> › ${esc(cur.name)}`, `<nav class="kama-chips" aria-label="切換做法">${cats.map((c) => `<a href="#c-${c.id}" class="ds-chip-link ${c === cur ? "on" : ""}" ${c === cur ? 'aria-current="page"' : ""}>${esc(c.name)}</a>`).join("")}</nav>
+    <section>${head(esc(cur.name), esc(cur.desc))}<div class="pt-grid">${list(cur).map(card).join("")}</div></section>`));
 }
 R.home = () => home();
 
 function productPage(p) {
   return show(frame("shop", "home", `<a href="#home">商品</a> › <a href="#c-${p.cat}">${esc(catOf(p.cat)?.name)}</a> › ${esc(p.name)}`, `<div class="pt-two">
-    <div class="pt-gallery"><img src="${coverOf(p)}" alt="${esc(p.name)}範例"></div>
+    <div class="pt-gallery">${pic(coverOf(p), `${p.name}範例`)}</div>
     <div><h1 class="ds-h1">${esc(p.name)}</h1><div class="pt-price fs-5 mb-2">${money(p.price)} <small class="text-muted">起</small></div>
       <p class="text-muted">${esc(p.mode === "print" ? p.how || "可上傳圖片或加入文字，拖曳、縮放、旋轉後印製。" : p.summary)}</p>
       <p>${esc(p.desc)}</p>
@@ -274,7 +279,7 @@ R.design = () => {
 R.cart = () => {
   const sub = S.cart.reduce((s, l) => s + l.unit * l.qty, 0);
   show(frame("shop", "cart", "購物車", head("購物車", S.cart.length ? `共 ${S.cart.reduce((s, i) => s + i.qty, 0)} 件商品。` : "") + (S.cart.length ? `<div class="pt-two pt-two-side">
-    <div class="vstack gap-2">${S.cart.map((l) => `<div class="pt-line"><img src="${l.thumb}" alt=""><div class="flex-grow-1"><b>${esc(product(l.pid).name)}</b><div class="small text-muted">${l.variantId ? esc(product(l.pid).variants.find((v) => v.id === l.variantId)?.name) + "・" : ""}${money(l.unit)} × ${l.qty}</div></div>
+    <div class="vstack gap-2">${S.cart.map((l) => `<div class="pt-line">${pic(l.thumb)}<div class="flex-grow-1"><b>${esc(product(l.pid).name)}</b><div class="small text-muted">${l.variantId ? esc(product(l.pid).variants.find((v) => v.id === l.variantId)?.name) + "・" : ""}${money(l.unit)} × ${l.qty}</div></div>
       <div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" data-qty="${l.id}" data-d="-1" >減少</button><button class="btn btn-outline-secondary btn-sm" data-qty="${l.id}" data-d="1" >增加</button><button class="btn btn-outline-danger btn-sm" data-rm="${l.id}">移除</button></div></div>`).join("")}</div>
     <div class="pt-panel"><div class="d-flex justify-content-between"><span>商品小計</span><b class="pt-price">${money(sub)}</b></div><div class="small text-muted mb-3">運費將於結帳時計算。</div><a class="btn btn-primary w-100" href="#checkout">前往結帳</a></div></div>`
     : `<div class="pt-empty">購物車內尚無商品。<a href="#home">前往選購</a></div>`)));
@@ -339,7 +344,7 @@ R.order = () => {
   <div class="pt-two pt-two-side"><div class="pt-panel"><div class="d-flex justify-content-between align-items-center mb-2"><h1 class="ds-h1">訂單 ${o.no}</h1>${badge(o.status)}</div>
     ${o.status === "pending_payment" ? `<div class="pt-note mb-2">正式版將於此處提供「前往付款」並轉至綠界；原型可點選下方按鈕模擬付款成功。<div class="mt-2"><button class="btn btn-primary" id="fake-pay">模擬付款成功</button></div></div>` : ""}
     ${o.tracking ? `<p>物流單號：<b>${esc(o.tracking)}</b></p>` : ""}
-    ${o.items.map((i) => `<div class="pt-line">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div><b>${esc(i.name)}</b><div class="small text-muted">${i.variant ? esc(i.variant) + "・" : ""}${money(i.unit)} × ${i.qty}</div></div></div>`).join("")}
+    ${o.items.map((i) => `<div class="pt-line">${i.thumb ? pic(i.thumb) : ""}<div><b>${esc(i.name)}</b><div class="small text-muted">${i.variant ? esc(i.variant) + "・" : ""}${money(i.unit)} × ${i.qty}</div></div></div>`).join("")}
     <hr><div class="d-flex justify-content-between"><span>運費（${SHIP[o.ship]}）</span><span>${money(o.fee)}</span></div><div class="d-flex justify-content-between fw-bold"><span>合計</span><span>${money(o.total)}</span></div></div>
     <div class="pt-panel"><h2 class="ds-h2">處理進度</h2>${timeline(o)}</div></div>`));
   const fp = $("#fake-pay"); if (fp) fp.onclick = () => { move(o, "paid", "綠界", "付款成功（原型）"); R.order(); toast("已付款；此訂單已列入系統管理的「已付款待製作」。"); };
@@ -382,7 +387,7 @@ function orderDetail(o) {
   return `<div class="pt-panel"><div class="d-flex justify-content-between"><div><h2 class="ds-h2 mb-0">訂單 ${o.no}</h2><div class="small text-muted">${o.at} 成立</div></div>${badge(o.status)}</div>
     <div class="row g-3 small mt-1"><div class="col-md-6"><div class="text-muted">收件人</div>${esc(o.name)}・${esc(o.phone)}<br>${esc(o.email)}</div><div class="col-md-6"><div class="text-muted">寄送</div>${SHIP[o.ship]}<br>${esc(o.store || o.address)}</div>
     <div class="col-md-6"><div class="text-muted">付款</div>${PAY[o.pay]}・${money(o.total)}（運費 ${money(o.fee)}）</div></div></div>
-  <div class="pt-panel mt-3"><h3 class="ds-h3">商品與檔案</h3>${o.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${i.variant ? esc(i.variant) + "・" : ""}${money(i.unit)}</div>
+  <div class="pt-panel mt-3"><h3 class="ds-h3">商品與檔案</h3>${o.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? pic(i.thumb) : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${i.variant ? esc(i.variant) + "・" : ""}${money(i.unit)}</div>
     <div class="d-flex flex-wrap gap-2 mt-2">${product(i.pid).mode === "print" ? `<button class="btn btn-sm btn-outline-primary" data-print="${o.id}:${n}">產生印刷檔</button>` : `<button class="btn btn-sm btn-outline-primary" data-asm="${o.id}:${n}">檢視製作單</button>`}</div><div class="pt-out" id="out-${o.id}-${n}"></div></div></div>`).join("")}</div>
   <div class="row g-3 mt-0"><div class="col-md-6"><div class="pt-panel h-100"><h3 class="ds-h3">變更狀態</h3>${NEXT[o.status].length ? `<div class="pt-chips mb-2">${NEXT[o.status].map((s, i) => `<label class="pt-chip-in"><input type="radio" name="to" value="${s}" ${i === 0 ? "checked" : ""}><span>${STATUS[s][0]}</span></label>`).join("")}</div>
     <label class="form-label" for="to-msg">說明</label><input class="form-control" id="to-msg"><div class="form-text mb-2">取消訂單須填寫原因；買家可於訂單頁看到此說明。</div><button class="btn btn-primary" data-move="${o.id}">變更狀態</button>` : `<div class="text-muted small">此訂單已結束，無法再變更狀態。</div>`}</div></div>
@@ -426,18 +431,18 @@ async function makePrint(key) {
 function makeAssembly(key) {
   const [oid, n] = key.split(":"), o = S.orders.find((x) => x.id === oid), it = o.items[n], out = $(`#out-${oid}-${n}`), p = product(it.pid), doc = it.doc || p.sample;
   const { rows, notes } = K.sheet(p, doc, S.parts);
-  out.innerHTML = `<div class="pt-sheet mt-2"><img src="${K.dataUrl(K.svg(p, doc, S.parts))}" alt="完成示意圖"><div>${it.doc ? "" : `<div class="small text-muted">範例訂單以商品範例示意。</div>`}<b>備料（每件）</b><div class="ds-k-count mt-1">${rows.map(([t, hex, q]) => `<div><span class="ds-k-dot" style="background:${hex || "#ddd"}"></span>${esc(t)}<b>× ${q}</b></div>`).join("")}</div></div></div><div class="small mt-2">${notes.map((x) => `<div>${esc(x)}</div>`).join("")}</div>`;
+  out.innerHTML = `<div class="pt-sheet mt-2">${pic(K.svg(p, doc, S.parts), "完成示意圖")}<div>${it.doc ? "" : `<div class="small text-muted">範例訂單以商品範例示意。</div>`}<b>備料（每件）</b><div class="ds-k-count mt-1">${rows.map(([t, hex, q]) => `<div><span class="ds-k-dot" style="background:${hex || "#ddd"}"></span>${esc(t)}<b>${typeof q === "number" ? `× ${q}` : esc(q)}</b></div>`).join("")}</div></div></div><div class="small mt-2">${notes.map((x) => `<div>${esc(x)}</div>`).join("")}</div>`;
 }
 
 const PROD_TABS = [["admin-products", "商品"], ["admin-cats", "商品分類"]];
 const prodTabs = (on) => `<nav class="kama-subtabs" aria-label="產品">${PROD_TABS.map(([h, t]) => `<a class="kama-subtab ${on === h ? "active" : ""}" href="#${h}" ${on === h ? 'aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
 /** 各做法可調整的選項：[標題, 陣列, 有沒有顏色欄] */
-const optionGroups = (p) => ({ place: () => [["底色", p.cfg.colors, "hex"], ["立體配件", p.cfg.parts, "color"]], recolor: () => [["顏色與材質", p.cfg.materials, "hex"]], grid: () => [["尺寸", p.cfg.sizes, ""], ["顏色", p.cfg.palette, "hex"]], combo: () => p.cfg.steps.map((x) => [`步驟：${x.name}`, x.options, "hex"]) })[p.mode]?.() || [];
+const optionGroups = (p) => ({ stamp: () => [["尺寸", p.cfg.sizes, ""], ["握柄", p.cfg.handles, "hex"]], weave: () => [["尺寸", p.cfg.sizes, ""], ["線色", p.cfg.palette, "hex"]], place: () => [[p.cfg.colorLabel || "底色", p.cfg.colors, "hex"], ...(p.cfg.floors ? [["地板", p.cfg.floors, "hex"]] : []), [p.cfg.partLabel || "立體配件", p.cfg.parts, "color"]], recolor: () => [["顏色與材質", p.cfg.materials, "hex"]], grid: () => [["尺寸", p.cfg.sizes, ""], ["顏色", p.cfg.palette, "hex"]], combo: () => p.cfg.steps.map((x) => [`步驟：${x.name}`, x.options, "hex"]) })[p.mode]?.() || [];
 const optRow = (g, i, x, col) => `<div class="pt-opt">${col ? `<input type="color" class="form-control form-control-color" data-ox="${g}:${i}:${col}" value="${x[col]}" aria-label="${esc(x.name)}顏色">` : ""}<input class="form-control" data-ox="${g}:${i}:name" value="${esc(x.name)}" aria-label="名稱"><div class="input-group"><span class="input-group-text">加價</span><input class="form-control" type="number" min="0" data-ox="${g}:${i}:price" value="${x.price || 0}" aria-label="${esc(x.name)}加價"></div><label class="form-check m-0"><input type="checkbox" class="form-check-input" data-ox="${g}:${i}:active" ${x.active !== false ? "checked" : ""}> 開放</label></div>`;
-const optionsPanel = (p) => optionGroups(p).map(([t, list, col], g) => `<details class="pt-panel mt-3" ${g === 0 ? "open" : ""}><summary class="ds-h2 mb-0">${esc(t)}（${list.length}）</summary><div class="vstack gap-2 mt-2">${list.map((x, i) => optRow(g, i, x, col)).join("")}</div>${col === "hex" && p.mode !== "grid" ? `<button class="btn btn-sm btn-outline-primary mt-2" data-oadd="${g}">新增選項</button>` : ""}</details>`).join("");
+const optionsPanel = (p) => optionGroups(p).map(([t, list, col], g) => `<details class="pt-panel mt-3" ${g === 0 ? "open" : ""}><summary class="ds-h2 mb-0">${esc(t)}（${list.length}）</summary><div class="vstack gap-2 mt-2">${list.map((x, i) => optRow(g, i, x, col)).join("")}</div>${col === "hex" && !["grid", "weave"].includes(p.mode) ? `<button class="btn btn-sm btn-outline-primary mt-2" data-oadd="${g}">新增選項</button>` : ""}</details>`).join("");
 
 R["admin-cats"] = () => {
-  const rows = S.cats.map((c, i) => `<div class="pt-opt pt-cat"><div><input class="form-control" data-cx="${i}:name" value="${esc(c.name)}" aria-label="分類名稱"><div class="small text-muted mt-1">做法：${kindName(c.mode)}・${S.products.filter((p) => p.cat === c.id).length} 款商品</div></div><input class="form-control" data-cx="${i}:desc" value="${esc(c.desc)}" aria-label="${esc(c.name)}說明"><label class="form-check m-0"><input type="checkbox" class="form-check-input" data-cx="${i}:active" ${c.active ? "checked" : ""}> 顯示</label><div class="d-flex gap-1"><button class="btn btn-sm btn-outline-secondary" data-cup="${i}" ${i ? "" : "disabled"}>上移</button><button class="btn btn-sm btn-outline-secondary" data-cdn="${i}" ${i < S.cats.length - 1 ? "" : "disabled"}>下移</button></div></div>`).join("");
+  const rows = S.cats.map((c, i) => `<div class="pt-opt pt-cat"><div><input class="form-control" data-cx="${i}:name" value="${esc(c.name)}" aria-label="分類名稱"><div class="small text-muted mt-1">做法：${kindName(c.kind)}・${S.products.filter((p) => p.cat === c.id).length} 款商品</div></div><input class="form-control" data-cx="${i}:desc" value="${esc(c.desc)}" aria-label="${esc(c.name)}說明"><label class="form-check m-0"><input type="checkbox" class="form-check-input" data-cx="${i}:active" ${c.active ? "checked" : ""}> 顯示</label><div class="d-flex gap-1"><button class="btn btn-sm btn-outline-secondary" data-cup="${i}" ${i ? "" : "disabled"}>上移</button><button class="btn btn-sm btn-outline-secondary" data-cdn="${i}" ${i < S.cats.length - 1 ? "" : "disabled"}>下移</button></div></div>`).join("");
   show(frame("admin", "admin-products", "🔒 管理員 › 產品 › 商品分類", `${head("產品")}${prodTabs("admin-cats")}<div class="pt-panel"><h2 class="ds-h2">商品分類</h2><p class="ds-sub mb-3">分類的名稱、說明與順序，將同步顯示於購物頁面。</p><div class="vstack gap-2">${rows}</div><div class="ds-savebar mt-3"><button class="btn btn-primary" data-csave="1">儲存分類</button></div></div>
     <div class="pt-panel"><h2 class="ds-h2">新增分類</h2><div class="row g-2"><div class="col-md-5"><label class="form-label" for="nc-name">名稱</label><input class="form-control" id="nc-name" placeholder="例如：寵物用品"></div><div class="col-md-4"><label class="form-label" for="nc-mode">做法</label><select class="form-select" id="nc-mode">${KD.kinds.map((k) => `<option value="${k.id}">${k.name}</option>`).join("")}</select></div><div class="col-md-3 d-flex align-items-end"><button class="btn btn-outline-primary w-100" data-cnew="1">新增分類</button></div></div></div>`));
 };
@@ -446,7 +451,7 @@ document.addEventListener("click", (e) => {
   const d = e.target.dataset || {};
   if (d.csave) { readCats(); R["admin-cats"](); toast("已儲存；購物頁面已同步更新。"); }
   if (d.cup || d.cdn) { readCats(); const i = Number(d.cup || d.cdn), k = d.cup ? i - 1 : i + 1; [S.cats[i], S.cats[k]] = [S.cats[k], S.cats[i]]; R["admin-cats"](); }
-  if (d.cnew) { const name = $("#nc-name").value.trim(), mode = $("#nc-mode").value; if (!name) return toast("請填寫分類名稱。"); readCats(); S.cats.push({ id: nid("cat"), name, mode, desc: KD.kinds.find((k) => k.id === mode).desc, active: true }); R["admin-cats"](); toast("已新增分類；加入商品並上架後，將顯示於購物頁面。"); }
+  if (d.cnew) { const name = $("#nc-name").value.trim(), kind = $("#nc-mode").value; if (!name) return toast("請填寫分類名稱。"); readCats(); S.cats.push({ id: nid("cat"), name, kind, mode: KD.kinds.find((k) => k.id === kind).engine, desc: KD.kinds.find((k) => k.id === kind).desc, active: true }); R["admin-cats"](); toast("已新增分類；加入商品並上架後，將顯示於購物頁面。"); }
   if (d.oadd) { const p = product(S.adminProduct); readOptions(p); const [, list, col] = optionGroups(p)[d.oadd]; list.push({ ...K_clone(list.at(-1)), id: nid("o"), name: "新選項", price: 0, [col]: "#cccccc", active: true }); R["admin-products"](); view.querySelectorAll("details.pt-panel")[d.oadd].open = true; }
   if (d.newprod) { S.newProduct = true; R["admin-products"](); }
   if (d.ncancel) { S.newProduct = false; R["admin-products"](); }
@@ -464,11 +469,11 @@ R["admin-products"] = () => {
   const cur = product(S.adminProduct) || S.products.find((p) => p.active);
   S.adminProduct = cur.id;
   const left = `<div class="vstack gap-2">${S.cats.map((c) => { const l = S.products.filter((p) => p.cat === c.id); return `<details ${c.id === cur.cat ? "open" : ""}><summary class="fw-semibold py-1">${esc(c.name)}（${l.filter((p) => p.active).length} 上架／共 ${l.length}）</summary><div class="vstack gap-2 mt-1">${l.map((p) => `<button class="pt-line text-start ${p === cur && !S.newProduct ? "on" : ""}" data-aprod="${p.id}"><div class="flex-grow-1"><div class="ds-line-t">${esc(p.name)}</div><div class="small text-muted">${money(p.price)}・${p.vendors.length} 家廠商</div></div>${tag(p.active ? "success" : "secondary", p.active ? "上架" : "下架")}</button>`).join("") || `<div class="small text-muted">此分類尚無商品。</div>`}</div></details>`; }).join("")}</div>`;
-  if (S.newProduct) return show(frame("admin", "admin-products", "🔒 管理員 › 產品 › 新增商品", head("產品", "") + prodTabs("admin-products") + split(left, `<div class="pt-panel"><h2 class="ds-h2">新增商品</h2><p class="ds-sub mb-3">選擇一款既有商品作為範本，複製其做法、選項與價格後再修改。</p><div class="row g-2"><div class="col-md-6"><label class="form-label" for="np-base">範本</label><select class="form-select" id="np-base">${KD.kinds.map((k) => `<optgroup label="${k.name}">${S.products.filter((p) => p.mode === k.id).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</optgroup>`).join("")}</select></div><div class="col-md-6"><label class="form-label" for="np-name">商品名稱</label><input class="form-control" id="np-name" placeholder="例如：貓咪項圈"></div></div><div class="ds-savebar mt-3"><button class="btn btn-primary" data-ncreate="1">建立商品</button> <button class="btn btn-outline-secondary" data-ncancel="1">取消</button></div></div>`)));
+  if (S.newProduct) return show(frame("admin", "admin-products", "🔒 管理員 › 產品 › 新增商品", head("產品", "") + prodTabs("admin-products") + split(left, `<div class="pt-panel"><h2 class="ds-h2">新增商品</h2><p class="ds-sub mb-3">選擇一款既有商品作為範本，複製其做法、選項與價格後再修改。</p><div class="row g-2"><div class="col-md-6"><label class="form-label" for="np-base">範本</label><select class="form-select" id="np-base">${KD.kinds.map((k) => `<optgroup label="${k.name}">${S.products.filter((p) => p.kind === k.id).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</optgroup>`).join("")}</select></div><div class="col-md-6"><label class="form-label" for="np-name">商品名稱</label><input class="form-control" id="np-name" placeholder="例如：貓咪項圈"></div></div><div class="ds-savebar mt-3"><button class="btn btn-primary" data-ncreate="1">建立商品</button> <button class="btn btn-outline-secondary" data-ncancel="1">取消</button></div></div>`)));
   const pa = cur.views?.[0]?.printArea;
   const right = `<div class="pt-panel"><h2 class="ds-h2">基本資料</h2><div class="row g-2"><div class="col-md-8"><label class="form-label" for="pp-name">名稱</label><input class="form-control" id="pp-name" value="${esc(cur.name)}"></div>
     <div class="col-md-4"><label class="form-label" for="pp-price">底價（元）</label><input class="form-control" id="pp-price" type="number" value="${cur.price}"></div>
-    <div class="col-12"><label class="form-label" for="pp-cat">商品分類</label><select class="form-select mb-2" id="pp-cat">${S.cats.filter((c) => c.mode === cur.mode).map((c) => `<option value="${c.id}" ${c.id === cur.cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><label class="form-check"><input type="checkbox" class="form-check-input" id="pp-active" ${cur.active ? "checked" : ""}> 上架</label></div></div></div>
+    <div class="col-12"><label class="form-label" for="pp-cat">商品分類</label><select class="form-select mb-2" id="pp-cat">${S.cats.filter((c) => c.kind === cur.kind).map((c) => `<option value="${c.id}" ${c.id === cur.cat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><label class="form-check"><input type="checkbox" class="form-check-input" id="pp-active" ${cur.active ? "checked" : ""}> 上架</label></div></div></div>
   <div class="pt-panel mt-3"><h2 class="ds-h2">可製作的廠商</h2><div class="small text-muted mb-2">可複選；僅選一家時，訂單將自動指定該廠商。</div><div class="pt-chips">${S.vendors.map((v) => `<label class="pt-chip-in"><input type="checkbox" class="pp-ven" value="${v.id}" ${cur.vendors.includes(v.id) ? "checked" : ""}><span>${esc(v.name)}</span></label>`).join("")}</div></div>
   ${cur.mode === "print" ? `<div class="pt-panel mt-3"><h2 class="ds-h2">印刷範圍</h2><p class="ds-sub">${esc(cur.views[0].name)}；單位 mm，由白胚左上角起算。</p><div class="pt-two"><div class="row g-2 align-content-start">
       ${[["x", "印刷區左"], ["y", "印刷區上"], ["widthMm", "印刷區寬"], ["heightMm", "印刷區高"]].map(([k, t]) => `<div class="col-6"><label class="form-label" for="pa-${k}">${t}</label><input class="form-control pa" id="pa-${k}" data-k="${k}" type="number" value="${pa[k]}"></div>`).join("")}
@@ -588,7 +593,7 @@ R.vendor = () => {
     <div class="vstack gap-2">${mine.map((o) => `<button class="pt-line text-start ${o === cur ? "on" : ""}" data-vord="${o.id}"><div class="flex-grow-1"><div class="ds-line-t">${o.no}</div><div class="small text-muted">${o.at}</div></div>${badge(o.status)}</button>`).join("") || `<div class="pt-empty">目前沒有指定給此廠商的訂單。</div>`}</div>`;
   const step = cur && { paid: ["in_production", "回報開始製作"], in_production: ["shipped", "回報已出貨"] }[cur.status];
   const right = cur ? `<div class="pt-panel"><div class="d-flex justify-content-between"><h2 class="ds-h2">訂單 ${cur.no}</h2>${badge(cur.status)}</div><div><div class="small text-muted">出貨資料（僅顯示出貨所需項目）</div>${esc(cur.name)}・${esc(cur.phone)}<br>${SHIP[cur.ship]}：${esc(cur.store || cur.address)}</div></div>
-    <div class="pt-panel mt-3"><h3 class="ds-h3">製作項目</h3>${cur.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? `<img src="${i.thumb}" alt="">` : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${esc(i.variant)}</div><div class="mt-2">${product(i.pid).mode === "print" ? `<button class="btn btn-sm btn-outline-primary" data-print="${cur.id}:${n}">下載印刷檔</button>` : `<button class="btn btn-sm btn-outline-primary" data-asm="${cur.id}:${n}">檢視製作單</button>`}</div><div class="pt-out" id="out-${cur.id}-${n}"></div></div></div>`).join("")}</div>
+    <div class="pt-panel mt-3"><h3 class="ds-h3">製作項目</h3>${cur.items.map((i, n) => `<div class="pt-line align-items-start">${i.thumb ? pic(i.thumb) : ""}<div class="flex-grow-1"><b>${esc(i.name)} × ${i.qty}</b><div class="small text-muted">${esc(i.variant)}</div><div class="mt-2">${product(i.pid).mode === "print" ? `<button class="btn btn-sm btn-outline-primary" data-print="${cur.id}:${n}">下載印刷檔</button>` : `<button class="btn btn-sm btn-outline-primary" data-asm="${cur.id}:${n}">檢視製作單</button>`}</div><div class="pt-out" id="out-${cur.id}-${n}"></div></div></div>`).join("")}</div>
     ${step ? `<div class="pt-panel mt-3"><h3 class="ds-h3">回報進度</h3>${step[0] === "shipped" ? `<label class="form-label" for="trk">物流單號</label><input class="form-control mb-2" id="trk">` : ""}<button class="btn btn-primary" data-vstep="${cur.id}" data-to="${step[0]}">${step[1]}</button></div>` : ""}` : `<div class="pt-empty">請由左側選擇訂單。訂單於系統管理指定給此廠商後，將顯示於此。</div>`;
   show(frame("vendor", "vendor", `廠商後台 › ${esc(v.name)}`, head("待處理訂單", `${esc(v.name)}，共 ${mine.length} 筆。原型可切換廠商；正式版由各廠商以自己的帳號登入。`) + split(left, right)));
   $("#vv").onchange = (e) => { S.vendorView = e.target.value; S.vendorOrder = null; R.vendor(); };

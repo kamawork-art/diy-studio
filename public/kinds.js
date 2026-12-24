@@ -2,6 +2,8 @@
    做法：beads 串珠｜place 配件擺放｜recolor 選色選材質｜grid 格子圖案｜combo 材料組合。長度單位 mm、金額新台幣整數。 */
 (() => {
   "use strict";
+  /** 其他檔案（kinds-more.js）登記的圖形、底圖、組合圖與做法 */
+  const EXT = { arts: {}, bases: {}, combos: {}, modes: {} };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const f1 = (n) => Math.round(n * 10) / 10;
   const find = (list, id) => (list || []).find((x) => x.id === id);
@@ -34,6 +36,7 @@
     const hi = `<ellipse cx="-.32" cy="-.42" rx=".26" ry=".15" fill="#fff" opacity=".6" transform="rotate(-30 -.32 -.42)"/>`;
     const eyes = (y = 0) => circle(-0.3, y, 0.09, "#292524") + circle(0.3, y, 0.09, "#292524");
     const nose = (y) => `<path d="M-.14 ${y}q.14.16.28 0" fill="none" stroke="#292524" stroke-width=".07" stroke-linecap="round"/>`;
+    if (EXT.arts[k]) return EXT.arts[k](c, st, glyph);
     switch (k) {
       case "cube": return `<rect x="-.92" y="-.92" width="1.840" height="1.840" rx=".32" fill="${c}" ${st}/><rect x="-.7" y="-.76" width="1.400" height=".34" rx=".17" fill="#fff" opacity=".45"/>`;
       case "facet": return `<path d="M-.5-.95.5-.95.95-.35.95.35.5.95-.5.95-.95.35-.95-.35Z" fill="${c}" ${st}/><path d="M-.5-.95.5-.95.45-.35-.45-.35Z" fill="#fff" opacity=".5"/><path d="M-.45-.35.45-.35.45.4-.45.4Z" fill="#fff" opacity=".2"/><path d="M-.45.4.45.4.5.95-.5.95Z" fill="#000" opacity=".12"/>`;
@@ -143,7 +146,10 @@
   }
 
   // ───────── 配件擺放 ─────────
-  function baseArt(cfg, c) {
+  /** 擺上去的東西：一般配件，或買家自己打的字（i.g） */
+  const itemPart = (cfg, i) => (i.g ? { name: `字母「${i.g}」`, mm: cfg.text.mm, price: cfg.text.price, shape: "glyph", glyph: i.g, color: i.c || "#ffffff" } : find(cfg.parts, i.part));
+  function baseArt(cfg, c, doc) {
+    if (EXT.bases[cfg.base]) return EXT.bases[cfg.base](cfg, c, doc);
     const d = shade(c, -0.18), l = shade(c, 0.35);
     if (cfg.base === "phone") return `<rect x="6" y="4" width="76" height="156" rx="13" fill="${c}" stroke="${d}" stroke-width="1.200"/><path d="M12 22Q44 14 76 22M12 50Q44 40 76 52M12 80Q44 92 76 78M12 112Q44 102 76 114M12 140Q44 150 76 138" stroke="${l}" stroke-width="3.500" fill="none" stroke-linecap="round" opacity=".8"/><rect x="11" y="9" width="33" height="35" rx="8" fill="#292524"/>${circle(20, 18, 5.5, "#57534e") + circle(34, 27, 5.5, "#57534e") + circle(20, 35, 5.5, "#57534e")}`;
     if (cfg.base === "clog") return `<path d="M60 8C94 8 108 40 106 78 105 110 98 128 96 150 94 172 78 180 60 180S26 172 24 150C22 128 15 110 14 78 12 40 26 8 60 8Z" fill="${c}" stroke="${d}" stroke-width="1.500"/><path d="M26 118Q60 104 94 118L92 152Q60 168 28 152Z" fill="${shade(c, -0.3)}" opacity=".55"/><path d="M20 108Q60 92 100 108" fill="none" stroke="${d}" stroke-width="7" stroke-linecap="round"/>${cfg.snap.map((s) => circle(s.x, s.y, 4.2, shade(c, -0.42))).join("")}`;
@@ -152,13 +158,15 @@
   function placeSvg(cfg, doc, o = {}) {
     const c = find(cfg.colors, doc.color) || cfg.colors[0];
     const free = o.edit && cfg.snap ? cfg.snap.filter((s) => !doc.items.some((i) => i.x === s.x && i.y === s.y)).map((s) => circle(s.x, s.y, 5.5, "none", 'stroke="#2563eb" stroke-width=".8" stroke-dasharray="2 1.500"')).join("") : "";
-    const items = doc.items.map((i) => {
-      const p = find(cfg.parts, i.part);
+    // 房間：越靠下的越前面；地毯墊底
+    const order = cfg.horizon ? [...doc.items].sort((a, b) => { const k = (i) => { const p = itemPart(cfg, i); return p?.flat ? -1 : p?.wall ? 0 : i.y + (p?.mm || 0) / 2; }; return k(a) - k(b); }) : doc.items;
+    const items = order.map((i) => {
+      const p = itemPart(cfg, i);
       if (!p) return "";
       const r = p.mm / 2;
-      return `<g data-id="${i.id}" class="ds-bead"><g filter="url(#ds-sh)">${put(art(p.shape, p.color, p.glyph), i.x, i.y, r, i.rot || 0)}</g>${o.sel === i.id ? circle(i.x, i.y, r + 2, "none", 'stroke="#2563eb" stroke-width="1.200" stroke-dasharray="3 2"') : ""}</g>`;
+      return `<g data-id="${i.id}" class="ds-bead"><g filter="url(#ds-sh)">${put(i.flip ? `<g transform="scale(-1 1)">${art(p.shape, i.c || p.color, p.glyph)}</g>` : art(p.shape, i.c || p.color, p.glyph), i.x, i.y, r, i.rot || 0)}</g>${o.sel === i.id ? circle(i.x, i.y, r + 2, "none", 'stroke="#2563eb" stroke-width="1.200" stroke-dasharray="3 2"') : ""}</g>`;
     }).join("");
-    return svgWrap(cfg.w, cfg.h, `<defs><filter id="ds-sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".7" dy="1.100" stdDeviation=".7" flood-opacity=".35"/></filter></defs>` + baseArt(cfg, c.hex) + free + items, o.attrs);
+    return svgWrap(cfg.w, cfg.h, `<defs><filter id="ds-sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".7" dy="1.100" stdDeviation=".7" flood-opacity=".35"/></filter></defs>` + baseArt(cfg, c.hex, doc) + free + items, o.attrs);
   }
 
   // ───────── 選色選材質 ─────────
@@ -219,7 +227,8 @@
     const one = (id) => picks(cfg, doc, id)[0], many = (id) => picks(cfg, doc, id);
     const T = (x, y, s, t, c = "#44403c") => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${s}" font-weight="700" fill="${c}" font-family="${FONT}">${esc(t)}</text>`;
     let b = "";
-    if (cfg.art === "candle") {
+    if (EXT.combos[cfg.art]) b = EXT.combos[cfg.art]({ one, many, doc, T });
+    else if (cfg.art === "candle") {
       const v = one("cup"), wax = one("wax")?.hex || "#fdf6e3", vc = v?.hex || "#dbeafe", glass = !v || v.shape === "glass";
       const deco = many("deco"), spots = [[150, 150], [250, 152], [200, 164], [176, 138], [226, 138]];
       b = `<ellipse cx="200" cy="348" rx="120" ry="14" fill="#000" opacity=".08"/>`;
@@ -251,18 +260,21 @@
   // ───────── 對外：畫圖、算價、製作單 ─────────
   const byOf = (parts) => { const m = new Map((parts || []).map((p) => [p.id, p])); return (id) => m.get(id); };
   function svg(p, doc, parts, o) {
+    if (EXT.modes[p.mode]) return EXT.modes[p.mode].svg(p.cfg, doc, o || {});
     if (p.mode === "beads") return beadsSvg(p.cfg, doc, byOf(parts), o);
     return { place: placeSvg, recolor: recolorSvg, grid: gridSvg, combo: comboSvg }[p.mode](p.cfg, doc, o);
   }
   function empty(p) {
     const c = p.cfg;
+    if (EXT.modes[p.mode]) return EXT.modes[p.mode].empty(c);
     if (p.mode === "beads") return { mode: "beads", cordId: "", claspId: "", wristMm: c.defaultMm || 160, slots: [], ...(layoutOf(c) === "earrings" ? { same: true, slotsR: [] } : {}), ...(c.maxLoops > 1 ? { loops: 1 } : {}) };
-    if (p.mode === "place") return { mode: "place", color: c.colors[0].id, items: [] };
+    if (p.mode === "place") return { mode: "place", color: c.colors[0].id, ...(c.floors ? { floor: c.floors[0].id } : {}), items: [] };
     if (p.mode === "recolor") return { mode: "recolor", parts: Object.fromEntries(c.areas.map((a) => [a.id, a.def])), text: "" };
     if (p.mode === "grid") return { mode: "grid", size: c.sizes[0].n, cells: gridNew(c.sizes[0].n) };
     return { mode: "combo", pick: Object.fromEntries(c.steps.map((s) => [s.id, []])), text: "" };
   }
   function price(p, doc, parts) {
+    if (EXT.modes[p.mode]) return { beads: null, ...EXT.modes[p.mode].price(p.cfg, doc, p.price) };
     const c = p.cfg, issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     let unit = p.price, beads = null;
     const cm = (n) => `${(n / 10).toFixed(1)} 公分`;
@@ -284,13 +296,15 @@
       });
     } else if (p.mode === "place") {
       unit += find(c.colors, doc.color)?.price || 0;
-      for (const i of doc.items) unit += find(c.parts, i.part)?.price || 0;
+      unit += find(c.floors, doc.floor)?.price || 0;
+      for (const i of doc.items) unit += itemPart(c, i)?.price || 0;
       if (!doc.items.length) err("尚未放上任何配件。", "empty");
       if (doc.items.length > c.max) err(`最多放置 ${c.max} 個配件。`);
       const a = c.area;
       if (!c.snap) for (const i of doc.items) {
-        const q = find(c.parts, i.part), r = (q?.mm || 0) / 2;
-        if (i.x - r < a.x - 2 || i.y - r < a.y - 2 || i.x + r > a.x + a.w + 2 || i.y + r > a.y + a.h + 2) err(`「${q?.name}」超出可放置範圍，請往內移。`);
+        const q = itemPart(c, i), r = (q?.mm || 0) / 2;
+        // 有牆面與地板的場景，位置由設計器限制在合理範圍
+        if (!c.horizon && (i.x - r < a.x - 2 || i.y - r < a.y - 2 || i.x + r > a.x + a.w + 2 || i.y + r > a.y + a.h + 2)) err(`「${q?.name}」超出可放置範圍，請往內移。`);
         for (const z of c.zones || []) if (i.x + r > z.x + 1 && i.x - r < z.x + z.w - 1 && i.y + r > z.y + 1 && i.y - r < z.y + z.h - 1) err(`「${q?.name}」遮住${z.name}，請移開。`);
       }
     } else if (p.mode === "recolor") {
@@ -312,6 +326,7 @@
   }
   /** 給廠商的製作單：備料清單＋說明 */
   function sheet(p, doc, parts) {
+    if (EXT.modes[p.mode]) return EXT.modes[p.mode].sheet(p.cfg, doc);
     const c = p.cfg, rows = [], notes = [];
     const count = (list) => { const m = new Map(); list.filter(Boolean).forEach((x) => m.set(x, (m.get(x) || 0) + 1)); return m; };
     if (p.mode === "beads") {
@@ -320,9 +335,10 @@
       notes.unshift(`${c.measure || "手圍"} ${doc.wristMm / 10} 公分${loopsOf(c, doc) > 1 ? `，${loopsOf(c, doc)} 圈` : ""}；線材 ${by(doc.cordId)?.name || "—"}；扣頭 ${by(doc.claspId)?.name || "—"}`);
       count(strandsOf(c, doc).flat().map((x) => by(x.beadId))).forEach((n, x) => rows.push([x.name, x.color, n]));
     } else if (p.mode === "place") {
-      notes.push(`底色：${find(c.colors, doc.color)?.name}`);
-      doc.items.forEach((i, n) => notes.push(`${n + 1}. ${find(c.parts, i.part)?.name}：距左 ${f1(i.x)} mm、距上 ${f1(i.y)} mm、旋轉 ${Math.round(i.rot || 0)}°`));
-      count(doc.items.map((i) => find(c.parts, i.part))).forEach((n, x) => rows.push([x.name, x.color, n]));
+      notes.push(`${c.colorLabel || "底色"}：${find(c.colors, doc.color)?.name}${c.floors ? `；地板：${find(c.floors, doc.floor)?.name}` : ""}`);
+      doc.items.forEach((i, n) => notes.push(`${n + 1}. ${itemPart(c, i)?.name}：距左 ${f1(i.x)} mm、距上 ${f1(i.y)} mm、旋轉 ${Math.round(i.rot || 0)}°`));
+      count(doc.items.filter((i) => !i.g).map((i) => find(c.parts, i.part))).forEach((n, x) => rows.push([x.name, x.color, n]));
+      const gl = new Map(); doc.items.filter((i) => i.g).forEach((i) => gl.set(`${i.g}|${i.c}`, (gl.get(`${i.g}|${i.c}`) || 0) + 1)); gl.forEach((n, k) => rows.push([`字母「${k.split("|")[0]}」`, k.split("|")[1], n]));
     } else if (p.mode === "recolor") {
       c.areas.forEach((a) => { const m = find(c.materials, doc.parts[a.id]); rows.push([`${a.name}：${m?.name}`, m?.hex, 1]); });
       if (doc.text) notes.push(`${c.textLabel || "刻字"}：${doc.text}`);
@@ -336,5 +352,5 @@
     }
     return { rows, notes };
   }
-  window.DSKinds = { esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
+  window.DSKinds = { EXT, P, circle, petals, put, svgWrap, itemPart, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
 })();

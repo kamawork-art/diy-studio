@@ -99,6 +99,11 @@ window.__dsMountPrint = () => {
 
   // ───────── 視角分頁 ─────────
   function renderViewTabs() {
+    if (views.length > 4) {
+      const n = (v) => doc.views.find((x) => x.viewId === v.id).layers.length;
+      $(".ds-ed-views").innerHTML = `<button type="button" class="ds-mini" data-i="${viewIdx - 1}" ${viewIdx ? "" : "disabled"}>上一頁</button><select class="form-select form-select-sm" aria-label="選擇頁面">${views.map((v, i) => `<option value="${i}" ${i === viewIdx ? "selected" : ""}>${esc(v.name)}${n(v) ? " ✓" : ""}</option>`).join("")}</select><button type="button" class="ds-mini" data-i="${viewIdx + 1}" ${viewIdx < views.length - 1 ? "" : "disabled"}>下一頁</button>`;
+      return;
+    }
     $(".ds-ed-views").innerHTML = views
       .map((v, i) => {
         const n = doc.views.find((x) => x.viewId === v.id).layers.length;
@@ -106,9 +111,10 @@ window.__dsMountPrint = () => {
       })
       .join("");
   }
+  $(".ds-ed-views").addEventListener("change", (e) => goView(Number(e.target.value)));
   $(".ds-ed-views").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-i]");
-    if (!b) return;
+    const b = e.target.closest("button[data-i]");
+    if (!b || b.disabled) return;
     goView(Number(b.dataset.i));
   });
   function goView(i) {

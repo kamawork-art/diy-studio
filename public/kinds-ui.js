@@ -138,19 +138,21 @@
     const boot = bootOf(), cfg = boot.config, doc = docOf(boot, "place"), p = { mode: "place", cfg };
     let sel = null, cat = "";
     const cur = () => doc.items.find((i) => i.id === sel);
-    const part = (id) => K.find(cfg.parts, id);
+    const part = (i) => (typeof i === "string" ? K.find(cfg.parts, i) : K.itemPart(cfg, i));
+    let glyph = "", gColor = cfg.text?.colors[0].hex;
     const uid = () => "i" + Math.random().toString(36).slice(2, 9);
     const freeSnap = (from) => cfg.snap.filter((s) => !doc.items.some((i) => i !== from && i.x === s.x && i.y === s.y));
     const near = (list, x, y) => list.reduce((b, s) => (!b || Math.hypot(s.x - x, s.y - y) < Math.hypot(b.x - x, b.y - y) ? s : b), null);
-    const inside = (i) => { const r = part(i.part).mm / 2, a = cfg.area; i.x = Math.min(a.x + a.w - r, Math.max(a.x + r, i.x)); i.y = Math.min(a.y + a.h - r, Math.max(a.y + r, i.y)); };
+    const band = (q) => { const r = q.mm / 2, a = cfg.area; return !cfg.horizon ? [a.y + r, a.y + a.h - r] : q.wall ? [a.y + r, cfg.horizon - r * 0.7] : [Math.max(a.y + r, cfg.horizon + 6 - r), a.y + a.h - r * (q.flat ? 0.5 : 1)]; };
+    const inside = (i) => { const q = part(i), r = q.mm / 2, a = cfg.area, [y0, y1] = band(q); const m = cfg.horizon ? r * 0.6 : r; i.x = Math.min(a.x + a.w - m, Math.max(a.x + m, i.x)); i.y = Math.min(y1, Math.max(y0, i.y)); };
     const hitZone = (x, y, r) => (cfg.zones || []).some((z) => x + r > z.x && x - r < z.x + z.w && y + r > z.y && y - r < z.y + z.h);
     /** 新配件放在最空的地方，不會疊在一起 */
-    function spot(r) {
-      const a = cfg.area;
-      let best = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, bd = -Infinity;
-      for (let y = a.y + r; y <= a.y + a.h - r; y += 4) for (let x = a.x + r; x <= a.x + a.w - r; x += 4) {
+    function spot(q) {
+      const a = cfg.area, r = q.mm / 2, [y0, y1] = band(q);
+      let best = { x: a.x + a.w / 2, y: (y0 + y1) / 2 }, bd = -Infinity;
+      for (let y = y0; y <= y1; y += 4) for (let x = a.x + r; x <= a.x + a.w - r; x += 4) {
         if (hitZone(x, y, r)) continue;
-        const d = Math.min(...doc.items.map((i) => Math.hypot(i.x - x, i.y - y) - part(i.part).mm / 2 - r), 6) - Math.hypot(x - a.x - a.w / 2, y - a.y - a.h / 2) / 60;
+        const d = Math.min(...doc.items.map((i) => Math.hypot(i.x - x, i.y - y) - part(i).mm / 2 - r), 6) - Math.hypot(x - a.x - a.w / 2, y - a.y - a.h / 2) / 60;
         if (d > bd) { bd = d; best = { x, y }; }
       }
       return best;
@@ -158,14 +160,16 @@
     const sh = DSShell({
       boot, doc,
       hint: cfg.snap ? "拖曳鞋扣可換到其他洞；點選後可旋轉或刪除。" : "拖曳可移動配件；點選後可旋轉、複製、調整前後或刪除。",
-      keep: (d) => ({ color: d.color }),
+      keep: (d) => ({ color: d.color, ...(d.floor ? { floor: d.floor } : {}) }),
       onReplace: () => (sel = null),
-      acts: () => { const s = cur(); return mini("rotL", "左轉", !s) + mini("rotR", "右轉", !s) + (cfg.snap ? "" : mini("dup", "複製", !s) + mini("front", "移到最上", !s)) + mini("del", "刪除", !s, true); },
+      acts: () => { const s = cur(); return (cfg.horizon ? mini("flip", "左右翻轉", !s) : mini("rotL", "左轉", !s) + mini("rotR", "右轉", !s)) + (cfg.snap ? "" : mini("dup", "複製", !s) + mini("front", "移到最上", !s)) + mini("del", "刪除", !s, true); },
       stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, sel, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' }); },
-      under: () => { const s = cur(); return `<div class="small text-muted text-center">${s ? `已選取：${esc(part(s.part).name)}` : `已放 ${doc.items.length}／${cfg.max} 個配件`}</div>`; },
-      tabs: () => [["parts", "配件"], ["color", "底色"], ["idea", "範例"]],
+      under: () => { const s = cur(); return `<div class="small text-muted text-center">${s ? `已選取：${esc(part(s).name)}` : `已放 ${doc.items.length}／${cfg.max} 個配件`}</div>`; },
+      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ["parts", cfg.partLabel || "配件"], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
       panel(t) {
         if (t === "color") return grid(cfg.colors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.color === c.id)).join(""));
+        if (t === "floor") return grid(cfg.floors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.floor === c.id)).join(""));
+        if (t === "text") return `<form class="k-glyph"><label class="form-label" for="k-text">輸入文字（中文、英文、數字皆可，每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div><div class="form-text">自動排成一列，之後每個字都能單獨移動與換色。</div></form><div class="form-label mt-2">文字顏色</div><div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === (cur()?.g ? cur().c : gColor) ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
         if (t === "idea") return `<p class="ds-sub mb-2">套用範例後，可再增減與移動配件。</p>${act("sample", "套用範例", "btn-outline-primary")} ${act("random", "隨機擺放")}`;
         const list = open(cfg.parts), cs = [...new Set(list.map((x) => x.category))];
         if (!cs.includes(cat)) cat = cs[0];
@@ -173,6 +177,7 @@
       },
       onPick(id) {
         if (sh.tab === "color") { doc.color = id; return sh.commit(); }
+        if (sh.tab === "floor") { doc.floor = id; return sh.commit(); }
         add(id);
         sh.commit();
       },
@@ -187,22 +192,39 @@
           return sh.commit();
         }
         const s = cur();
+        if (a.startsWith("gcol:")) { gColor = a.slice(5); if (s?.g) { s.c = gColor; return sh.commit(); } return sh.side(); }
         if (!s) return;
+        if (a === "flip") s.flip = !s.flip;
         if (a === "rotL") s.rot = ((s.rot || 0) - 15) % 360;
         if (a === "rotR") s.rot = ((s.rot || 0) + 15) % 360;
         if (a === "del") { doc.items = doc.items.filter((i) => i !== s); sel = null; }
         if (a === "front") doc.items = [...doc.items.filter((i) => i !== s), s];
-        if (a === "dup" && doc.items.length < cfg.max) { const n = { ...s, id: uid(), ...spot(part(s.part).mm / 2) }; doc.items.push(n); sel = n.id; }
+        if (a === "dup" && doc.items.length < cfg.max) { const n = { ...s, id: uid(), ...spot(part(s)) }; doc.items.push(n); sel = n.id; }
         sh.commit();
       },
     });
     function add(id) {
       if (doc.items.length >= cfg.max || (cfg.snap && !freeSnap().length)) return sh.status(cfg.snap ? "所有的洞都已扣上鞋扣，請先刪除一個。" : `最多放置 ${cfg.max} 個配件。`);
-      const r = part(id).mm / 2, at = cfg.snap ? freeSnap()[0] : spot(r);
+      const at = cfg.snap ? freeSnap()[0] : spot(part(id));
       const n = { id: uid(), part: id, x: at.x, y: at.y, rot: 0 };
       doc.items.push(n);
       sel = n.id;
     }
+    // 文字排成一列置中；放不下就換行
+    sh.root.addEventListener("submit", (e) => {
+      if (!e.target.matches(".k-glyph")) return;
+      e.preventDefault();
+      glyph = e.target.querySelector("input").value.trim();
+      const chars = [...glyph.replace(/\s+/g, "")];
+      if (!chars.length) return sh.status("請先輸入文字。");
+      doc.items = doc.items.filter((i) => !i.g);
+      if (doc.items.length + chars.length > cfg.max) { sh.status(`最多放置 ${cfg.max} 個，請減少字數。`); return sh.commit(); }
+      const a = cfg.area, m = cfg.text.mm, fitN = Math.max(1, Math.floor(a.w / (m * 0.96))), rows = Math.ceil(chars.length / fitN), per = Math.ceil(chars.length / rows); // 每列字數平均
+      chars.forEach((g, i) => { const r = Math.floor(i / per), n = Math.min(per, chars.length - r * per), step = Math.min(m * 1.05, a.w / n); doc.items.push({ id: uid(), g, c: gColor, x: a.x + a.w / 2 + ((i % per) - (n - 1) / 2) * step, y: a.y + a.h / 2 + (r - (rows - 1) / 2) * m * 1.1, rot: 0 }); });
+      doc.items.filter((i) => i.g).forEach(inside);
+      sel = null;
+      sh.commit();
+    }, sh.sig);
     // 拖曳
     let drag = null;
     const st = sh.$(".ds-k-stage");
@@ -210,6 +232,7 @@
       const g = e.target.closest("[data-id]"), svg = st.querySelector("svg");
       sel = g ? g.dataset.id : null;
       const s = cur();
+      if (s?.g && sh.tab === "text") sh.side();
       if (s) { const q = point(svg, e); drag = { dx: s.x - q.x, dy: s.y - q.y, x: s.x, y: s.y }; st.setPointerCapture(e.pointerId); }
       sh.stage();
     }, sh.sig);
@@ -432,7 +455,7 @@
         if (t === "_text") return `<label class="form-label" for="k-text">${esc(cfg.textLabel)}（最多 ${cfg.textMax} 字）</label><input class="form-control" id="k-text" maxlength="${cfg.textMax}" value="${esc(doc.text)}" placeholder="例如：生日快樂"><div class="form-text">不需要請留空。</div>${nav}`;
         const s = steps[i], g = got(s.id);
         const rule = s.type === "one" ? "選擇一項。" : s.type === "many" ? `可複選${s.min ? `，至少 ${s.min} 項` : ""}，最多 ${s.max} 項。` : `可重複選擇${s.min ? `，至少 ${s.min} 個` : ""}，最多 ${s.max} 個；已選 ${g.length} 個。`;
-        return `<p class="ds-sub mb-2">${rule}</p>${grid(open(s.options).map((o) => { const n = g.filter((x) => x === o.id).length; const c = cell(o.id, o.shape && K.icon && !["glass", "tin", "pot", "wood", "jar", "bar", "bag", "card"].includes(o.shape) ? K.icon(o.shape, o.hex) : dot(o.hex), o.name, plus(o.price), n > 0); return s.type === "count" ? `<div class="ds-k-qty">${c}${n ? `<div><button type="button" class="ds-mini" data-act="less:${o.id}" aria-label="減少${esc(o.name)}">減少</button><b>${n}</b></div>` : ""}</div>` : c; }).join(""))}${nav}`;
+        return `<p class="ds-sub mb-2">${rule}</p>${(cfg.preview ? (h) => `<div class="ds-k-big">${grid(h)}</div>` : grid)(open(s.options).map((o) => { const n = g.filter((x) => x === o.id).length; const c = cell(o.id, cfg.preview ? K.svg(p, { ...doc, text: "", pick: { ...Object.fromEntries(steps.map((x) => [x.id, [x.options[0].id]])), ...Object.fromEntries(Object.entries(doc.pick).filter(([, v]) => v.length)), [s.id]: [o.id] } }) : o.shape && K.icon && !["glass", "tin", "pot", "wood", "jar", "bar", "bag", "card"].includes(o.shape) && !o.shape.startsWith("_") ? K.icon(o.shape, o.hex) : dot(o.hex), o.name, plus(o.price), n > 0); return s.type === "count" ? `<div class="ds-k-qty">${c}${n ? `<div><button type="button" class="ds-mini" data-act="less:${o.id}" aria-label="減少${esc(o.name)}">減少</button><b>${n}</b></div>` : ""}</div>` : c; }).join(""))}${nav}`;
       },
       onPick(id) {
         const s = steps.find((x) => x.id === sh.tab), g = got(s.id);
@@ -454,6 +477,77 @@
     });
     sh.root.addEventListener("input", (e) => { if (e.target.id === "k-text") { doc.text = e.target.value.slice(0, cfg.textMax); sh.stage(); } }, sh.sig);
     sh.root.addEventListener("change", (e) => e.target.id === "k-text" && sh.commit(), sh.sig);
+    sh.start();
+  };
+
+  // ───────── 刻字印章 ─────────
+  mount.stamp = () => {
+    const boot = bootOf(), cfg = boot.config, doc = docOf(boot, "stamp"), p = { mode: "stamp", cfg };
+    const FN = { sans: "黑體", serif: "明體", round: "圓體", hand: "楷體", abril: "Abril", pacifico: "Pacifico" }, FR = { none: "無框", single: "單框", double: "雙框", soft: "圓角框", dash: "虛線框" };
+    const IC = { none: "不使用", paw: "腳印", cat: "貓咪", bone: "骨頭", heart: "愛心", star: "星星", flower: "花朵", leaf: "葉子", book: "書本", moon: "月亮", mountain: "山", cloud: "雲朵" };
+    const chip = (key, v, on, t) => `<button type="button" class="ds-chip-link ${on ? "on" : ""}" data-act="${key}:${v}" aria-pressed="${on}">${t}</button>`;
+    const sh = DSShell({
+      boot, doc,
+      hint: "上方為蓋印後的樣子，下方為印章本體。",
+      acts: () => mini("sample", "套用範例"),
+      stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="印章預覽"' }); },
+      tabs: () => [["text", "文字"], ["style", "字體與外框"], ["icon", "圖案"], ["size", "尺寸"], ["body", "墨色與握柄"]],
+      panel(t) {
+        if (t === "text") return `<label class="form-label" for="k-text">文字（最多 ${cfg.maxText} 字，可換行）</label><textarea class="form-control" id="k-text" rows="2" maxlength="${cfg.maxText + 2}" placeholder="${esc(cfg.ph)}">${esc(doc.text)}</textarea>
+          <label class="form-label mt-2" for="k-sub">下方小字（選填）</label><input class="form-control" id="k-sub" maxlength="16" value="${esc(doc.sub)}" placeholder="${esc(cfg.subPh || "例如：2027")}">
+          <div class="form-label mt-2">排列</div><div class="kama-chips">${chip("dir", "h", doc.dir !== "v", "橫排")}${chip("dir", "v", doc.dir === "v", "直排（由右至左）")}</div>
+          ${cfg.shape === "square" ? `<div class="form-label mt-2">結尾</div><div class="kama-chips">${chip("seal", "", !doc.seal, "不加字")}${chip("seal", "1", !!doc.seal, "加上「印」字")}</div>` : ""}`;
+        if (t === "style") return `<div class="form-label">字體</div><div class="ds-fonts">${cfg.fonts.map((f) => `<button type="button" class="ds-font ${doc.font === f ? "on" : ""}" data-act="font:${f}" aria-pressed="${doc.font === f}"><span style="font-family:${window.DSDraw ? esc(DSDraw.fontCss(f)) : "inherit"}">${esc((doc.text || "").replace(/\n/g, "").slice(0, 5) || "藏書章")}</span><small>${FN[f]}</small></button>`).join("")}</div><div class="form-label mt-3">外框</div><div class="kama-chips">${cfg.frames.map((f) => chip("frame", f, doc.frame === f, FR[f])).join("")}</div><div class="form-label mt-3">刻法</div><div class="kama-chips">${chip("inv", "", !doc.inv, "陽刻（字有顏色）")}${chip("inv", "1", !!doc.inv, "陰刻（底有顏色）")}</div>`;
+        if (t === "icon") return grid(cfg.icons.map((k) => cell(k, k === "none" ? "—" : `<svg viewBox="-1.200 -1.200 2.400 2.400" fill="#44403c" color="#44403c" aria-hidden="true">${K.MONO[k]}</svg>`, IC[k], "不加價", doc.icon === k)).join(""));
+        if (t === "size") return grid(cfg.sizes.map((z) => cell(z.id, `<b>${z.w}</b>`, `${z.w} × ${z.h} mm`, plus(z.price), doc.size === z.id)).join("")) + `<div class="small text-muted mt-2">字數較多時，請選擇較大的尺寸。</div>`;
+        return `<div class="form-label">墨色</div><div class="kama-chips">${cfg.inks.map((i) => chip("ink", i.id, doc.ink === i.id, `<span class="ds-k-dot" style="background:${i.hex}"></span> ${esc(i.name)}`)).join("")}</div><div class="form-label mt-3">握柄</div>${grid(open(cfg.handles).map((h) => cell(h.id, dot(h.hex), h.name, plus(h.price), doc.handle === h.id)).join(""))}`;
+      },
+      onPick(id) { doc[{ icon: "icon", size: "size", body: "handle" }[sh.tab]] = id; sh.commit(); },
+      onAct(a) {
+        const [k, v] = a.split(":");
+        if (k === "sample") sh.replace(boot.sample);
+        else doc[k] = k === "inv" || k === "seal" ? v === "1" : v;
+        sh.commit();
+      },
+    });
+    sh.root.addEventListener("input", (e) => { const k = { "k-text": "text", "k-sub": "sub" }[e.target.id]; if (k) { doc[k] = e.target.value; sh.stage(); } }, sh.sig);
+    sh.root.addEventListener("change", (e) => (e.target.id === "k-text" || e.target.id === "k-sub") && sh.commit(), sh.sig);
+    sh.start();
+  };
+
+  // ───────── 編織圖樣 ─────────
+  mount.weave = () => {
+    const boot = bootOf(), cfg = boot.config, doc = docOf(boot, "weave"), p = { mode: "weave", cfg };
+    let at = 0;
+    const on = () => cfg.palette.map((_, i) => i).filter((i) => cfg.palette[i].active !== false);
+    const sh = DSShell({
+      boot, doc,
+      hint: "先點選一個線色，再從色盤挑選要換成的顏色。",
+      onReplace: () => (at = 0),
+      acts: () => mini("random", "隨機配色") + mini("sample", "套用範例"),
+      stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="編織預覽"' }); },
+      under: () => `<div class="ds-k-yarn" role="group" aria-label="線色順序">${doc.colors.map((c, i) => `<button type="button" class="ds-sw ${i === at ? "on" : ""}" style="background:${cfg.palette[c].hex}" data-act="at:${i}" aria-label="第 ${i + 1} 色 ${esc(cfg.palette[c].name)}" aria-pressed="${i === at}"></button>`).join("")}${mini("add", "加一色", doc.colors.length >= cfg.maxColors)}${mini("less", "減一色", doc.colors.length <= 2)}</div>`,
+      tabs: () => [["color", "線色"], ["pattern", "織法"], ["size", "尺寸"]],
+      panel(t) {
+        if (t === "color") return `<div class="mb-2">第 ${at + 1} 色：<b>${esc(cfg.palette[doc.colors[at]].name)}</b></div><div class="ds-sws">${on().map((i) => `<button type="button" class="ds-sw ${i === doc.colors[at] ? "on" : ""}" style="background:${cfg.palette[i].hex}" data-pick="${i}" aria-label="${esc(cfg.palette[i].name)}" title="${esc(cfg.palette[i].name)}"></button>`).join("")}</div><div class="ds-btns mt-3">${act("left", "此色往前移")}${act("right", "此色往後移")}</div><div class="small text-muted mt-2">含 ${cfg.free} 色，每多一色加 ${cfg.colorPrice} 元。</div>`;
+        if (t === "pattern") return grid(cfg.patterns.map((k) => cell(k, K.svg({ mode: "weave", cfg: { ...cfg, cols: Math.min(cfg.cols, 20), rows: 9, art: "mat" } }, { ...doc, pattern: k }), K.PAT[k][0], "", doc.pattern === k)).join("")) + `<div class="ds-range"><label for="k-scale">圖樣大小</label><output>${doc.scale}</output><input type="range" class="form-range" id="k-scale" min="1" max="5" value="${doc.scale}"></div>`;
+        return grid(cfg.sizes.map((z) => cell(z.id, `<b>${esc(z.short)}</b>`, z.name, plus(z.price), doc.size === z.id)).join(""));
+      },
+      onPick(v) { if (sh.tab === "color") doc.colors[at] = Number(v); else doc[sh.tab] = v; sh.commit(); },
+      onAct(a) {
+        const c = doc.colors;
+        if (a.startsWith("at:")) { at = Number(a.slice(3)); if (sh.tab !== "color") sh.setTab("color"); sh.stage(); return sh.side(); }
+        if (a === "add") { c.splice(at + 1, 0, on().find((i) => !c.includes(i)) ?? 0); at++; }
+        if (a === "less") { c.splice(at, 1); at = Math.min(at, c.length - 1); }
+        const d = { left: -1, right: 1 }[a];
+        if (d && c[at + d] !== undefined) { [c[at], c[at + d]] = [c[at + d], c[at]]; at += d; }
+        if (a === "random") { const q = on().sort(() => Math.random() - 0.5); doc.colors = c.map((_, i) => q[i % q.length]); }
+        if (a === "sample") sh.replace(boot.sample);
+        sh.commit();
+      },
+    });
+    sh.root.addEventListener("input", (e) => { if (e.target.id === "k-scale") { doc.scale = Number(e.target.value); e.target.previousElementSibling.textContent = doc.scale; sh.stage(); } }, sh.sig);
+    sh.root.addEventListener("change", (e) => e.target.id === "k-scale" && sh.commit(), sh.sig);
     sh.start();
   };
 })();
