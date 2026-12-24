@@ -379,5 +379,5 @@
     }
     return { rows, notes };
   }
-  window.DSKinds = { EXT, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
+  window.DSKinds = { EXT, imgArt, urlOf, P, circle, petals, put, svgWrap, itemPart, imgPrice, CUTS, photoZone, PHOTO_PRICE, dark, f1, esc, shade, icon, art, svg, empty, price, sheet, beadPlaces: (cfg, doc, parts) => beadPlaces(cfg, doc, byOf(parts)), strandsOf, beadShape, layoutOf, quantize, gridNew, find, LAYOUT, dataUrl: (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` };
 })();

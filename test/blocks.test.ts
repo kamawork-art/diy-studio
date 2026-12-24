@@ -1,0 +1,51 @@
+/** 積木商品：算價、必填與上限、上架檢查、製作單 */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const win: any = {};
+for (const f of ["kinds.js", "blocks.js"]) new Function("window", "document", readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8"))(win, {});
+const mode = win.DSKinds.EXT.modes.custom;
+const make = () => ({
+  widthMm: 100, heightMm: 200, img: { id: "f1", w: 500, h: 1000 },
+  lib: { colors: [{ id: "c1", name: "白", hex: "#ffffff", price: 0, active: true }, { id: "c2", name: "金", hex: "#c9992b", price: 30, active: true }], parts: [{ id: "p1", name: "掛勾", mm: 20, price: 45, color: "#cccccc", shape: "round", category: "掛勾", active: true }] },
+  blocks: [
+    { id: "b1", type: "color", name: "顏色", colors: ["c1", "c2"], img: null },
+    { id: "b2", type: "engrave", name: "刻字", box: { x: 10, y: 10, w: 50, h: 10 }, max: 4, fonts: ["sans"], colors: ["c1"], price: 50, required: true, ph: "" },
+    { id: "b3", type: "place", name: "掛勾", box: { x: 0, y: 100, w: 100, h: 50 }, parts: ["p1"], max: 2, snap: null, required: true },
+    { id: "b4", type: "option", name: "容量", opts: [{ id: "o1", name: "小", price: 0 }, { id: "o2", name: "大", price: 80 }] },
+  ] as any[],
+});
+
+test("積木商品：預設選第一項，必填未完成不能下單", () => {
+  const cfg = make(), doc = mode.empty(cfg), r = mode.price(cfg, doc, 100);
+  assert.equal(r.price, 100);
+  assert.equal(r.issues.filter((i: any) => i.level === "error").length, 2);
+});
+test("積木商品：各積木的加價會加總；材料庫改價，所有商品一起變", () => {
+  const cfg = make(), doc = mode.empty(cfg);
+  Object.assign(doc.pick, { b1: "c2", b4: "o2" });
+  doc.text.b2 = { t: "Coco" };
+  doc.items.push({ id: "i1", b: "b3", part: "p1", x: 30, y: 120 }, { id: "i2", b: "b3", part: "p1", x: 60, y: 120 });
+  const r = mode.price(cfg, doc, 100);
+  assert.deepEqual([r.price, r.issues.length], [100 + 30 + 80 + 50 + 90, 0]);
+  cfg.lib.parts[0]!.price = 50;
+  assert.equal(mode.price(cfg, doc, 100).price, 360);
+  const s = mode.sheet(cfg, doc);
+  assert.ok(s.rows.some((x: any) => x[0] === "掛勾" && x[2] === 2));
+  assert.ok(s.notes.some((x: string) => x.includes("Coco")));
+});
+test("積木商品：超過字數與數量上限會擋下", () => {
+  const cfg = make(), doc = mode.empty(cfg);
+  doc.text.b2 = { t: "太長的文字" };
+  for (let i = 0; i < 3; i++) doc.items.push({ id: `i${i}`, b: "b3", part: "p1", x: 30, y: 120 });
+  assert.equal(mode.price(cfg, doc, 100).issues.filter((i: any) => i.level === "error").length, 2);
+});
+test("積木商品：設定不完整不能上架；買家輸入的文字會跳脫", () => {
+  const cfg = make();
+  assert.deepEqual(win.DSBlocks.problems(cfg), []);
+  cfg.blocks[0]!.colors = []; cfg.blocks[2]!.parts = []; cfg.blocks[3]!.opts = [];
+  assert.equal(win.DSBlocks.problems(cfg).length, 3);
+  const ok = make(), doc = mode.empty(ok); doc.text.b2 = { t: "<b>&" };
+  assert.ok(mode.svg(ok, doc).includes("&lt;b&gt;&amp;"));
+});
