@@ -339,3 +339,4 @@ span.ds-line-img { display: block; overflow: hidden; }
 .ds-blocked, .ds-blocked:hover, .ds-blocked:focus { background: #e7e5e4 !important; border-color: #d6d3d1 !important; color: #57534e !important; box-shadow: none !important; }
 .ds-bead-note { padding: .4rem .6rem; border-radius: var(--kama-radius-sm); background: var(--kama-primary-subtle); color: var(--kama-primary-text); }
 .kama-auth-card > .kama-logo { margin-inline: auto; }
+.kama-auth-card > .kama-logo + .alert { margin-top: 1rem; }

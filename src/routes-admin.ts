@@ -3,7 +3,7 @@ import type { Hono, Context } from "hono";
 import { B, cleanCustomConfig, cleanCustomDoc, customProblems, customSvg, FONT_IDS, loadLib, saveLibItem, storedConfig, type CustomConfig, type Lib, type LibItem } from "./blocks.js";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { adminConfigured, adminMissing, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, guestId, SETTINGS_TABS, startAdmin, VERSION } from "./web.js";
+import { adminConfigured, adminMissing, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordHints, passwordOk, guestId, SETTINGS_TABS, startAdmin, VERSION } from "./web.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
@@ -79,10 +79,10 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return L.render(c, {
       title: "系統管理登入",
       area: "auth",
-      error: c.req.query("e") === "locked" ? "密碼錯誤次數過多，請於 15 分鐘後再試。" : c.req.query("e") ? "管理密碼不正確，請重新輸入。" : null,
+      error: c.req.query("e") === "locked" ? "密碼錯誤次數過多，請於 15 分鐘後再試。" : c.req.query("e") ? "管理密碼不正確。請按「顯示」確認輸入內容，並留意大小寫。" : null,
       body: configured
         ? `<h1 class="ds-h1">🔒 系統管理</h1><p class="ds-sub">測試期間尚未串接會員登入，請以管理密碼登入系統管理與廠商後台。</p>
-          <form method="post" action="/admin/login" class="vstack gap-2 mt-3"><label class="form-label mb-0" for="adm-pw">管理密碼</label><input type="password" class="form-control" id="adm-pw" name="password" autocomplete="current-password" required>
+          <form method="post" action="/admin/login" class="vstack gap-2 mt-3"><label class="form-label mb-0" for="adm-pw">管理密碼</label><div class="input-group"><input type="password" class="form-control" id="adm-pw" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="button" class="btn btn-outline-secondary" data-peek="adm-pw" aria-pressed="false" style="flex:none;width:auto;min-width:4rem">顯示</button></div>
           <button class="btn btn-primary">登入</button></form>`
         : `<h1 class="ds-h1">🔒 系統管理尚未啟用</h1><p class="small">下列設定須於 Vercel 專案 diy-studio 的環境變數修正：</p>
           <ul class="small">${adminMissing(app.env).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
@@ -98,7 +98,10 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const ok = passwordOk(app.env, String(form.password ?? ""));
     await app.db.query("INSERT INTO ds_login_attempts (ip, ok) VALUES ($1, $2)", [ip, ok]);
     await app.db.query("DELETE FROM ds_login_attempts WHERE at < now() - interval '1 day'");
-    if (!ok) return c.redirect("/admin/login?e=1", 303);
+    if (!ok) {
+      console.warn(JSON.stringify({ level: "warn", msg: "管理密碼不符", ...passwordHints(app.env, String(form.password ?? "")) }));
+      return c.redirect("/admin/login?e=1", 303);
+    }
     startAdmin(c, app.env);
     return c.redirect("/admin", 303);
   });

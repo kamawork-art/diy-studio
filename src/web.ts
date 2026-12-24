@@ -5,7 +5,7 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.9.2";
+export const VERSION = "0.9.3";
 
 export const L = createLayout({
   name: "DIY 工作室",
@@ -118,11 +118,12 @@ function sign(secret: string, payload: string) {
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
+/** 比對前先整理：前後空白與換行去掉、全形英數轉半形（貼上時最常多出來的東西；中間的內容不動） */
+export const tidyPassword = (v: string | undefined) => (v ?? "").normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
 /** 哪些設定還不合格（只說名稱與原因，不透露內容；都合格才會開放登入） */
-export const adminMissing = (env: NodeJS.ProcessEnv | Record<string, string | undefined>): string[] => ([["ADMIN_PASSWORD", 12], ["SESSION_SECRET", 32]] as const).flatMap(([k, n]) => { const v = env[k]; return !v ? [`${k}：尚未設定`] : v.length < n ? [`${k}：長度不足，須至少 ${n} 個字元`] : []; });
-export function adminConfigured(env: Record<string, string | undefined>) {
-  return Boolean(env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 12 && env.SESSION_SECRET && env.SESSION_SECRET.length >= 32);
-}
+export const adminMissing = (env: NodeJS.ProcessEnv | Record<string, string | undefined>): string[] =>
+  ([["ADMIN_PASSWORD", 12, tidyPassword(env.ADMIN_PASSWORD)], ["SESSION_SECRET", 32, env.SESSION_SECRET ?? ""]] as const).flatMap(([k, n, v]) => (!v ? [`${k}：尚未設定`] : v.length < n ? [`${k}：長度不足，須至少 ${n} 個字元`] : []));
+export const adminConfigured = (env: Record<string, string | undefined>) => adminMissing(env).length === 0;
 
 export function readAdmin(c: Context, env: Record<string, string | undefined>): boolean {
   if (!adminConfigured(env)) return false;
@@ -147,7 +148,13 @@ export function endAdmin(c: Context) {
   deleteCookie(c, ADMIN_COOKIE, { path: "/" });
 }
 export function passwordOk(env: Record<string, string | undefined>, given: string): boolean {
-  return adminConfigured(env) && timingSafeEqual(given, env.ADMIN_PASSWORD!);
+  return adminConfigured(env) && timingSafeEqual(tidyPassword(given), tidyPassword(env.ADMIN_PASSWORD));
+}
+
+/** 密碼不符時給伺服器紀錄用的線索：只有是與否，不含密碼內容與長度 */
+export function passwordHints(env: Record<string, string | undefined>, given: string) {
+  const a = tidyPassword(env.ADMIN_PASSWORD), b = tidyPassword(given);
+  return { sameLength: a.length === b.length, caseOnly: a.toLowerCase() === b.toLowerCase(), storedQuoted: /^(["'`]).*\1$/.test(a), storedHasName: /^ADMIN_PASSWORD\s*[=:]/i.test(a), storedInnerSpace: /\s/.test(a), givenInnerSpace: /\s/.test(b) };
 }
 
 /** 不是 GET／HEAD 的請求一律檢查同站（規範第十節第 15 點） */

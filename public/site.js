@@ -67,3 +67,15 @@
     true,
   );
 })();
+
+/* 密碼欄的「顯示／隱藏」 */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-peek]");
+  const i = b && document.getElementById(b.dataset.peek);
+  if (!i) return;
+  const show = i.type === "password";
+  i.type = show ? "text" : "password";
+  b.textContent = show ? "隱藏" : "顯示";
+  b.setAttribute("aria-pressed", String(show));
+  i.focus();
+});
