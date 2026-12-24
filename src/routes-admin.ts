@@ -1,7 +1,7 @@
 import type { Hono, Context } from "hono";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { adminConfigured, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, SETTINGS_TABS, startAdmin } from "./web.js";
+import { adminConfigured, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordOk, guestId, SETTINGS_TABS, startAdmin } from "./web.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
@@ -25,6 +25,7 @@ import {
 import { getProduct, listParts, listProducts, listStickers, setSetting, shippingRules, shopInfo, DEFAULT_SHOP, type ShopInfo } from "./shop.js";
 import { SAMPLE_STICKERS } from "./sample-stickers.js";
 import { cleanBeadsConfig, cleanPrintConfig, DEFAULT_BEADS_CONFIG, DEFAULT_TOTE_CONFIG, type PrintConfig, type BeadsConfig } from "./product.js";
+import { AI_MODEL, AI_SIZES, AI_STYLES, aiSettings, TWD_PER_USD, type AiSettings, type AiSize } from "./ai-image.js";
 import { assemblyFor, generatePrintFiles } from "./fulfil.js";
 import { cleanOutput, DEFAULT_OUTPUT } from "./render.js";
 
@@ -754,7 +755,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return c.redirect(`/admin/vendors?id=${vid}&ok=${encodeURIComponent("已儲存")}`, 303);
   });
 
-  // ───────── 設定（頁內分頁：運費與付款｜商店與條款｜廠商｜外部服務｜操作紀錄） ─────────
+  // ───────── 設定（頁內分頁：運費與付款｜商店與條款｜廠商｜AI 生圖｜外部服務｜操作紀錄） ─────────
   const settingsPage = (c: Context, path: string, crumb: string, body: string) =>
     adminPage(c, {
       title: `設定：${crumb}`,
@@ -809,11 +810,69 @@ export function mountAdmin(web: Hono<any>, app: App) {
       `<div class="ds-form-narrow"><p class="ds-sub">外部服務的金鑰須於 Vercel 專案 diy-studio 的環境變數設定，設定後重新部署即生效。</p><div class="ds-list">
         ${row("綠界金流", Boolean(app.ecpay), app.ecpay ? (app.ecpay.stage ? "測試環境" : "正式環境") : "尚未設定", app.ecpay ? "付款將前往綠界付款頁面。" : "未設定時，付款由後台確認。須設定 <code>ECPAY_MERCHANT_ID</code>、<code>ECPAY_HASH_KEY</code>、<code>ECPAY_HASH_IV</code>；<code>ECPAY_STAGE=false</code> 時為正式環境。")}
         ${row("綠界電子地圖（選擇門市）", Boolean(app.ecpay), app.ecpay ? "已啟用" : "尚未啟用", app.ecpay ? "買家可於地圖選擇取貨門市。" : "與綠界金流一併啟用；未啟用時由買家自行填寫門市。")}
+        ${row("AI 生圖（Google Gemini）", app.ai.configured, app.ai.configured ? "金鑰已設定" : "尚未設定", app.ai.configured ? `開關與每日上限請至<a href="/admin/settings/ai">AI 生圖</a>調整。` : "須設定 <code>GEMINI_API_KEY</code>，且該 Google 專案須已啟用付費。")}
         ${row("圖片儲存", Boolean(app.env.BLOB_READ_WRITE_TOKEN), app.env.BLOB_READ_WRITE_TOKEN ? "Vercel Blob" : "資料庫（測試用）", app.env.BLOB_READ_WRITE_TOKEN ? "圖片儲存於 Vercel Blob。" : "正式使用前，請於 Vercel 建立 Blob 儲存並連結至本專案。")}
         ${row("付款逾期自動取消", Boolean(app.env.CRON_SECRET), app.env.CRON_SECRET ? "已啟用" : "尚未啟用", "須設定 <code>CRON_SECRET</code>，每小時檢查一次。")}
         ${row("電子發票", false, "尚未提供", "第一版僅預留欄位，上線前須與會計師確認。")}
       </div></div>`,
     );
+  });
+
+  // AI 生圖：開關、尺寸、上限、本月用量、試產
+  web.get("/admin/settings/ai", async (c) => {
+    const [s, u] = await Promise.all([aiSettings(app.db), app.ai.usage()]);
+    const twd = (usd: number) => `約 ${money(Math.ceil(usd * TWD_PER_USD))}`;
+    const num = (name: string, label: string, v: number, max: number, hint: string) =>
+      `<div class="col-6"><label class="form-label" for="ai-${name}">${label}</label><div class="input-group"><input class="form-control" id="ai-${name}" type="number" name="${name}" value="${v}" min="0" max="${max}"><span class="input-group-text">張</span></div><div class="form-text">${hint}</div></div>`;
+    const test = c.req.query("test");
+    return settingsPage(
+      c,
+      "/admin/settings/ai",
+      "AI 生圖",
+      `<div class="ds-form-narrow vstack gap-3">
+      ${c.req.query("err") ? `<div class="alert alert-danger mb-0" role="alert">${esc(c.req.query("err")!)}</div>` : ""}
+      ${app.ai.configured ? "" : `<div class="alert alert-warning mb-0">尚未設定金鑰。請於 Vercel 專案 diy-studio 新增環境變數 <code>GEMINI_API_KEY</code> 並重新部署；該 Google 專案須已啟用付費，此型號沒有免費額度。</div>`}
+      <form method="post" action="/admin/settings/ai" class="vstack gap-3">
+        <div class="ds-panel"><h2 class="ds-h2">開放狀態</h2><label class="form-check"><input class="form-check-input" type="checkbox" name="enabled" value="1" ${s.enabled ? "checked" : ""}> 開放買家使用 AI 生圖</label><div class="form-text">每產生一張圖片，Google 即向您收費。型號：${AI_MODEL}。</div>
+          <label class="form-label mt-3" for="ai-size">圖片尺寸</label><select class="form-select" id="ai-size" name="size">${(Object.keys(AI_SIZES) as AiSize[]).map((k) => `<option value="${k}" ${k === s.size ? "selected" : ""}>${AI_SIZES[k].label}（每張約 NT$ ${(AI_SIZES[k].usd * TWD_PER_USD).toFixed(1)}）</option>`).join("")}</select><div class="form-text">印製寬度超過 15 公分的商品，建議使用 2048 像素。</div></div>
+        <div class="ds-panel"><h2 class="ds-h2">使用上限</h2><div class="row g-3">
+          ${num("guestDaily", "每位訪客每日", s.guestDaily, 100, "以瀏覽器識別")}${num("ipDaily", "同一網路每日", s.ipDaily, 1000, "防止清除紀錄後重複使用")}
+          ${num("siteDaily", "全站每日", s.siteDaily, 10000, "達上限後當日停止")}${num("siteMonthly", "全站每月", s.siteMonthly, 100000, `最多花費${twd(s.siteMonthly * AI_SIZES[s.size].usd)}`)}
+        </div></div>
+        <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存 AI 生圖設定</button></div></form>
+      <div class="ds-panel"><h2 class="ds-h2">本月用量</h2><div class="ds-list">
+        <div class="ds-line"><span class="flex-grow-1">本日／本月張數</span><b>${u.today}／${u.month}</b></div>
+        <div class="ds-line"><span class="flex-grow-1">本月估計費用</span><b>${twd(u.usd)}</b></div>
+        <div class="ds-line"><span class="flex-grow-1">內容遭拒／產生失敗</span><b>${u.blocked}／${u.failed}</b></div></div>
+        <div class="form-text">以官方單價與 1 美元約 ${TWD_PER_USD} 元估算，實際金額以 Google 帳單為準。</div></div>
+      <form method="post" action="/admin/settings/ai/test" class="ds-panel"><h2 class="ds-h2">試產一張</h2><p class="ds-sub">未開放時亦可試產，會實際計費。</p>
+        ${test && /^[A-Za-z0-9_-]{1,64}$/.test(test) ? `<img src="/files/${test}" alt="試產結果" class="ds-ai-test">` : ""}
+        <label class="form-label" for="ai-text">描述</label><input class="form-control mb-2" id="ai-text" name="text" maxlength="200" required placeholder="例如：戴草帽的柴犬在吃西瓜">
+        <label class="form-label" for="ai-style">風格</label><select class="form-select mb-3" id="ai-style" name="style">${AI_STYLES.map((x) => `<option value="${x.id}">${x.name}</option>`).join("")}</select>
+        <button class="btn btn-outline-primary" data-busy="產生中，約需 10 至 60 秒…" ${app.ai.configured ? "" : "disabled"}>試產一張（約 NT$ ${(AI_SIZES[s.size].usd * TWD_PER_USD).toFixed(1)}）</button></form></div>`,
+    );
+  });
+
+  web.post("/admin/settings/ai", async (c) => {
+    const f = await c.req.parseBody();
+    const before = await aiSettings(app.db);
+    const s: AiSettings = {
+      enabled: f.enabled === "1",
+      size: f.size === "1K" ? "1K" : "2K",
+      guestDaily: int(f.guestDaily, 0, 100, before.guestDaily),
+      ipDaily: int(f.ipDaily, 0, 1000, before.ipDaily),
+      siteDaily: int(f.siteDaily, 0, 10000, before.siteDaily),
+      siteMonthly: int(f.siteMonthly, 0, 100000, before.siteMonthly),
+    };
+    await setSetting(app.db, "ai_image", s);
+    await app.audit.record({ actor, action: "修改設定", entity: { type: "setting", id: "ai_image", label: "AI 生圖" }, before, after: s });
+    return c.redirect(`/admin/settings/ai?ok=${encodeURIComponent("已儲存")}`, 303);
+  });
+
+  web.post("/admin/settings/ai/test", async (c) => {
+    const f = await c.req.parseBody();
+    const r = await app.ai.generate({ owner: guestId(c), ip: clientIp(c), text: str(f.text, 200), style: str(f.style, 20), transparent: true, admin: true });
+    return c.redirect(r.ok ? `/admin/settings/ai?test=${r.id}&ok=${encodeURIComponent("已產生試產圖片")}` : `/admin/settings/ai?err=${encodeURIComponent(r.message)}`, 303);
   });
 
   web.post("/admin/settings", async (c) => {

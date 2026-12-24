@@ -78,7 +78,7 @@ const tag = (tone, text) => `<span class="ds-badge ds-badge-${tone}"><span class
 const badge = (st) => tag(STATUS[st][1], STATUS[st][0]);
 const ic = (n) => `<span class="kama-i kama-i-${n}" aria-hidden="true"></span>`;
 const head = (title, sub, actions) => `<div class="ds-head"><div class="ds-head-main"><h1 class="ds-h1">${title}</h1>${sub ? `<p class="ds-sub">${sub}</p>` : ""}</div>${actions ? `<div class="ds-head-actions">${actions}</div>` : ""}</div>`;
-const SET_TABS = [["admin-settings", "運費與付款"], ["admin-vendors", "廠商"], ["admin-services", "外部服務"]];
+const SET_TABS = [["admin-settings", "運費與付款"], ["admin-vendors", "廠商"], ["admin-ai", "AI 生圖"], ["admin-services", "外部服務"]];
 const setTabs = (on) => `<nav class="kama-subtabs" aria-label="設定">${SET_TABS.map(([h, t]) => `<a class="kama-subtab ${on === h ? "active" : ""}" href="#${h}" ${on === h ? 'aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
 const ask = (text, ok, danger) => window.dsAsk(text, ok, danger);
 const product = (id) => S.products.find((p) => p.id === id);
@@ -140,6 +140,8 @@ function priceOf(p, doc, variantId) {
   return { price: unit, issues, beads: { lengthMm: Math.round(len * 10) / 10, targetMinMm: min, targetMaxMm: max } };
 }
 
+const AI_STYLES = /*__AI_STYLES__*/ [];
+let aiLeft = 5;
 // ───────── 假後端：設計器呼叫的 fetch 在這裡回答 ─────────
 const realFetch = window.fetch.bind(window);
 const reply = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
@@ -153,6 +155,13 @@ window.fetch = async (url, init = {}) => {
     files.set(id, URL.createObjectURL(file));
     const bmp = await createImageBitmap(file);
     return reply({ id, width: bmp.width, height: bmp.height, url: files.get(id) });
+  }
+  // AI 生圖：原型不呼叫 AI，等 1.5 秒後給一張範例貼圖
+  if (u.pathname === "/api/ai-image") {
+    await new Promise((r) => setTimeout(r, 1500));
+    if (aiLeft <= 0) return reply({ error: "您今日的 AI 生圖次數已用完，請於明日再試。", left: 0 }, 429);
+    const i = aiLeft-- % STICKERS.length, x = STICKERS[i];
+    return reply({ id: `stk-${i}`, width: x.w, height: x.h, left: aiLeft });
   }
   if (u.pathname === "/api/letters") {
     const text = (u.searchParams.get("text") || "").toUpperCase(), ids = [], missing = [];
@@ -256,7 +265,7 @@ R.design = () => {
     doc: d.doc,
     config: p.mode === "print" ? { views, editor: { allowUpload: true, fonts: FONTS, filters: ["grayscale", "sepia", "brightness", "contrast", "saturation"], maxUploadMb: 4 } } : p.cfg,
     parts: S.parts.filter((x) => x.active).map((x) => ({ ...x, soldOut: x.stock === 0 })),
-    stickers: S.stickers.filter((x) => x.active), shapes: SHAPES, templates: TEMPLATES,
+    stickers: S.stickers.filter((x) => x.active), shapes: SHAPES, templates: TEMPLATES, ai: { styles: AI_STYLES, left: aiLeft, demo: true },
   };
   (p.mode === "print" ? window.__dsMountPrint : window.__dsMountBeads)();
 };
@@ -536,6 +545,7 @@ document.addEventListener("click", (e) => {
 });
 
 R["admin-settings"] = () => show(frame("admin", "admin-settings", "🔒 管理員 › 設定 › 運費與付款", `${head("設定")}${setTabs("admin-settings")}<div class="ds-form-narrow"><div class="pt-panel"><h2 class="ds-h2">運費</h2>${Object.entries(SHIP).map(([k, t]) => `<div class="d-flex align-items-center gap-2 mb-2"><label class="flex-grow-1" for="sh-${k}">${t}</label><div class="input-group" style="max-width:12rem"><input class="form-control" id="sh-${k}" data-k="${k}" type="number" value="${S.ship[k]}"><span class="input-group-text">元</span></div></div>`).join("")}<button class="btn btn-primary mt-2" id="sh-save">儲存運費</button></div></div>`));
+R["admin-ai"] = () => show(frame("admin", "admin-settings", "🔒 管理員 › 設定 › AI 生圖", `${head("設定")}${setTabs("admin-ai")}<div class="ds-form-narrow vstack gap-2"><p class="ds-sub">以下為正式版的設定項目；原型不會實際連線，亦不會計費。</p>${[["開放買家使用", "預設關閉"], ["每張費用（2048 像素）", "約 NT$ 1.6"], ["每位訪客每日", "5 張"], ["全站每日", "50 張"], ["全站每月", "300 張，最多約 NT$ 484"]].map(([a, b]) => `<div class="pt-line"><span class="flex-grow-1">${a}</span><b>${b}</b></div>`).join("")}<div class="form-text">使用 Google Gemini API，金鑰由管理員於 Vercel 設定。</div></div>`));
 R["admin-services"] = () => { const row = (n, st, how) => `<div class="pt-line align-items-start"><div class="flex-grow-1"><div class="ds-line-t">${n}</div><div class="small text-muted">${how}</div></div>${tag("secondary", st)}</div>`; show(frame("admin", "admin-settings", "🔒 管理員 › 設定 › 外部服務", `${head("設定")}${setTabs("admin-services")}<div class="ds-form-narrow vstack gap-2"><p class="ds-sub">以下為正式版的外部服務；原型不會實際連線。</p>${row("綠界金流與門市地圖", "尚未設定", "設定金鑰後啟用；未設定時，付款由後台確認。")}${row("圖片儲存", "尚未設定", "正式版使用 Vercel Blob。")}${row("電子發票", "尚未提供", "第一版僅預留欄位，上線前須與會計師確認。")}${row("Email 通知", "尚未提供", "尚未串接。")}</div>`)); };
 document.addEventListener("click", (e) => { if (e.target.id !== "sh-save") return; for (const k of Object.keys(SHIP)) S.ship[k] = Math.max(0, Number($(`#sh-${k}`).value) || 0); toast("已儲存；結帳頁將套用新的運費。"); });
 

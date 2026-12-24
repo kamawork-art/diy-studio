@@ -2,7 +2,7 @@ import type { Hono, Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { esc, guestId, money, shopPage, badge, fmtTime, pageHead } from "./web.js";
+import { clientIp, esc, guestId, money, shopPage, badge, fmtTime, pageHead } from "./web.js";
 import { sniffImage } from "./vendor/kama-photo/index.js";
 import { newId, sha256, timingSafeEqual } from "./vendor/kama-core/index.js";
 import { cleanBeadDesign, cleanPrintDesign, SHAPES, TEMPLATES, textToLetterBeads, type Design } from "../shared/diy-customizer/src/index.js";
@@ -150,6 +150,7 @@ export function mountShop(web: Hono<any>, app: App) {
       boot.config = cleanPrintConfig(p.config);
       boot.shapes = SHAPES;
       boot.templates = TEMPLATES;
+      boot.ai = cleanPrintConfig(p.config).editor.allowUpload ? await app.ai.forGuest(guestId(c), clientIp(c)) : null;
       boot.stickers = (await listStickers(app.db, true)).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
     }
     else {
@@ -217,6 +218,17 @@ export function mountShop(web: Hono<any>, app: App) {
     } catch {
       return json(c, { error: "無法讀取此圖片，請改用其他圖片。" }, 400);
     }
+  });
+
+  // ───────── AI 生圖 ─────────
+  web.post("/api/ai-image", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const owner = guestId(c);
+    const ip = clientIp(c);
+    const r = await app.ai.generate({ owner, ip, text: String(body?.text ?? ""), style: String(body?.style ?? ""), transparent: body?.transparent !== false });
+    const left = (await app.ai.forGuest(owner, ip))?.left ?? 0;
+    if (!r.ok) return json(c, { error: r.message, reason: r.reason, left }, r.reason.startsWith("quota") || r.reason === "busy" ? 429 : r.reason === "provider" ? 502 : r.reason === "off" ? 503 : 400);
+    return json(c, { id: r.id, width: r.width, height: r.height, url: `/files/${r.id}`, left });
   });
 
   // ───────── 檔案 ─────────
@@ -723,6 +735,7 @@ export function mountShop(web: Hono<any>, app: App) {
       <div class="alert alert-warning small">本頁為測試版草稿，正式販售前須經律師確認。</div>
       <p>本站僅蒐集寄送與聯絡所需之資料：收件人姓名、手機號碼、Email、取貨門市或地址。無須註冊帳號，亦不儲存密碼。</p>
       <p>您上傳的圖片僅用於製作您的訂單；收件資料僅提供出貨所需之部分予負責製作與出貨的工廠。付款由綠界處理，本站不會取得您的信用卡號。</p>
+      <p>使用 AI 生圖時，您輸入的描述將傳送至 Google（Gemini API）產生圖片；本站不保存描述內容，僅記錄使用次數。請勿於描述中填寫個人資料。</p>
       <p>本裝置將儲存一組隨機代號（cookie），用於保存您的設計、購物車與訂單。未下單的草稿與上傳圖片將定期清除。</p>
       <p>如需查詢、更正或刪除您的資料，請聯絡客服。</p></div>`,
     }),

@@ -9,6 +9,7 @@ import { mountVendor } from "./routes-vendor.js";
 import { renderPreview } from "./render.js";
 import { cleanBeadDesign, cleanPrintDesign } from "../shared/diy-customizer/src/index.js";
 import type { Product } from "./shop.js";
+import { createAiImage, type AiImage } from "./ai-image.js";
 import type { PrintConfig } from "./product.js";
 import { createAudit, sqlAuditStore, type Audit } from "./vendor/kama-audit/index.js";
 
@@ -18,11 +19,12 @@ export interface App {
   env: Record<string, string | undefined>;
   ecpay: EcpayConfig | null;
   audit: Audit;
+  ai: AiImage;
   baseUrl(c: Context): string;
   preview(p: Product, doc: unknown): Promise<Buffer>;
 }
 
-export function createApp(env: Record<string, string | undefined>, dbArg?: Db) {
+export function createApp(env: Record<string, string | undefined>, dbArg?: Db, fetcher?: typeof fetch) {
   const db: Db = dbArg ?? createDb(env.DATABASE_URL ?? env.POSTGRES_URL ?? "");
   const storage = createStorage(db, env);
   const audit = createAudit({
@@ -44,6 +46,7 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db) {
     env,
     ecpay: ecpayConfigFromEnv(env),
     audit,
+    ai: createAiImage(db, storage, env, fetcher),
     baseUrl: (c) => (env.PUBLIC_BASE_URL ?? new URL(c.req.url).origin).replace(/\/$/, ""),
     async preview(p, doc) {
       const load = async (id: string) => (await storage.load(id))?.data ?? null;

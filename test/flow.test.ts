@@ -101,7 +101,7 @@ test("完整流程", { skip }, async () => {
   const bracelet = (await db.query("SELECT id FROM ds_products WHERE slug = 'bead-bracelet'")).rows[0]!.id;
   // 帆布袋兩家都能做、串珠只有乙
   await db.query("INSERT INTO ds_product_vendors VALUES ($1,$2),($1,$3),($4,$3)", [tote, vPrint, vBead, bracelet]);
-  for (const p of ["/admin/products", `/admin/products/${tote}`, `/admin/products/${bracelet}`, "/admin/beads", "/admin/stickers", "/admin/vendors", "/admin/settings", "/admin/settings/shop", "/admin/settings/services", "/admin/audit", "/vendor", `/admin/products/${tote}?tab=design`, `/admin/products/${bracelet}?tab=design`, `/admin/products/${tote}?tab=variants`]) {
+  for (const p of ["/admin/products", `/admin/products/${tote}`, `/admin/products/${bracelet}`, "/admin/beads", "/admin/stickers", "/admin/vendors", "/admin/settings", "/admin/settings/shop", "/admin/settings/ai", "/admin/settings/services", "/admin/audit", "/vendor", `/admin/products/${tote}?tab=design`, `/admin/products/${bracelet}?tab=design`, `/admin/products/${tote}?tab=variants`]) {
     assert.equal((await req(admin, p)).status, 200, p);
   }
   // 0.3.0：產品與設定分段儲存，存一段不會動到另一段

@@ -62,6 +62,7 @@ window.__dsMountPrint = () => {
     fx: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 17v4M17 19h4",
     dup: "M9 9h11v11H9zM5 15H4V4h11v1",
     undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+    ai: "M4 20l10-10M12.500 8.500l3 3M17 3l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1zM6 4l.7 1.800L8.500 6.500l-1.800.7L6 9l-.7-1.800L3.500 6.500l1.800-.7z",
     redo: "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
     zoom: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4M11 8v6M8 11h6",
   };
@@ -709,6 +710,7 @@ window.__dsMountPrint = () => {
       if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
       onClick(e, dlg, paint);
     });
+    dlg.repaint = paint;
     dlg.addEventListener("close", () => dlg.remove());
     document.body.appendChild(dlg);
     paint();
@@ -815,6 +817,81 @@ window.__dsMountPrint = () => {
       commit(s);
       status(slot ? "已套用版型，請放入照片。" : "已套用版型，點選文字即可修改。");
     }, { per: small() ? 6 : 14, hint: "套用後，文字、顏色與位置皆可修改；灰色區塊為照片位置。", after: paintThumb });
+
+  // ───────── AI 生圖 ─────────
+  // 產生中關掉視窗也不會白費：結果留在 made，重新開啟就看得到
+  const ai = { text: "", style: boot.ai?.styles[0]?.id, clear: true, busy: false, err: "", made: [], dlg: null, paint: null };
+  function openAi() {
+    const keep = () => {
+      const t = ai.dlg?.querySelector("textarea");
+      if (t) ai.text = t.value;
+    };
+    const chip = (k, v, on, t) => `<button type="button" class="ds-chip-link ${on ? "on" : ""}" data-ai-${k}="${v}" aria-pressed="${on}">${t}</button>`;
+    ai.dlg = openDialog(
+      "AI 生圖",
+      () => {
+        const left = boot.ai.left;
+        return `<form class="ds-ai"><label class="form-label" for="ds-ai-t">想要什麼圖案？</label>
+          <textarea class="form-control" id="ds-ai-t" rows="2" maxlength="200" placeholder="例如：戴草帽的柴犬在吃西瓜">${esc(ai.text)}</textarea>
+          <div class="ds-ai-l">風格</div><div class="kama-chips">${boot.ai.styles.map((s) => chip("style", s.id, s.id === ai.style, esc(s.name))).join("")}</div>
+          <div class="ds-ai-l">背景</div><div class="kama-chips">${chip("bg", "1", ai.clear, "透明背景")}${chip("bg", "", !ai.clear, "完整畫面")}</div>
+          <button class="btn btn-primary w-100 mt-3" ${ai.busy || left <= 0 ? "disabled" : ""}>${ai.busy ? `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> 產生中，約需 10 至 60 秒…` : `產生圖片（今日尚餘 ${left} 次）`}</button>
+          <div class="small text-danger mt-2" role="alert">${esc(ai.err)}</div>
+          ${ai.made.length ? `<div class="ds-ai-l">產生的圖片，點選即可加入設計</div><div class="ds-ai-made">${ai.made.map((m, i) => `<button type="button" class="ds-stk-item" data-ai-add="${i}"><img src="${esc(fileUrl(m.id))}" alt="第 ${ai.made.length - i} 張"><span>加入設計</span></button>`).join("")}</div>` : ""}
+          <div class="small text-muted mt-2">${boot.ai.demo ? "原型以範例圖片示意，不會實際產生圖片。" : "描述將傳送至 Google 產生圖片，請勿填寫個人資料。"}請勿要求知名角色、品牌或真實人物。</div></form>`;
+      },
+      (e, d, paint) => {
+        const s = e.target.closest("[data-ai-style]");
+        const b = e.target.closest("[data-ai-bg]");
+        const a = e.target.closest("[data-ai-add]");
+        if (a) {
+          const m = ai.made[Number(a.dataset.aiAdd)];
+          keep();
+          d.close();
+          return void cacheImage(m.id).then(() => addLayer({ ...base(), type: "image", assetId: m.id, pixelWidth: m.width, pixelHeight: m.height, filters: [], ...fitBox(m.width / m.height) }));
+        }
+        if (!s && !b) return;
+        keep();
+        if (s) ai.style = s.dataset.aiStyle;
+        else ai.clear = b.dataset.aiBg === "1";
+        const sel = s ? `[data-ai-style="${ai.style}"]` : `[data-ai-bg="${ai.clear ? "1" : ""}"]`;
+        paint();
+        d.querySelector(sel).focus({ preventScroll: true });
+      },
+    );
+    const dlg = ai.dlg;
+    // 重畫整個視窗：借用 openDialog 的內容函式
+    ai.paint = () => {
+      if (!dlg.isConnected) return false;
+      keep();
+      dlg.repaint();
+      return true;
+    };
+    dlg.addEventListener("close", keep);
+    dlg.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (ai.busy) return;
+      keep();
+      ai.err = ai.text.trim().length < 2 ? "請先輸入圖案的描述。" : "";
+      if (ai.err) return ai.paint();
+      ai.busy = true;
+      ai.paint();
+      try {
+        const r = await fetch("/api/ai-image", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: ai.text, style: ai.style, transparent: ai.clear }) });
+        const j = await r.json();
+        if (typeof j.left === "number") boot.ai.left = j.left;
+        if (!r.ok) throw new Error(j.error);
+        ai.made.unshift({ id: j.id, width: j.width, height: j.height });
+      } catch (err) {
+        ai.err = err instanceof SyntaxError || err instanceof TypeError ? "連線中斷，請稍後再試。" : err.message;
+      }
+      ai.busy = false;
+      if (ai.dlg.isConnected) {
+        ai.paint();
+        ai.dlg.querySelector(ai.err ? "[role=alert]" : ".ds-ai-made")?.scrollIntoView({ block: "nearest" });
+      } else status(ai.err || "圖片已產生，請點選「AI 生圖」查看。");
+    });
+  }
 
   // ───────── QR code ─────────
   function openQr() {
@@ -940,6 +1017,7 @@ window.__dsMountPrint = () => {
     if (!l)
       return [
         cfg.editor.allowUpload && ["upload", ic("upload"), "上傳照片"],
+        boot.ai && ["ai", sv("ai"), "AI 生圖"],
         ["addtext", sv("text"), "文字"],
         stickers.length && ["stickers", ic("star"), "貼圖"],
         ["shapes", sv("shape"), "形狀"],
@@ -989,7 +1067,7 @@ window.__dsMountPrint = () => {
     const l = sel();
     status("");
     toWork();
-    const act = { done: () => select(null), addtext: addText, stickers: openStickers, shapes: () => openShapes(false), swap: () => openShapes(true), templates: openTemplates, qr: openQr, crop: () => openCrop(l), cutout: () => startCutout(l) }[id];
+    const act = { done: () => select(null), addtext: addText, stickers: openStickers, shapes: () => openShapes(false), swap: () => openShapes(true), templates: openTemplates, qr: openQr, ai: openAi, crop: () => openCrop(l), cutout: () => startCutout(l) }[id];
     if (act) return void act();
     tab = tab === id && !l ? "" : id;
     renderTools();
