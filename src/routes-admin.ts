@@ -109,7 +109,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const products = (await app.db.query("SELECT count(*) FILTER (WHERE active)::int AS on, count(*)::int AS all FROM ds_products")).rows[0]!;
     // 平常安靜，有待處理或有問題才上色（介面UX規範第四節第 16 點）
     const tile = (label: string, n: number, href: string, tone: "" | "todo" | "alert" = "") =>
-      `<a class="ds-tile${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="${href}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${esc(label)}</div></a>`;
+      `<div class="col"><a class="ds-tile w-100 h-100${n > 0 && tone ? ` ds-tile-${tone}` : ""}" href="${href}"><div class="ds-tile-n">${n}</div><div class="ds-tile-l">${esc(label)}</div></a></div>`;
     const setupTodo = [
       !products.all ? `<li>尚未建立產品：請至<a href="/admin/products">產品</a>新增，或建立範例資料。</li>` : "",
       !(await app.db.query("SELECT 1 FROM ds_vendors LIMIT 1")).rows.length ? `<li>尚未建立廠商：請至<a href="/admin/vendors">廠商</a>新增。</li>` : "",
@@ -120,7 +120,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
       title: "總覽",
       crumbs: [],
       body: `${pageHead("總覽", { sub: `今日訂單 ${today.n} 筆，金額 ${money(today.s)}；上架中產品 ${products.on}／${products.all} 個。`, actions: `<a class="btn btn-primary" href="/admin/orders?status=paid">處理待製作訂單</a>` })}
-      <div class="ds-tiles">
+      <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3 mb-3">
         ${tile("已付款待製作", by.get("paid") ?? 0, "/admin/orders?status=paid", "todo")}
         ${tile("尚未指定廠商", unassigned, "/admin/orders?vendor=none", "alert")}
         ${tile("物流異常", by.get("shipping_issue") ?? 0, "/admin/orders?status=shipping_issue", "alert")}

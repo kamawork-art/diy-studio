@@ -5,7 +5,7 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.7.0";
+export const VERSION = "0.7.2";
 
 export const L = createLayout({
   name: "DIY 工作室",
@@ -90,6 +90,13 @@ export function adminPage(c: Context, o: Omit<PageOptions, "area" | "tabs">, sta
     },
     status,
   );
+}
+
+/** 一組卡片在電腦上一排放幾個（風格規範一之二之二）：5 個以內一排放完；更多就挑最後一排空格最少的欄數 */
+export function rowCols(n: number): string {
+  const blank = (c: number) => (c - (n % c)) % c;
+  const lg = n <= 5 ? Math.max(2, n) : [4, 5, 3].reduce((b, c) => (blank(c) < blank(b) ? c : b));
+  return `row row-cols-2 row-cols-md-${Math.min(3, Math.max(2, n))} row-cols-lg-${lg} g-3`;
 }
 
 // ───────── 訪客代號（草稿、購物車、自己的上傳） ─────────

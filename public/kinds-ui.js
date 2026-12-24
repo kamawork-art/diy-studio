@@ -120,8 +120,10 @@
 
   // ───────── 共用小零件 ─────────
   const mini = (act, t, dis, danger) => `<button type="button" class="ds-mini ${danger ? "ds-mini-danger" : ""}" data-act="${act}" ${dis ? "disabled" : ""}>${t}</button>`;
-  const cell = (id, pic, name, sub, on, dis) => `<button type="button" class="ds-pal ${on ? "on" : ""}" data-pick="${esc(id)}" ${dis ? "disabled" : ""} ${on ? 'aria-pressed="true"' : ""}><span class="ds-k-pic">${pic}</span><span class="ds-k-n">${esc(name)}</span><span class="small text-muted">${sub}</span></button>`;
-  const grid = (html) => `<div class="ds-palette-grid">${html}</div>`;
+  const cellBtn = (id, pic, name, sub, on, dis) => `<button type="button" class="ds-pal w-100 h-100 ${on ? "on" : ""}" data-pick="${esc(id)}" ${dis ? "disabled" : ""} ${on ? 'aria-pressed="true"' : ""}><span class="ds-k-pic">${pic}</span><span class="ds-k-n">${esc(name)}</span><span class="small text-muted">${sub}</span></button>`;
+  const cell = (...a) => `<div class="col">${cellBtn(...a)}</div>`;
+  /** 選項格：每排撐滿（row-cols）。側欄與手機一排最多 3 個、平板較寬可放 6 個；項目少時照數量，4 個排成 2×2 */
+  const grid = (html) => { const n = Math.max(2, (html.match(/<div class="col[ "]/g) || []).length), side = n === 4 ? 2 : Math.min(3, n); return `<div class="row row-cols-${side} row-cols-sm-${Math.min(4, n)} row-cols-md-${Math.min(6, n)} row-cols-lg-${side} g-2">${html}</div>`; };
   const plus = (n) => (n ? `+${n} 元` : "不加價");
   const dot = (hex) => `<span class="ds-swatch" style="background:${hex}"></span>`;
   const act = (id, t, cls = "btn-outline-secondary") => `<button type="button" class="btn btn-sm ${cls}" data-act="${id}">${t}</button>`;
@@ -131,12 +133,37 @@
   const docOf = (boot, mode) => (boot.doc?.mode === mode ? boot.doc : K.empty({ mode, cfg: boot.config }));
   const point = (svg, e) => { const m = svg.getScreenCTM().inverse(); return { x: e.clientX * m.a + e.clientY * m.c + m.e, y: e.clientX * m.b + e.clientY * m.d + m.f }; };
   window.DSUi = { mini, cell, grid, plus, dot, act, cats, open, docOf, point, money, clone, bootOf };
+  // 上傳圖片：共用
+  const fileUrl = (id) => (window.__fileUrl ? window.__fileUrl(id) : `/files/${id}`);
+  const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("無法開啟此圖片；iPhone 的 HEIC 檔請先轉存為 JPG。")); i.src = src; });
+  const upload = async (blob, name) => {
+    const fd = new FormData();
+    fd.append("file", blob, name);
+    fd.append("kind", "upload");
+    const r = await fetch("/api/uploads", { method: "POST", body: fd }), j = await r.json();
+    if (!r.ok) throw new Error(j.error || "上傳失敗，請稍後再試。");
+    return j;
+  };
+  /** 讀進來、縮到 1600 像素內再上傳；PNG、WebP 與去背後的圖保留透明 */
+  async function uploadImage(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await loadImg(url), k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const png = blob.type !== "image/jpeg";
+      return await upload(await new Promise((r) => c.toBlob(r, png ? "image/png" : "image/jpeg", 0.92)), png ? "image.png" : "image.jpg");
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const upBtn = (cls, t, busy, look = "btn-primary") => `<label class="btn ${look} w-100 ${busy ? "disabled" : ""}">${busy ? "圖片處理中…" : t}<input type="file" accept="image/jpeg,image/png,image/webp" hidden class="${cls}"></label>`;
+  const openCut = (id, done, fail) => loadImg(fileUrl(id)).then((img) => window.DSCutout.open({ current: img, original: img, onDone: done })).catch((e) => fail(e.message));
   const mount = (window.__dsMountKind = {});
 
   // ───────── 配件擺放 ─────────
   mount.place = () => {
     const boot = bootOf(), cfg = boot.config, doc = docOf(boot, "place"), p = { mode: "place", cfg };
-    let sel = null, cat = "";
+    let sel = null, cat = "", busy = false;
+    const zone = K.photoZone(cfg), maxImg = Math.floor(Math.min(cfg.area.w, cfg.area.h, cfg.snap ? 24 : 999, cfg.horizon ? cfg.horizon * 0.7 : 999, ...(cfg.zones || []).map((z) => { const a = cfg.area; return Math.max(z.x - a.x, a.x + a.w - z.x - z.w, z.y - a.y, a.y + a.h - z.y - z.h); })));
     const cur = () => doc.items.find((i) => i.id === sel);
     const part = (i) => (typeof i === "string" ? K.find(cfg.parts, i) : K.itemPart(cfg, i));
     let glyph = "", gColor = cfg.text?.colors[0].hex;
@@ -165,15 +192,17 @@
       acts: () => { const s = cur(); return (cfg.horizon ? mini("flip", "左右翻轉", !s) : mini("rotL", "左轉", !s) + mini("rotR", "右轉", !s)) + (cfg.snap ? "" : mini("dup", "複製", !s) + mini("front", "移到最上", !s)) + mini("del", "刪除", !s, true); },
       stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, sel, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' }); },
       under: () => { const s = cur(); return `<div class="small text-muted text-center">${s ? `已選取：${esc(part(s).name)}` : `已放 ${doc.items.length}／${cfg.max} 個配件`}</div>`; },
-      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ["parts", cfg.partLabel || "配件"], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
+      tabs: () => [...(cfg.text ? [["text", "文字"]] : []), ...(zone ? [["photo", "相框照片", doc.photo ? "✓" : ""]] : []), ["parts", cfg.partLabel || "配件"], ["color", cfg.colorLabel || "底色"], ...(cfg.floors ? [["floor", "地板"]] : []), ["idea", "範例"]],
       panel(t) {
         if (t === "color") return grid(cfg.colors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.color === c.id)).join(""));
+        if (t === "photo") return `${upBtn("k-frame-up", doc.photo ? "更換相框照片" : "上傳相框照片", busy, doc.photo ? "btn-outline-primary" : "btn-primary")}<div class="form-text">照片置於相框中央，由店家代印並裝入，加 ${K.PHOTO_PRICE} 元；亦可留空，收到後自行放入。</div>${doc.photo ? `<div class="mt-2">${act("nophoto", "移除照片")}</div>` : ""}`;
         if (t === "floor") return grid(cfg.floors.map((c) => cell(c.id, dot(c.hex), c.name, plus(c.price), doc.floor === c.id)).join(""));
         if (t === "text") return `<form class="k-glyph"><label class="form-label" for="k-text">輸入文字（中文、英文、數字皆可，每字 ${cfg.text.price} 元）</label><div class="d-flex gap-2"><input class="form-control" id="k-text" maxlength="12" value="${esc(glyph)}" placeholder="例如：旺財"><button class="btn btn-primary flex-shrink-0">排入文字</button></div><div class="form-text">自動排成一列，之後每個字都能單獨移動與換色。</div></form><div class="form-label mt-2">文字顏色</div><div class="ds-sws">${cfg.text.colors.map((c) => `<button type="button" class="ds-sw ${c.hex === (cur()?.g ? cur().c : gColor) ? "on" : ""}" style="background:${c.hex}" data-act="gcol:${c.hex}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join("")}</div>`;
         if (t === "idea") return `<p class="ds-sub mb-2">套用範例後，可再增減與移動配件。</p>${act("sample", "套用範例", "btn-outline-primary")} ${act("random", "隨機擺放")}`;
         const list = open(cfg.parts), cs = [...new Set(list.map((x) => x.category))];
         if (!cs.includes(cat)) cat = cs[0];
-        return cats(cs, cat, "cat") + grid(list.filter((x) => x.category === cat).map((x) => cell(x.id, K.icon(x.shape, x.color, x.glyph), x.name, `${plus(x.price)}`, false)).join("")) + `<div class="small text-muted mt-2">點選即可放上，尺寸依實物比例顯示。</div>`;
+        const s = cur(), tune = s?.img ? `<div class="ds-k-tune"><div class="form-label">圖片外形</div><div class="kama-chips">${Object.entries(K.CUTS).map(([k, n]) => `<button type="button" class="ds-chip-link ${(s.cut || "none") === k ? "on" : ""}" data-act="cut:${k}" aria-pressed="${(s.cut || "none") === k}">${n}</button>`).join("")}</div>${cfg.snap ? "" : `<div class="ds-range"><label for="k-imm">圖片大小</label><output>${s.mm} mm（${plus(K.imgPrice(s.mm))}）</output><input type="range" class="form-range" id="k-imm" min="${Math.min(12, maxImg)}" max="${maxImg}" value="${s.mm}"></div>`}${window.DSCutout ? act("icut", "去背") : ""}</div>` : "";
+        return `<div class="mb-3">${upBtn("k-item-up", "上傳自己的圖片", busy, "btn-outline-primary")}<div class="form-text">製成印圖小物後放上，可調整大小與外形。請使用自己拍攝或已取得授權的圖片。</div>${tune}</div>` + cats(cs, cat, "cat") + grid(list.filter((x) => x.category === cat).map((x) => cell(x.id, K.icon(x.shape, x.color, x.glyph), x.name, `${plus(x.price)}`, false)).join("")) + `<div class="small text-muted mt-2">點選即可放上，尺寸依實物比例顯示。</div>`;
       },
       onPick(id) {
         if (sh.tab === "color") { doc.color = id; return sh.commit(); }
@@ -193,7 +222,10 @@
         }
         const s = cur();
         if (a.startsWith("gcol:")) { gColor = a.slice(5); if (s?.g) { s.c = gColor; return sh.commit(); } return sh.side(); }
+        if (a === "nophoto") { delete doc.photo; return sh.commit(); }
         if (!s) return;
+        if (a.startsWith("cut:")) s.cut = a.slice(4);
+        if (a === "icut") return void openCut(s.img, (b) => addImage(b, s.id), sh.status);
         if (a === "flip") s.flip = !s.flip;
         if (a === "rotL") s.rot = ((s.rot || 0) - 15) % 360;
         if (a === "rotR") s.rot = ((s.rot || 0) + 15) % 360;
@@ -210,6 +242,30 @@
       doc.items.push(n);
       sel = n.id;
     }
+    /** 上傳圖片當配件；給 id 就是換掉那一張（去背後） */
+    async function addImage(blob, id) {
+      if (!id && (doc.items.length >= cfg.max || (cfg.snap && !freeSnap().length))) return sh.status("已達可放置的數量上限，請先刪除一個。");
+      busy = true; sh.side();
+      try {
+        const j = await uploadImage(blob), old = doc.items.find((i) => i.id === id);
+        await loadImg(fileUrl(j.id));
+        if (old) Object.assign(old, { img: j.id, w: j.width, h: j.height });
+        else { const n = { id: uid(), img: j.id, w: j.width, h: j.height, mm: Math.min(maxImg, cfg.snap ? 22 : Math.max(20, Math.round(maxImg * 0.45))), cut: cfg.snap ? "circle" : "none", rot: 0 }; Object.assign(n, cfg.snap ? { x: freeSnap()[0].x, y: freeSnap()[0].y } : spot(part(n))); doc.items.push(n); sel = n.id; }
+        busy = false; sh.commit();
+      } catch (e) { busy = false; sh.side(); sh.status(e.message || "上傳失敗，請稍後再試。"); }
+    }
+    sh.root.addEventListener("input", (e) => { const s = cur(); if (e.target.id !== "k-imm" || !s?.img) return; s.mm = Number(e.target.value); inside(s); e.target.previousElementSibling.textContent = `${s.mm} mm（${plus(K.imgPrice(s.mm))}）`; sh.stage(); }, sh.sig);
+    sh.root.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (e.target.id === "k-imm") return sh.commit();
+      if (!f) return;
+      if (e.target.matches(".k-item-up")) { e.target.value = ""; return addImage(f); }
+      if (!e.target.matches(".k-frame-up")) return;
+      e.target.value = "";
+      busy = true; sh.side();
+      try { const j = await uploadImage(f); doc.photo = { id: j.id, w: j.width, h: j.height }; } catch (err) { sh.status(err.message); }
+      busy = false; sh.commit();
+    }, sh.sig);
     // 文字排成一列置中；放不下就換行
     sh.root.addEventListener("submit", (e) => {
       if (!e.target.matches(".k-glyph")) return;
@@ -222,6 +278,9 @@
       const a = cfg.area, m = cfg.text.mm, fitN = Math.max(1, Math.floor(a.w / (m * 0.96))), rows = Math.ceil(chars.length / fitN), per = Math.ceil(chars.length / rows); // 每列字數平均
       chars.forEach((g, i) => { const r = Math.floor(i / per), n = Math.min(per, chars.length - r * per), step = Math.min(m * 1.05, a.w / n); doc.items.push({ id: uid(), g, c: gColor, x: a.x + a.w / 2 + ((i % per) - (n - 1) / 2) * step, y: a.y + a.h / 2 + (r - (rows - 1) / 2) * m * 1.1, rot: 0 }); });
       doc.items.filter((i) => i.g).forEach(inside);
+      // 被文字蓋到的小物與圖片，移到空的地方
+      const gs = doc.items.filter((i) => i.g), hit = (i) => gs.some((t) => Math.hypot(t.x - i.x, t.y - i.y) < (part(i).mm + m) / 2 - 2);
+      for (const i of doc.items.filter((x) => !x.g && hit(x))) { const all = doc.items; doc.items = all.filter((x) => x !== i); if (i.img) i.mm = Math.min(i.mm, Math.max(20, Math.round((a.h - rows * m) / (rows > 1 ? 1 : 1.2)))); const s = spot(part(i)); doc.items = all; i.x = s.x; i.y = s.y; }
       sel = null;
       sh.commit();
     }, sh.sig);
@@ -232,7 +291,8 @@
       const g = e.target.closest("[data-id]"), svg = st.querySelector("svg");
       sel = g ? g.dataset.id : null;
       const s = cur();
-      if (s?.g && sh.tab === "text") sh.side();
+      if (s?.img && sh.tab !== "parts") sh.setTab("parts");
+      else if ((s?.g && sh.tab === "text") || sh.tab === "parts") sh.side();
       if (s) { const q = point(svg, e); drag = { dx: s.x - q.x, dy: s.y - q.y, x: s.x, y: s.y }; st.setPointerCapture(e.pointerId); }
       sh.stage();
     }, sh.sig);
@@ -455,7 +515,7 @@
         if (t === "_text") return `<label class="form-label" for="k-text">${esc(cfg.textLabel)}（最多 ${cfg.textMax} 字）</label><input class="form-control" id="k-text" maxlength="${cfg.textMax}" value="${esc(doc.text)}" placeholder="例如：生日快樂"><div class="form-text">不需要請留空。</div>${nav}`;
         const s = steps[i], g = got(s.id);
         const rule = s.type === "one" ? "選擇一項。" : s.type === "many" ? `可複選${s.min ? `，至少 ${s.min} 項` : ""}，最多 ${s.max} 項。` : `可重複選擇${s.min ? `，至少 ${s.min} 個` : ""}，最多 ${s.max} 個；已選 ${g.length} 個。`;
-        return `<p class="ds-sub mb-2">${rule}</p>${(cfg.preview ? (h) => `<div class="ds-k-big">${grid(h)}</div>` : grid)(open(s.options).map((o) => { const n = g.filter((x) => x === o.id).length; const c = cell(o.id, cfg.preview ? K.svg(p, { ...doc, text: "", pick: { ...Object.fromEntries(steps.map((x) => [x.id, [x.options[0].id]])), ...Object.fromEntries(Object.entries(doc.pick).filter(([, v]) => v.length)), [s.id]: [o.id] } }) : o.shape && K.icon && !["glass", "tin", "pot", "wood", "jar", "bar", "bag", "card"].includes(o.shape) && !o.shape.startsWith("_") ? K.icon(o.shape, o.hex) : dot(o.hex), o.name, plus(o.price), n > 0); return s.type === "count" ? `<div class="ds-k-qty">${c}${n ? `<div><button type="button" class="ds-mini" data-act="less:${o.id}" aria-label="減少${esc(o.name)}">減少</button><b>${n}</b></div>` : ""}</div>` : c; }).join(""))}${nav}`;
+        return `<p class="ds-sub mb-2">${rule}</p>${(cfg.preview ? (h) => `<div class="ds-k-big">${grid(h)}</div>` : grid)(open(s.options).map((o) => { const n = g.filter((x) => x === o.id).length; const c = cellBtn(o.id, cfg.preview ? K.svg(p, { ...doc, text: "", pick: { ...Object.fromEntries(steps.map((x) => [x.id, [x.options[0].id]])), ...Object.fromEntries(Object.entries(doc.pick).filter(([, v]) => v.length)), [s.id]: [o.id] } }) : o.shape && K.icon && !["glass", "tin", "pot", "wood", "jar", "bar", "bag", "card"].includes(o.shape) && !o.shape.startsWith("_") ? K.icon(o.shape, o.hex) : dot(o.hex), o.name, plus(o.price), n > 0); return s.type === "count" ? `<div class="col ds-k-qty">${c}${n ? `<div><button type="button" class="ds-mini" data-act="less:${o.id}" aria-label="減少${esc(o.name)}">減少</button><b>${n}</b></div>` : ""}</div>` : `<div class="col">${c}</div>`; }).join(""))}${nav}`;
       },
       onPick(id) {
         const s = steps.find((x) => x.id === sh.tab), g = got(s.id);
@@ -486,32 +546,105 @@
     const FN = { sans: "黑體", serif: "明體", round: "圓體", hand: "楷體", abril: "Abril", pacifico: "Pacifico" }, FR = { none: "無框", single: "單框", double: "雙框", soft: "圓角框", dash: "虛線框" };
     const IC = { none: "不使用", paw: "腳印", cat: "貓咪", bone: "骨頭", heart: "愛心", star: "星星", flower: "花朵", leaf: "葉子", book: "書本", moon: "月亮", mountain: "山", cloud: "雲朵" };
     const chip = (key, v, on, t) => `<button type="button" class="ds-chip-link ${on ? "on" : ""}" data-act="${key}:${v}" aria-pressed="${on}">${t}</button>`;
+    let raw = null, live = "", busy = false;
+    /** 照片 → 單色透明圖。mono：依深淺分成有墨與無墨；line：只留輪廓線。回傳裁掉空白後的畫布 */
+    function toMask(img, q) {
+      const k = Math.min(1, 700 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(8, Math.round(img.naturalWidth * k)), h = Math.max(8, Math.round(img.naturalHeight * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h), px = d.data, n = w * h, a = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const al = px[i * 4 + 3] / 255; a[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) * al + 255 * (1 - al); }
+      const blur = (src, r) => { const t = new Float32Array(n), o = new Float32Array(n), W = 2 * r + 1; for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x <= r; x++) s += src[y * w + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { t[y * w + x] = s / W; s += src[y * w + Math.min(w - 1, x + r + 1)] - src[y * w + Math.max(0, x - r)]; } } for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { o[y * w + x] = s / W; s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; } } return o; };
+      const s1 = blur(a, 1), v = q.level ?? 0.5, soft = (x) => Math.max(0, Math.min(1, x));
+      let on;
+      if (q.style === "line") { const s2 = blur(blur(a, 5), 5), t = 22 - v * 20; on = (i) => soft((s2[i] - s1[i] - t) / 3 + 0.5); }
+      else {
+        // 自動找深淺的分界（大津法），再依滑桿微調
+        const H = new Array(256).fill(0); let N = 0, sum = 0;
+        for (let i = 0; i < n; i++) if (px[i * 4 + 3] > 60) { const b = Math.round(Math.min(255, s1[i])); H[b]++; N++; sum += b; }
+        let wB = 0, sB = 0, best = -1, lo = 127, hi = 127;
+        for (let i = 0; i < 256; i++) { wB += H[i]; if (!wB || wB === N) continue; sB += i * H[i]; const m = sB / wB - (sum - sB) / (N - wB), z = wB * (N - wB) * m * m; if (z > best * 1.0001) { best = z; lo = hi = i; } else if (z >= best * 0.9999) hi = i; }
+        const t = (lo + hi) / 2 + 0.5 + (v - 0.5) * 220; on = (i) => soft((t - s1[i]) / 8 + 0.5);
+      }
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let i = 0; i < n; i++) { const al = px[i * 4 + 3]; let m = on(i); if (q.neg) m = 1 - m; m = Math.round(m * al); px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 0; px[i * 4 + 3] = m; if (m > 100) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      if (x1 < 0) return null;
+      g.putImageData(d, 0, 0);
+      const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext("2d").drawImage(c, -x0, -y0);
+      return o;
+    }
+    async function remake(save) {
+      const q = doc.photo;
+      if (!q) return;
+      try {
+        raw ||= { id: q.raw, img: await loadImg(fileUrl(q.raw)) };
+        if (raw.id !== q.raw) raw = { id: q.raw, img: await loadImg(fileUrl(q.raw)) };
+        const c = toMask(raw.img, q);
+        if (!c) return sh.status("目前的設定下圖案是空白的，請調整深淺。");
+        Object.assign(q, { w: c.width, h: c.height });
+        live = c.toDataURL();
+        sh.stage();
+        if (!save) return;
+        const j = await upload(await new Promise((r) => c.toBlob(r, "image/png")), "stamp.png");
+        q.mask = j.id;
+        const im = new Image(); im.src = fileUrl(j.id); await im.decode().catch(() => {});
+        live = "";
+        sh.commit();
+      } catch (e) { sh.status(e.message || "圖片處理失敗，請稍後再試。"); }
+    }
+    /** 換一張原圖：縮到 1600 像素內，去背過的保留透明 */
+    async function setRaw(blob) {
+      busy = true; sh.side();
+      try {
+        const j = await uploadImage(blob);
+        doc.photo = { style: "mono", level: 0.5, neg: false, size: 0.6, ...(doc.photo || {}), raw: j.id };
+        doc.icon = "photo";
+        await remake(true);
+      } catch (e) { sh.status(e.message || "上傳失敗，請稍後再試。"); }
+      busy = false; sh.side();
+    }
+    const photoPanel = () => {
+      const q = doc.photo, on = doc.icon === "photo" && q;
+      const slide = (id, name, v) => `<div class="ds-range"><label for="${id}">${name}</label><output></output><input type="range" class="form-range" id="${id}" min="0" max="1" step="0.02" value="${v}"></div>`;
+      return `<div class="ds-k-up">${upBtn("k-stamp-up", on ? "更換圖片" : "上傳自己的圖片", busy, on ? "btn-outline-primary" : "btn-primary")}
+        ${on ? `<div class="kama-chips mt-2">${chip("pstyle", "mono", q.style !== "line", "黑白塊面")}${chip("pstyle", "line", q.style === "line", "線條")}${chip("pneg", q.neg ? "" : "1", !!q.neg, "深淺反轉")}</div>${slide("k-level", "深淺（往右墨色較多）", q.level)}${slide("k-psize", "圖片大小（有文字時）", q.size)}<div class="ds-btns mt-1">${window.DSCutout ? act("pcut", "去背") : ""}${act("premove", "移除圖片")}</div>` : ""}
+        <div class="small text-muted mt-1">${on ? "背景雜亂時，先「去背」效果較佳。" : "照片、手繪或標誌皆可，將自動轉為單色。請使用自己拍攝或已取得授權的圖片。"}</div></div><div class="form-label mt-3">或選擇內建圖案</div>`;
+    };
     const sh = DSShell({
       boot, doc,
       hint: "上方為蓋印後的樣子，下方為印章本體。",
       acts: () => mini("sample", "套用範例"),
-      stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="印章預覽"' }); },
+      stage(el) { el.innerHTML = K.svg(p, doc, null, { edit: true, maskUrl: live, attrs: 'class="ds-k-svg" role="img" aria-label="印章預覽"' }); },
       tabs: () => [["text", "文字"], ["style", "字體與外框"], ["icon", "圖案"], ["size", "尺寸"], ["body", "墨色與握柄"]],
       panel(t) {
         if (t === "text") return `<label class="form-label" for="k-text">文字（最多 ${cfg.maxText} 字，可換行）</label><textarea class="form-control" id="k-text" rows="2" maxlength="${cfg.maxText + 2}" placeholder="${esc(cfg.ph)}">${esc(doc.text)}</textarea>
           <label class="form-label mt-2" for="k-sub">下方小字（選填）</label><input class="form-control" id="k-sub" maxlength="16" value="${esc(doc.sub)}" placeholder="${esc(cfg.subPh || "例如：2027")}">
           <div class="form-label mt-2">排列</div><div class="kama-chips">${chip("dir", "h", doc.dir !== "v", "橫排")}${chip("dir", "v", doc.dir === "v", "直排（由右至左）")}</div>
           ${cfg.shape === "square" ? `<div class="form-label mt-2">結尾</div><div class="kama-chips">${chip("seal", "", !doc.seal, "不加字")}${chip("seal", "1", !!doc.seal, "加上「印」字")}</div>` : ""}`;
-        if (t === "style") return `<div class="form-label">字體</div><div class="ds-fonts">${cfg.fonts.map((f) => `<button type="button" class="ds-font ${doc.font === f ? "on" : ""}" data-act="font:${f}" aria-pressed="${doc.font === f}"><span style="font-family:${window.DSDraw ? esc(DSDraw.fontCss(f)) : "inherit"}">${esc((doc.text || "").replace(/\n/g, "").slice(0, 5) || "藏書章")}</span><small>${FN[f]}</small></button>`).join("")}</div><div class="form-label mt-3">外框</div><div class="kama-chips">${cfg.frames.map((f) => chip("frame", f, doc.frame === f, FR[f])).join("")}</div><div class="form-label mt-3">刻法</div><div class="kama-chips">${chip("inv", "", !doc.inv, "陽刻（字有顏色）")}${chip("inv", "1", !!doc.inv, "陰刻（底有顏色）")}</div>`;
-        if (t === "icon") return grid(cfg.icons.map((k) => cell(k, k === "none" ? "—" : `<svg viewBox="-1.200 -1.200 2.400 2.400" fill="#44403c" color="#44403c" aria-hidden="true">${K.MONO[k]}</svg>`, IC[k], "不加價", doc.icon === k)).join(""));
+        if (t === "style") return `<div class="form-label">字體</div><div class="row row-cols-2 row-cols-md-4 row-cols-lg-2 g-2">${cfg.fonts.map((f) => `<div class="col"><button type="button" class="ds-font w-100 h-100 ${doc.font === f ? "on" : ""}" data-act="font:${f}" aria-pressed="${doc.font === f}"><span style="font-family:${window.DSDraw ? esc(DSDraw.fontCss(f)) : "inherit"}">${esc((doc.text || "").replace(/\n/g, "").slice(0, 5) || "藏書章")}</span><small>${FN[f]}</small></button></div>`).join("")}</div><div class="form-label mt-3">外框</div><div class="kama-chips">${cfg.frames.map((f) => chip("frame", f, doc.frame === f, FR[f])).join("")}</div><div class="form-label mt-3">刻法</div><div class="kama-chips">${chip("inv", "", !doc.inv, "陽刻（字有顏色）")}${chip("inv", "1", !!doc.inv, "陰刻（底有顏色）")}</div>`;
+        if (t === "icon") return photoPanel() + grid(cfg.icons.map((k) => cell(k, k === "none" ? "—" : `<svg viewBox="-1.200 -1.200 2.400 2.400" fill="#44403c" color="#44403c" aria-hidden="true">${K.MONO[k]}</svg>`, IC[k], "不加價", doc.icon === k)).join(""));
         if (t === "size") return grid(cfg.sizes.map((z) => cell(z.id, `<b>${z.w}</b>`, `${z.w} × ${z.h} mm`, plus(z.price), doc.size === z.id)).join("")) + `<div class="small text-muted mt-2">字數較多時，請選擇較大的尺寸。</div>`;
         return `<div class="form-label">墨色</div><div class="kama-chips">${cfg.inks.map((i) => chip("ink", i.id, doc.ink === i.id, `<span class="ds-k-dot" style="background:${i.hex}"></span> ${esc(i.name)}`)).join("")}</div><div class="form-label mt-3">握柄</div>${grid(open(cfg.handles).map((h) => cell(h.id, dot(h.hex), h.name, plus(h.price), doc.handle === h.id)).join(""))}`;
       },
       onPick(id) { doc[{ icon: "icon", size: "size", body: "handle" }[sh.tab]] = id; sh.commit(); },
       onAct(a) {
         const [k, v] = a.split(":");
-        if (k === "sample") sh.replace(boot.sample);
+        if (k === "pstyle") { doc.photo.style = v; doc.photo.level = 0.5; return remake(true); }
+        if (k === "pneg") { doc.photo.neg = v === "1"; return remake(true); }
+        if (k === "pcut") return void openCut(doc.photo.raw, setRaw, sh.status);
+        if (k === "premove") { delete doc.photo; doc.icon = "none"; }
+        else if (k === "sample") sh.replace(boot.sample);
         else doc[k] = k === "inv" || k === "seal" ? v === "1" : v;
         sh.commit();
       },
     });
     sh.root.addEventListener("input", (e) => { const k = { "k-text": "text", "k-sub": "sub" }[e.target.id]; if (k) { doc[k] = e.target.value; sh.stage(); } }, sh.sig);
-    sh.root.addEventListener("change", (e) => (e.target.id === "k-text" || e.target.id === "k-sub") && sh.commit(), sh.sig);
+    sh.root.addEventListener("input", (e) => { if (e.target.id === "k-level") { doc.photo.level = Number(e.target.value); remake(false); } if (e.target.id === "k-psize") { doc.photo.size = Number(e.target.value); sh.stage(); } }, sh.sig);
+    sh.root.addEventListener("change", (e) => {
+      if (["k-text", "k-sub", "k-psize"].includes(e.target.id)) sh.commit();
+      if (e.target.id === "k-level") remake(true);
+      if (e.target.matches(".k-stamp-up")) { const f = e.target.files[0]; e.target.value = ""; if (f) setRaw(f); }
+    }, sh.sig);
     sh.start();
   };
 
