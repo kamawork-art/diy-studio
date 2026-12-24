@@ -220,6 +220,22 @@ CREATE TABLE IF NOT EXISTS ds_payments (
 
 CREATE TABLE IF NOT EXISTS ds_settings (key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
 
+-- AI 生圖：每次呼叫一筆（算次數與費用用；不存買家輸入的描述，IP 只存雜湊）
+CREATE TABLE IF NOT EXISTS ds_ai_images (
+  id text PRIMARY KEY,
+  at timestamptz NOT NULL DEFAULT now(),
+  owner text NOT NULL,
+  ip_hash text NOT NULL,
+  model text NOT NULL,
+  size text NOT NULL,
+  style text NOT NULL,
+  status text NOT NULL,            -- pending／ok／failed（未計費）／blocked（內容被擋）／unknown（逾時，可能已計費）
+  detail text NOT NULL DEFAULT '',
+  usd numeric(8,4) NOT NULL DEFAULT 0,
+  file_id text
+);
+CREATE INDEX IF NOT EXISTS ds_ai_images_at ON ds_ai_images (at DESC);
+
 CREATE TABLE IF NOT EXISTS ds_login_attempts (
   ip text NOT NULL,
   at timestamptz NOT NULL DEFAULT now(),

@@ -258,3 +258,10 @@ code { font-size: .875rem; }
 .ds-steps span { display: block; color: var(--kama-muted); font-size: .875rem; margin-top: .25rem; }
 @media (max-width: 575.98px) { .ds-steps { gap: .4rem; } .ds-steps li { padding: .5rem; } .ds-steps span { display: none; } .ds-steps li::before { display: grid; margin: 0 0 .2rem; } }
 .ds-card-img img { object-fit: contain; }
+
+/* AI 生圖 */
+.ds-ai-l { font-weight: 600; margin: .75rem 0 .35rem; }
+.ds-ai-made { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .5rem; }
+.ds-ai-made .ds-stk-item img { max-height: none; }
+.ds-ai-made .ds-stk-item img, .ds-ai-test { background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+.ds-ai-test { display: block; width: min(100%, 280px); aspect-ratio: 1; object-fit: contain; margin-bottom: .75rem; }
