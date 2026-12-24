@@ -274,5 +274,5 @@ window.DSDraw = (() => {
     }
     for (const l of vd.layers) if (!(o.print && l.slot)) layer(c, l, s, area, l.type === "image" ? getImg(l.assetId) : null, o);
   }
-  return { init, shapePath, textLayout, drawText, loadFont, layer, view, fontCss: (id) => (FONTS[id] || FONTS.sans).css };
+  return { applyFilters, init, shapePath, textLayout, drawText, loadFont, layer, view, fontCss: (id) => (FONTS[id] || FONTS.sans).css };
 })();

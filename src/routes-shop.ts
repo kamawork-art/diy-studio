@@ -165,7 +165,7 @@ export function mountShop(web: Hono<any>, app: App) {
       crumbs: [{ label: p.name, href: `/p/${p.slug}` }, { label: "設計" }],
       body: `${pageHead(`設計：${p.name}`)}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"><noscript>設計器須啟用 JavaScript。</noscript></div>
         <script type="application/json" id="ds-boot">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>
-        ${p.mode === "print" ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">${["cutout", "qr", "draw"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : ""}
+        ${p.mode === "print" ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">${["cutout", "qr", "draw"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : ["kinds", "kinds-ui"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}
         <script src="${script}?v=${VERSION}" defer></script>`,
     });
   });

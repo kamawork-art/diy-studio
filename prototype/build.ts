@@ -9,6 +9,7 @@ import { SAMPLE_STICKERS } from "../src/sample-stickers.js";
 import { FONTS } from "../src/product.js";
 import { SHAPES, TEMPLATES } from "../shared/diy-customizer/src/index.js";
 import { AI_STYLES } from "../src/ai-image.js";
+import { EXTRA_PARTS, FITTINGS, KIND_PRODUCTS, KINDS } from "../src/sample-kinds.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "../src/sample-products.js";
 
 const root = new URL("../", import.meta.url);
@@ -35,8 +36,10 @@ const parts: Record<string, string> = {
   "/*__QR__*/": read("public/qr.js"),
   "/*__DRAW__*/": read("public/draw.js"),
   "/*__DESIGNER__*/": read("public/designer.js"),
+  "/*__KINDS__*/": read("public/kinds.js"),
+  "/*__KINDSUI__*/": read("public/kinds-ui.js"),
   "/*__BEADS__*/": read("public/beads.js"),
-  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)).replace("/*__AI_STYLES__*/ []", () => JSON.stringify(AI_STYLES.map(({ id, name }) => ({ id, name })))),
+  "/*__APP__*/": read("prototype/app.js").replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)).replace("/*__KIND_DATA__*/ {}", () => JSON.stringify({ kinds: KINDS, products: KIND_PRODUCTS, parts: [...EXTRA_PARTS, ...FITTINGS] })).replace("/*__AI_STYLES__*/ []", () => JSON.stringify(AI_STYLES.map(({ id, name }) => ({ id, name })))),
 };
 let html = read("prototype/shell.html");
 for (const [mark, body] of Object.entries(parts)) {
