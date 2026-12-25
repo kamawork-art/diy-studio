@@ -1,4 +1,4 @@
-import { cleanCustomConfig, cleanCustomDoc, customSheet, customSvg, printPieces } from "./blocks.js";
+import { cleanCustomConfig, cleanCustomDoc, customSheet, customSvgs, printPieces } from "./blocks.js";
 import type { App } from "./app.js";
 import { cleanOutput, DEFAULT_OUTPUT, renderPrintFile, type VendorOutput } from "./render.js";
 import { assemblySheet, cleanBeadDesign, cleanPrintDesign, type BeadCatalog, type Layer } from "../shared/diy-customizer/src/index.js";
@@ -94,7 +94,7 @@ function customWorkSheet(order: any, item: any, format: "html" | "csv"): { type:
 <link rel="stylesheet" href="/vendor/bootstrap/5.3.8/bootstrap.min.css"><link rel="stylesheet" href="/fonts/fonts.css"><style>.pic svg{width:100%;height:auto;max-height:420px}.dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #999;vertical-align:-2px;margin-right:6px}</style><body class="p-3 p-md-4">
 <h1 class="h4">製作單｜訂單 ${esc(order.order_no)}</h1>
 <p>商品：${esc(p.name)}${item.variant_name ? `（${esc(item.variant_name)}）` : ""}　數量：${item.qty}</p>
-<div class="row g-4"><div class="col-md-5 pic">${customSvg(cfg, doc, "完成示意圖")}</div><div class="col-md-7">
+<div class="row g-4"><div class="col-md-5 pic">${customSvgs(cfg, doc)}</div><div class="col-md-7">
 <h2 class="h6">備料</h2><table class="table table-sm table-bordered"><thead><tr><th>項目</th><th>每件</th><th>共</th></tr></thead><tbody>${rows.map(([t, hex, q]) => `<tr><td><span class="dot" style="background:${esc(hex)}"></span>${esc(t)}</td><td>${q}</td><td>${q * item.qty}</td></tr>`).join("")}</tbody></table>
 <h2 class="h6 mt-3">位置與內容</h2><ul class="list-unstyled mb-0">${notes.map((t) => `<li style="white-space:pre-wrap">${esc(t)}</li>`).join("")}</ul></div></div>
 <p class="small text-muted mt-3">圖文區、刻字與自訂圖片另附印刷檔。列印請按 Ctrl＋P。</p></body></html>`,

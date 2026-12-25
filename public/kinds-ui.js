@@ -17,6 +17,7 @@
     root.innerHTML = `<div class="ds-ed">
       <div class="ds-ed-stage ds-ed-pin">
         <div class="ds-ed-bar"><div class="ds-k-acts"></div><div class="ds-ed-acts"><button class="ds-mini" data-sh="undo" type="button">復原</button><button class="ds-mini" data-sh="redo" type="button">重做</button><button class="ds-mini" data-sh="clear" type="button">清空</button></div></div>
+        <div class="ds-views" role="group" aria-label="切換視角" hidden></div>
         <div class="ds-ed-canvas-wrap ds-k-stage"></div>
         <div class="ds-k-under"></div>
         <div class="ds-ed-hint small text-muted">${o.hint || ""}</div>
@@ -41,7 +42,11 @@
       get tab() { return tab; },
       setTab(t) { tab = t; api.side(); },
       status: (t) => ($(".ds-saved").textContent = t),
-      stage() { o.stage($(".ds-k-stage")); $(".ds-k-acts").innerHTML = o.acts ? o.acts() : ""; $(".ds-k-under").innerHTML = o.under ? o.under() : ""; },
+      stage() {
+        const vs = o.views?.() || [], box = $(".ds-views"), at = document.activeElement?.closest?.("[data-view]")?.dataset.view; box.hidden = !vs.length;
+        box.innerHTML = vs.map((v) => window.DSUi.viewTag(v, `data-view="${esc(v.id)}"`)).join("");
+        if (at) box.querySelector(`[data-view="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
+        o.stage($(".ds-k-stage")); $(".ds-k-acts").innerHTML = o.acts ? o.acts() : ""; $(".ds-k-under").innerHTML = o.under ? o.under() : ""; },
       side() {
         if (press) return void (wait = true);
         wait = false;
@@ -87,7 +92,8 @@
       later();
     }
     root.addEventListener("click", async (e) => {
-      const sh = e.target.closest("[data-sh]")?.dataset.sh, t = e.target.closest("[data-tab]"), a = e.target.closest("[data-act]"), p = e.target.closest("[data-pick]");
+      const sh = e.target.closest("[data-sh]")?.dataset.sh, t = e.target.closest("[data-tab]"), a = e.target.closest("[data-act]"), p = e.target.closest("[data-pick]"), vw = e.target.closest("[data-view]");
+      if (vw) return o.onView?.(vw.dataset.view);
       if (sh === "undo") return step(undo, redo);
       if (sh === "redo") return step(redo, undo);
       if (sh === "clear") {
@@ -151,6 +157,10 @@
   };
 
   // ───────── 共用小零件 ─────────
+  /** 視角標籤：衣服圖示＝視角，拼圖圖示＝配件；後台與買家畫面共用。v：{ name, part, on, todo } */
+  const VICON = { view: '<path d="M8 4 3 7l2 5 2-1v9h10v-9l2 1 2-5-5-3a4 4 0 0 1-8 0Z"/>', part: '<path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v6H6V6h4Z"/>', add: '<path d="M12 5v14M5 12h14"/>' };
+  const vicon = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${VICON[k]}</svg>`;
+  const viewTag = (v, attr) => `<button type="button" class="ds-vtag ${v.part ? "ds-vtag-part" : ""} ${v.on ? "on" : ""}" aria-pressed="${!!v.on}" ${attr}>${vicon(v.part ? "part" : "view")}<span>${esc(v.name)}</span>${v.todo ? '<i class="ds-vtag-todo" title="尚有待完成的設定"></i>' : ""}</button>`;
   const mini = (act, t, dis, danger) => `<button type="button" class="ds-mini ${danger ? "ds-mini-danger" : ""}" data-act="${act}" ${dis ? "disabled" : ""}>${t}</button>`;
   const cellBtn = (id, pic, name, sub, on, dis) => `<button type="button" class="ds-pal w-100 h-100 ${on ? "on" : ""}" data-pick="${esc(id)}" ${dis ? "disabled" : ""} ${on ? 'aria-pressed="true"' : ""}><span class="ds-k-pic">${pic}</span><span class="ds-k-n">${esc(name)}</span><span class="small text-muted">${sub}</span></button>`;
   const cell = (...a) => `<div class="col">${cellBtn(...a)}</div>`;
@@ -306,7 +316,7 @@
       },
     };
   }
-  Object.assign(window.DSUi, { direct, fileUrl, loadImg, upload, uploadImage, upBtn, openCut });
+  Object.assign(window.DSUi, { viewTag, vicon, direct, fileUrl, loadImg, upload, uploadImage, upBtn, openCut });
   /** 圖層清單：操作 doc.items（後面的疊在上層）；groupOf(i) 相同的才能互換順序 */
   const bindLayers = (sh, doc, groupOf, setSel, setEdit) => window.DSLayers.bind(sh.root, {
     select(id) { setSel(id); sh.paint(); },

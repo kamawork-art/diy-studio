@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Hono, Context } from "hono";
-import { B, cleanCustomConfig, cleanCustomDoc, customProblems, customSvg, FONT_IDS, loadLib, saveLibItem, storedConfig, type CustomConfig, type Lib, type LibItem } from "./blocks.js";
+import { B, blocksOf, cleanCustomConfig, cleanCustomDoc, customProblems, customSvg, FONT_IDS, loadLib, saveLibItem, storedConfig, type CustomConfig, type Lib, type LibItem } from "./blocks.js";
 import sharp from "sharp";
 import type { App } from "./app.js";
 import { adminConfigured, adminMissing, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordHints, passwordOk, guestId, SETTINGS_TABS, startAdmin, VERSION } from "./web.js";
@@ -387,7 +387,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
 
   web.get("/admin/lib", async (c) => {
     const lib = await loadLib(app.db);
-    const customs = (await listProducts(app.db, false)).filter((p) => p.mode === "custom").map((p) => ({ name: p.name, blocks: (p.config as CustomConfig).blocks.map((b) => ({ colors: b.colors, parts: b.parts })) }));
+    const customs = (await listProducts(app.db, false)).filter((p) => p.mode === "custom").map((p) => ({ name: p.name, blocks: blocksOf(p.config as CustomConfig).map((b) => ({ colors: b.colors, parts: b.parts })) }));
     return adminPage(c, { title: "材料庫", path: "/admin/products", crumbs: [{ label: "產品", href: "/admin/products" }, { label: "材料庫" }], body: `${pageHead("產品", { sub: "顏色與配件建立一次，所有以積木組成的商品皆可選用。" })}${sectionTabs("/admin/lib")}${builderAssets(["draw", "kinds", "kinds-ui", "blocks", "builder", "admin-builder"], { lib, fonts: FONTS, customs })}` });
   });
 
@@ -424,15 +424,14 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const body = await c.req.json().catch(() => null);
     if (!body?.cfg) return c.json({ error: "資料不完整。" }, 400);
     const cfg = cleanCustomConfig(body.cfg, (p.config as CustomConfig).lib);
-    const pics = [cfg.img, ...cfg.blocks.flatMap((b) => [b.img, ...(b.opts ?? []).map((o) => o.img)])].flatMap((x) => (x ? [x.id] : []));
-    for (const id of new Set(pics)) if (!(await isPublicPic(app, id))) return c.json({ error: "找不到其中一張圖片，請重新上傳。" }, 400);
+    for (const id of B.imgsOf(cfg) as string[]) if (!(await isPublicPic(app, id))) return c.json({ error: "找不到其中一張圖片，請重新上傳。" }, 400);
     const problems = customProblems(cfg);
     const active = p.active && !problems.length;
     await app.db.query("UPDATE ds_products SET config=$2, active=$3, updated_at=now() WHERE id=$1", [p.id, JSON.stringify(storedConfig(cfg)), active]);
     // 改動是即時儲存的，紀錄每 10 分鐘最多一筆，避免洗版；下架一定記
     if (p.active !== active || Date.now() - (lastAudit.get(p.id) ?? 0) > 600_000) {
       lastAudit.set(p.id, Date.now());
-      await app.audit.record({ actor, action: "修改積木設定", entity: { type: "product", id: p.id, label: p.name }, before: { active: p.active }, after: { active }, summary: `${cfg.blocks.length} 塊積木` });
+      await app.audit.record({ actor, action: "修改積木設定", entity: { type: "product", id: p.id, label: p.name }, before: { active: p.active }, after: { active }, summary: `${blocksOf(cfg).length} 塊積木` });
     }
     return c.json({ ok: true, active, problems });
   });

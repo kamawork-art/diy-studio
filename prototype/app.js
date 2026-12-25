@@ -432,12 +432,12 @@ async function makePrint(key) {
   out.innerHTML = parts.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${x.name}印刷檔"><figcaption class="small">${x.name}：${x.w} × ${x.h} 像素、${x.d} dpi、含出血 3 mm、透明背景${v ? `（依「${esc(v.name)}」的設定${v.format === "pdf" ? "；正式版將輸出 PDF" : ""}）` : "（尚未指定廠商，採預設 300 dpi）"}</figcaption></figure>`).join("") || `<div class="small text-muted mt-2">此商品沒有需要印刷的圖案。</div>`;
 }
 /** 積木商品的圖文區：每區一個印刷檔 */
-const hasArt = (i) => { const p = product(i.pid); return p.mode === "custom" && i.doc && p.cfg.blocks.some((b) => b.type === "art" && B.itemsIn(K.shown(i.doc), b).length); };
+const hasArt = (i) => { const p = product(i.pid); return p.mode === "custom" && i.doc && B.blocksOf(p.cfg).some((b) => b.type === "art" && B.itemsIn(K.shown(i.doc), b).length); };
 document.addEventListener("click", async (e) => {
   const key = e.target.dataset?.art; if (!key) return;
   const [oid, n] = key.split(":"), o = S.orders.find((x) => x.id === oid), it = o.items[n], p = product(it.pid), v = S.vendors.find((x) => x.id === o.vendor), out = $(`#out-${oid}-${n}`);
   out.innerHTML = `<div class="small mt-2">產生中…</div>`;
-  const list = []; for (const b of p.cfg.blocks) if (b.type === "art" && B.itemsIn(K.shown(it.doc), b).length) list.push(await B.printArt(p.cfg, it.doc, b, v?.dpi || 300));
+  const list = []; for (const b of B.blocksOf(p.cfg)) if (b.type === "art" && B.itemsIn(K.shown(it.doc), b).length) list.push(await B.printArt(p.cfg, it.doc, b, v?.dpi || 300));
   out.innerHTML = list.map((x) => `<figure class="pt-print"><img src="${x.url}" alt="${esc(x.name)}印刷檔"><figcaption class="small">${esc(x.name)}：${x.w} × ${x.h} 像素、${x.d} dpi、透明背景</figcaption></figure>`).join("");
 });
 function makeAssembly(key) {
@@ -639,7 +639,7 @@ const { attachLib, builderBody, bdPaint, newCustom, openBuilder, libBody } = win
   S, files, product, nid, toast, ask, tag, fonts: FONTS, libHref: "#admin-lib", pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build",
   save: (blob) => { const id = nid("f"); files.set(id, URL.createObjectURL(blob)); return id; },
   draw: () => R["admin-products"](), drawLib: () => R["admin-lib"](), isOpen: () => location.hash === "#admin-products" && !S.newProduct,
-  uses: (kind, id) => S.products.filter((p) => p.mode === "custom" && p.cfg.blocks.some((b) => (b[kind] || []).includes(id))).map((p) => p.name),
+  uses: (kind, id) => S.products.filter((p) => p.mode === "custom" && B.blocksOf(p.cfg).some((b) => (b[kind] || []).includes(id))).map((p) => p.name),
   tryIt: (p) => { location.hash = `p-${p.id}`; setTimeout(() => $("#start")?.click(), 60); },
 });
 /** 匯入商品檔：檢查規則在 blocks.js，這裡只負責存圖與加入材料 */
