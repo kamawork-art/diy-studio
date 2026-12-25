@@ -372,3 +372,18 @@ span.ds-line-img { display: block; overflow: hidden; }
 .ds-layer-g > .ds-layer-d > .ds-layers { border-width: 0 0 0 1px; border-radius: 0; }
 #bd-blocks .ds-layer-d { flex-basis: calc(100% - 4px); }
 .ds-layer-g .ds-layer:not(.on) .ds-layer-n { font-weight: 400; }
+
+/* 標題列有顏色（--tone）：和圖上的框線相同 */
+.ds-tone { background: var(--tone); color: #fff; box-shadow: none; }
+.ds-tone + .ds-tone { border-top: 1px solid var(--kama-surface); }
+.ds-tone > .ds-layer-b, .ds-tone > .ds-layer-t small, .ds-tone > .ds-layer-b:hover { color: inherit; }
+.ds-tone > .ds-layer-t .ds-layer-n { font-weight: 700; }
+.ds-tone > .ds-layer-t .ds-layer-pic { background: none; }
+.ds-tone > .ds-layer-e { background: transparent; border-color: currentColor; color: inherit; }
+.ds-layer.on.ds-tone { background: var(--tone); box-shadow: none; }
+.ds-layer.on.ds-tone:not(.ds-layer-g) { box-shadow: inset 0 0 0 3px var(--tone), inset 0 0 0 5px #fff; }
+#bd-blocks .ds-tone.ds-layer-g > .ds-layer-d { flex-basis: 100%; margin: 0; padding: 0 0 0 6px; border: 0; background: var(--tone); color: var(--kama-ink); }
+#bd-blocks .ds-tone .ds-layers { border: 0; }
+#bd-blocks .ds-tone .ds-layer.on { background: var(--tone-bg); box-shadow: inset 4px 0 0 var(--tone); }
+#bd-blocks .ds-tone :focus-visible { outline: 3px solid var(--kama-ink); outline-offset: -3px; }
+#bd-blocks .ds-tone > button:focus-visible { outline-color: #fff; }

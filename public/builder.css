@@ -50,3 +50,17 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 .pt-svg-pic{width:56px;height:44px;display:grid;place-items:center}
 .pt-svg-pic img{width:56px;height:44px;object-fit:contain;background:#ddd5c6;border-radius:8px}
 @media(max-width:900px){.pt-svg-stage>div{max-height:28dvh}.pt-svg-row{grid-template-columns:40px minmax(0,1fr) minmax(0,8rem)}.pt-svg-pic,.pt-svg-pic img{width:40px}}
+
+/* 編輯細項視窗：左邊圖可直接拖曳，右邊設定 */
+dialog.pt-bd-dlg{width:min(960px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:var(--kama-radius);background:var(--kama-surface);color:var(--kama-ink);overflow:hidden}
+dialog.pt-bd-dlg[open]{display:flex;flex-direction:column}
+dialog.pt-bd-dlg::backdrop{background:rgba(0,0,0,.45)}
+.pt-bd-dhead{display:flex;align-items:center;gap:.5rem;padding:.25rem .5rem .25rem 1rem;background:var(--tone);color:#fff}
+.pt-bd-dhead h2{flex:1;margin:0;font-size:1.125rem;font-weight:700;outline:0}
+.pt-bd-x{width:44px;height:44px;border:0;background:none;color:inherit;font-size:1.5rem;line-height:1}
+.pt-bd-dbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;padding:1rem;min-height:0;flex:1 1 auto}
+.pt-bd-dstage{align-self:start}
+.pt-bd-dform{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 4px 4px}
+.pt-bd-dfoot{display:flex;align-items:center;gap:1rem;padding:.75rem 1rem;border-top:1px solid var(--kama-line)}
+.pt-bd-dfoot span{flex:1}
+@media(max-width:767.98px){.pt-bd-dbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.5rem}.pt-bd-dstage .ds-k-svg{max-height:26dvh}.pt-bd-dfoot span{display:none}.pt-bd-dfoot{justify-content:space-between}}

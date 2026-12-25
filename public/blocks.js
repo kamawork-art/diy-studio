@@ -60,7 +60,8 @@
     const base = cfg.blocks.find((b) => b.type === "color" && !b.img && pickOf(cfg, b, doc));
     if (base) defs += tint(`${u}base`, pickOf(cfg, base, doc).hex, cfg.img.gain || 1);
     let body = image(cfg.img, whole, base ? `filter="url(#${u}base)"` : "");
-    const guide = (b, t) => `<g fill="none" stroke="#b45309" stroke-width="${f1(pen * 0.8)}" stroke-dasharray="${f1(pen * 3)} ${f1(pen * 2)}">${shapeOf(b)}</g>${t ? `<text x="${f1(b.box.x + b.box.w / 2)}" y="${f1(b.box.y + b.box.h / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f1(Math.min(b.box.h * 0.3, b.box.w / (textW(t) + 1), W / 18))}" fill="#92400e">${esc(t)}</text>` : ""}`;
+    // 後台（o.tone）：方形範圍的框線由產生器畫，顏色和清單標題相同；這裡只寫名稱
+    const guide = (b, t) => `<g fill="none" stroke="${o.tone ? (["rounded", "circle"].includes(b.shape) ? o.tone(b) : "none") : "#b45309"}" stroke-width="${f1(pen * 0.8)}" stroke-dasharray="${f1(pen * 3)} ${f1(pen * 2)}">${shapeOf(b)}</g>${t ? `<text x="${f1(b.box.x + b.box.w / 2)}" y="${f1(b.box.y + b.box.h / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f1(Math.min(b.box.h * 0.3, b.box.w / (textW(t) + 1), W / 18))}" fill="${o.tone ? o.tone(b) : "#92400e"}">${esc(t)}</text>` : ""}`;
     cfg.blocks.forEach((b, n) => {
       const id = `${u}b${n}`;
       if (b.type === "color" && b.img) { const c = pickOf(cfg, b, doc); if (c) defs += tint(id, c.hex, b.img.gain || 1); body += image(b.img, b.box, `preserveAspectRatio="none" ${c ? `filter="url(#${id})"` : ""}`); }
