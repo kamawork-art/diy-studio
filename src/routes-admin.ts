@@ -327,16 +327,16 @@ export function mountAdmin(web: Hono<any>, app: App) {
   web.get("/admin/products", async (c) => productsPage(c, null));
   web.get("/admin/products/:id", async (c) => productsPage(c, c.req.param("id")));
 
-  const PRODUCT_TABS = (p: { id: string; mode: string }) => [
-    { href: `/admin/products/${p.id}`, label: "基本資料" },
-    { href: `/admin/products/${p.id}?tab=design`, label: p.mode === "custom" ? "積木設定" : p.mode === "print" ? "印刷範圍" : "串珠設定" },
-    { href: `/admin/products/${p.id}?tab=variants`, label: "款式" },
-  ];
+  /** 積木商品最常做的是改積木，所以排第一、點進商品就直接打開 */
+  const PRODUCT_TABS = (p: { id: string; mode: string }) => {
+    const design = { key: "design", href: `/admin/products/${p.id}?tab=design`, label: p.mode === "custom" ? "積木設定" : p.mode === "print" ? "印刷範圍" : "串珠設定" };
+    const basic = { key: "basic", href: `/admin/products/${p.id}?tab=basic`, label: "基本資料" };
+    return [...(p.mode === "custom" ? [design, basic] : [basic, design]), { key: "variants", href: `/admin/products/${p.id}?tab=variants`, label: "款式" }];
+  };
   async function productsPage(c: Context, id: string | null) {
     const products = await listProducts(app.db, false);
     const vendors = (await app.db.query("SELECT id, name, active FROM ds_vendors ORDER BY name")).rows;
     const tabQ = c.req.query("tab");
-    const tab = tabQ === "design" || tabQ === "variants" ? tabQ : "basic";
     const left = `${sectionTabs("/admin/products")}<div class="ds-list">${
       products
         .map(
@@ -346,11 +346,12 @@ export function mountAdmin(web: Hono<any>, app: App) {
         .join("") || `<div class="ds-empty">尚無產品。請由「新增產品」建立，或建立範例資料。</div>`
     }</div>`;
     const p = id ? products.find((x) => x.id === id) : null;
+    const tab = tabQ === "design" || tabQ === "variants" || tabQ === "basic" ? tabQ : p?.mode === "custom" ? "design" : "basic";
     const creating = id === "new" || (!p && !products.length);
     const actions = creating && id === "new" ? "" : `<a class="btn ${creating ? "btn-outline-primary" : "btn-primary"}" href="/admin/products/new">新增產品</a>`;
     const right = p
       ? `<div class="ds-panel-head"><h2 class="ds-h2 mb-0">${esc(p.name)}</h2><a class="btn btn-sm btn-outline-secondary" href="/p/${esc(p.slug)}" target="_blank" rel="noopener noreferrer">檢視商品頁</a></div>
-        ${subTabsHtml(PRODUCT_TABS(p), c.req.path, { active: PRODUCT_TABS(p)[tab === "basic" ? 0 : tab === "design" ? 1 : 2]!.href, label: "產品設定" })}
+        ${subTabsHtml(PRODUCT_TABS(p), c.req.path, { active: PRODUCT_TABS(p).find((x) => x.key === tab)!.href, label: "產品設定" })}
         ${productForm(p, vendors, tab, await listSets(app.db, setKindOf(p.mode)))}`
       : creating
         ? newProductForms(products)
@@ -450,11 +451,11 @@ export function mountAdmin(web: Hono<any>, app: App) {
   web.post("/admin/products/:id/sample", async (c) => {
     const p = await getProduct(app.db, { id: c.req.param("id") });
     if (!p || p.mode !== "custom") return c.notFound();
-    const back = (k: "ok" | "e", m: string) => c.redirect(`/admin/products/${p.id}?${k}=${encodeURIComponent(m)}`, 303);
+    const back = (k: "ok" | "e", m: string) => c.redirect(`/admin/products/${p.id}?tab=basic&${k}=${encodeURIComponent(m)}`, 303);
     const form = await c.req.parseBody();
     const did = str(form.design, 40);
     const d = (await app.db.query(`SELECT doc FROM ds_designs WHERE product_id = $1 AND owner = $2 ${did ? "AND id = $3" : ""} ORDER BY updated_at DESC LIMIT 1`, did ? [p.id, guestId(c), did] : [p.id, guestId(c)])).rows[0];
-    if (!d) return back("e", "尚無試用的設計，請先點選「試用設計」。");
+    if (!d) return back("e", "尚無試用的設計，請先點選「預覽買家畫面」完成一款設計。");
     const cfg = p.config as CustomConfig;
     const doc = cleanCustomDoc(cfg, d.doc);
     for (const i of doc.items) {
@@ -488,7 +489,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
           <div class="form-text">可複選；素材庫於<a href="${SET_KINDS[setKindOf(p.mode)].path}">${p.mode === "beads" ? "串珠零件" : "貼圖"}</a>頁建立。${p.mode === "beads" ? "至少須選一個；素材庫未含繩子或扣頭時，沿用預設素材庫。" : "皆未勾選時，此商品不提供貼圖。"}</div></div>
       </div></div>
       <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存基本資料</button></div></form>
-      ${p.mode === "custom" ? `<div class="ds-panel"><h3 class="ds-h3">範例圖</h3><link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}"><div class="d-flex flex-wrap gap-3 align-items-center"><span class="ds-line-img" style="width:140px;height:140px">${customSvg(p.config as CustomConfig, (p.config as CustomConfig).sample)}</span><div style="flex:1 1 14rem"><p class="small text-muted">未上傳封面圖時，購物頁面將顯示此圖。</p><div class="d-flex flex-wrap gap-2"><form method="post" action="/p/${esc(p.slug)}/design" target="_blank"><input type="hidden" name="resume" value="1"><button class="btn btn-outline-primary">編輯範例圖</button></form><form method="post" action="/p/${esc(p.slug)}/design" target="_blank"><button class="btn btn-outline-secondary">從空白開始</button></form></div><p class="form-text mb-0">「編輯範例圖」會接續上次的設計；完成後，請於設計頁右上方按「採用為範例圖」。</p></div></div></div>` : ""}
+      ${p.mode === "custom" ? `<div class="ds-panel"><h3 class="ds-h3">範例圖</h3><link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}"><div class="d-flex flex-wrap gap-3 align-items-center"><span class="ds-line-img" style="width:140px;height:140px">${customSvg(p.config as CustomConfig, (p.config as CustomConfig).sample)}</span><div style="flex:1 1 14rem"><p class="small text-muted">未上傳封面圖時，購物頁面將顯示此圖。</p><div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="/admin/products/${esc(p.id)}?tab=design">編輯積木</a><form method="post" action="/p/${esc(p.slug)}/design" target="_blank"><input type="hidden" name="resume" value="1"><button class="btn btn-outline-secondary">預覽買家畫面</button></form></div><p class="form-text mb-0">更換範例圖：於「預覽買家畫面」完成一款設計，再按右上方的「採用為範例圖」。</p></div></div></div>` : ""}
       <form method="post" action="/admin/products/${esc(p.id)}/delete" class="ds-danger"><div><div class="fw-semibold">刪除產品</div><div class="small">刪除後無法復原；已成立的訂單不受影響。</div></div><button class="btn btn-outline-danger" data-ask="確定要刪除「${esc(p.name)}」嗎？刪除後無法復原；已成立的訂單不受影響。" data-ask-ok="刪除產品">刪除產品</button></form>`;
     if (tab === "design" && p.mode === "custom") return builderPage(p);
     if (tab === "design")
@@ -601,7 +602,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     if (!p) return c.notFound();
     const form = await c.req.parseBody({ all: true });
     const section = form.section === "design" ? "design" : "basic";
-    const back = (k: "ok" | "e", m: string) => c.redirect(`/admin/products/${p.id}?${section === "design" ? "tab=design&" : ""}${k}=${encodeURIComponent(m)}`, 303);
+    const back = (k: "ok" | "e", m: string) => c.redirect(`/admin/products/${p.id}?tab=${section === "design" ? "design" : "basic"}&${k}=${encodeURIComponent(m)}`, 303);
     if (section === "design") {
       let config: unknown;
       try {

@@ -30,6 +30,37 @@ async function putImage(blob, max = 1200) {
   return { id: await E.save(out), w: c.width, h: c.height, gain: Math.round((255 / hi) * 100) / 100 };
 }
 
+/** 底圖背景單純（例如白底商品照）時，自動找出商品本身：從四邊往內，把和背景相近且相連的部分去掉。
+    背景不單純、已是透明底，或分不出來時回傳 null */
+async function autoSubject(src) {
+  const im = await loadImg(src);
+  if (!im) return null;
+  const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k);
+  const c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(im, 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H), d = px.data, at = (x, y) => (y * W + x) * 4;
+  const spots = [[2, 2], [W - 3, 2], [2, H - 3], [W - 3, H - 3], [W >> 1, 2]].map(([x, y]) => at(x, y));
+  if (spots.some((i) => d[i + 3] < 250)) return null;
+  const bg = [0, 1, 2].map((q) => spots.map((i) => d[i + q]).sort((a, b) => a - b)[2]), near = (i, t) => Math.max(...[0, 1, 2].map((q) => Math.abs(d[i + q] - bg[q]))) <= t;
+  if (spots.filter((i) => near(i, 16)).length < 4) return null;
+  const out = new Uint8Array(W * H), todo = [];
+  const visit = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const n = y * W + x; if (!out[n] && near(n * 4, 26)) { out[n] = 1; todo.push(n); } };
+  for (let x = 0; x < W; x++) { visit(x, 0); visit(x, H - 1); }
+  for (let y = 0; y < H; y++) { visit(0, y); visit(W - 1, y); }
+  while (todo.length) { const n = todo.pop(), x = n % W, y = (n - x) / W; visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1); }
+  const gone = out.reduce((a, b) => a + b, 0) / out.length;
+  if (gone < 0.03 || gone > 0.9) return null;
+  for (let n = 0; n < out.length; n++) if (out[n]) d[n * 4 + 3] = 0;
+  g.putImageData(px, 0, 0);
+  return new Promise((ok) => c.toBlob(ok, "image/webp", 0.92));
+}
+async function tintSubject(c, b) {
+  const blob = c.img && (await autoSubject(files.get(c.img.id)));
+  if (!blob) return false;
+  b.img = await putImage(blob, 1400); b.fromBase = true; b.pts = null; b.box = { x: 0, y: 0, w: c.widthMm, h: c.heightMm };
+  return true;
+}
+
 // ───────── 畫面 ─────────
 const BD_TABS = [["blocks", "積木設定"], ["basic", "基本資料與上架"], ["share", "匯出"]];
 const chk = (key, on, label, val = "1") => `<label class="pt-chip-in"><input type="checkbox" data-bk="${key}" value="${esc(val)}" ${on ? "checked" : ""}><span>${label}</span></label>`;
@@ -57,8 +88,8 @@ function blockForm(p, b) {
   const rows = (img) => `<div class="vstack gap-2 mt-2">${b.opts.map((x, i) => `<div class="pt-bd-opt">${img ? `<div class="pt-bd-thumb">${x.img ? `<img src="${files.get(x.img.id)}" alt="">` : "無圖"}</div>` : ""}<input class="form-control" data-bk="opt:${i}:name" value="${esc(x.name)}" aria-label="選項名稱"><div class="input-group"><span class="input-group-text">加價</span><input class="form-control" type="number" min="0" data-bk="opt:${i}:price" value="${x.price}" aria-label="${esc(x.name)}加價"></div><div class="d-flex gap-1">${img ? upl(`optimg:${i}`, "換圖") : ""}<button class="btn btn-sm btn-outline-danger" data-bdact="optdel:${i}">刪除</button></div></div>`).join("") || `<div class="small text-muted">尚無選項。</div>`}</div>`;
   const parts = {
     color: () => `<div class="form-label">變色範圍</div><div class="pt-chips"><label class="pt-chip-in"><input type="radio" name="bd-where" data-bk="whole" value="1" ${b.img ? "" : "checked"}><span>整張底圖</span></label></div>
-      <div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-sm ${b.img ? "btn-outline-primary" : "btn-primary"}" data-bdact="region">${b.pts ? "調整圈選範圍" : "圈選部位"}</button><button class="btn btn-sm btn-outline-primary" data-bdact="cut">去除背景</button>${upl("part", b.img ? "更換部位圖" : "上傳部位圖")}</div>
-      <div class="form-text">${b.img ? "目前僅此部位變色。" : "目前整張底圖變色。"}「圈選部位」：沿著邊緣點選，圈出要變色的範圍；「去除背景」：背景單純時，將其餘部分去除。淺色、灰階的部位效果最佳。</div>${colorPick()}`,
+      <div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-sm ${b.img ? "btn-outline-primary" : "btn-primary"}" data-bdact="auto">僅商品變色</button><button class="btn btn-sm btn-outline-primary" data-bdact="region">${b.pts ? "調整圈選範圍" : "圈選部位"}</button><button class="btn btn-sm btn-outline-primary" data-bdact="cut">手動去除背景</button>${upl("part", b.img ? "更換部位圖" : "上傳部位圖")}</div>
+      <div class="form-text">${b.img ? "目前僅此部位變色。" : "目前整張底圖變色。"}「僅商品變色」：自動排除單純的背景；「圈選部位」：沿著邊緣點選，圈出要變色的範圍。淺色、灰階的部位效果最佳。</div>${colorPick()}`,
     swap: () => `<div class="form-label">選項與圖片</div>${rows(true)}<div class="mt-2">${upl("opts", "新增選項（可一次選擇多張圖片）", "btn-outline-primary", true)}</div><div class="form-text">建議使用背景透明、大小一致的圖片；選項名稱預設為檔名。</div>`,
     option: () => `<div class="form-label">選項</div>${rows(false)}<button class="btn btn-sm btn-outline-primary mt-2" data-bdact="optadd">新增選項</button>`,
     engrave: () => `<div class="row g-2">${num("max", "字數上限", b.max, 'min="1" max="40"')}${num("price", "加價（元）", b.price, 'min="0"')}<div class="col-sm-6"><label class="form-label" for="bk-ph">提示文字</label><input class="form-control" id="bk-ph" data-bk="ph" value="${esc(b.ph)}"></div></div>
@@ -102,8 +133,8 @@ const bindBlocks = () => {
 function builderBody(p) {
   const c = p.cfg, seg = S.bdSeg || "blocks", bad = B.problems(c), hash = `#p-${p.id}`;
   const nav = `<nav class="kama-subtabs" aria-label="商品設定">${BD_TABS.map(([k, t]) => `<button type="button" class="kama-subtab ${seg === k ? "active" : ""}" data-bdseg="${k}" ${seg === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>`;
-  const top = E.server ? "" : `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="ds-h2 mb-0">${esc(p.name)} ${tag(p.active ? "success" : "secondary", p.active ? "上架" : "下架")}</h2><button class="btn btn-primary" data-bdact="try" ${bad.length ? "disabled" : ""}>試用設計</button></div>${nav}`;
-  const bar = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><span class="small text-muted" id="bd-status" role="status">${esc(S.bdStatus || "改動將自動儲存。")}</span><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-secondary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><button class="btn btn-sm btn-primary" data-bdact="try" ${bad.length ? "disabled" : ""}>試用設計</button></div></div>`;
+  const top = E.server ? "" : `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="ds-h2 mb-0">${esc(p.name)} ${tag(p.active ? "success" : "secondary", p.active ? "上架" : "下架")}</h2><button class="btn btn-primary" data-bdact="try" ${bad.length ? "disabled" : ""}>預覽買家畫面</button></div>${nav}`;
+  const bar = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><span class="small text-muted" id="bd-status" role="status">${esc(S.bdStatus || "改動將自動儲存。")}</span><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-secondary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><button class="btn btn-sm btn-primary" data-bdact="try" ${bad.length ? "disabled" : ""}>預覽買家畫面</button></div></div>`;
   const todo = bad.length ? `<div class="kama-notice kama-notice-warn mt-2"><b>上架前尚須完成：</b>${bad.map(esc).join(" ")}</div>` : "";
   if (seg === "share") return `${top}<div class="pt-panel mt-3"><h2 class="ds-h2">匯出商品檔</h2><p>商品檔包含底圖、積木設定與所用材料，可用於備份，或匯入其他網站。</p><button class="btn btn-primary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><p class="form-text mb-0">原型重新整理後，自行建立的商品即會消失；請先匯出，之後由「新增商品」匯入。</p></div>`;
   if (seg === "basic") return `${top}${todo}`;
@@ -141,10 +172,11 @@ document.addEventListener("click", async (e) => {
   const [a, v] = t.dataset.bdact.split(/:(.*)/s), b = bdBlock();
   if (a === "try") return E.tryIt(p);
   if (a === "export") return exportProduct(p);
-  if (a === "add") { const n = newBlock(v, c); c.blocks.push(n); S.bdSel = n.id; setTimeout(() => $("#bd-blocks .ds-layer.on")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
+  if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } c.blocks.push(n); S.bdSel = n.id; setTimeout(() => $("#bd-blocks .ds-layer.on")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
   if (a === "optadd") b.opts.push({ id: nid("o"), name: `選項${b.opts.length + 1}`, price: 0 });
   if (a === "optdel") b.opts.splice(Number(v), 1);
   if (a === "partson" || a === "partsoff") { S.bdCat = v; const ids = S.lib.parts.filter((x) => x.category === v && (x.active || a === "partsoff")).map((x) => x.id); b.parts = a === "partson" ? [...new Set([...b.parts, ...ids])] : b.parts.filter((x) => !ids.includes(x)); }
+  if (a === "auto") { try { if (!(await tintSubject(c, b))) return toast("無法自動辨識商品範圍，請改用「圈選部位」或「手動去除背景」。"); } catch (err) { return toast(err.message); } }
   if (a === "region") return B.pickRegion({ src: await loadImg(files.get(c.img.id)), pts: b.pts, onDone: async (blob, pts) => { b.img = await putImage(blob, 1400); b.fromBase = false; b.pts = pts; b.box = { x: 0, y: 0, w: c.widthMm, h: c.heightMm }; settle(p); bdRefresh(); } });
   if (a === "cut") {
     const im = await loadImg(files.get(b.img?.id && b.fromBase ? b.img.id : c.img.id)), org = await loadImg(files.get(c.img.id));
@@ -165,6 +197,8 @@ document.addEventListener("change", async (e) => {
         const w = Number($("#bd-width")?.value) || c.widthMm, im = await putImage(list[0], 1400), old = { w: c.widthMm, h: c.heightMm };
         c.img = im; c.widthMm = w; c.heightMm = r1((w * im.h) / im.w);
         for (const x of c.blocks) { const sx = c.widthMm / old.w, sy = c.heightMm / old.h; if (x.box) x.box = { x: x.box.x * sx, y: x.box.y * sy, w: x.box.w * sx, h: x.box.h * sy }; if (x.snap) x.snap = x.snap.map((s) => ({ x: r1(s.x * sx), y: r1(s.y * sy) })); }
+        // 由舊底圖去背得到的變色範圍已不適用，依新底圖重新辨識；辨識不出來就整張變色
+        for (const x of c.blocks) if (x.type === "color" && x.img && x.fromBase && !(await tintSubject(c, x).catch(() => false))) { x.img = null; x.pts = null; delete x.box; }
       } else if (key === "part") { const im = await putImage(list[0]); b.img = im; b.fromBase = false; b.pts = null; b.box = Math.abs(im.w / im.h - c.widthMm / c.heightMm) < 0.02 ? { x: 0, y: 0, w: c.widthMm, h: c.heightMm } : { x: r1(c.widthMm * 0.25), y: r1(c.heightMm * 0.25), w: r1(c.widthMm * 0.5), h: r1((c.widthMm * 0.5 * im.h) / im.w) }; }
       else if (key === "opts") { const first = !b.opts.length; for (const f of list) { const im = await putImage(f, 800); b.opts.push({ id: nid("o"), name: f.name.replace(/\.[A-Za-z0-9]+$/, "").slice(0, 16) || "選項", price: 0, img: im }); } if (first) { const im = b.opts[0].img, w = c.widthMm * 0.5; b.box = { x: r1(c.widthMm * 0.25), y: r1(Math.max(0, (c.heightMm - (w * im.h) / im.w) / 2)), w: r1(w), h: r1((w * im.h) / im.w) }; } }
       else if (key.startsWith("optimg:")) b.opts[key.slice(7)].img = await putImage(list[0], 800);

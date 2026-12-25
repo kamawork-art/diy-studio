@@ -477,8 +477,8 @@ document.addEventListener("click", (e) => {
   }
 });
 const K_clone = (x) => JSON.parse(JSON.stringify(x));
-/** 商品封面：採用最近一次試用的設計 */
-const customExtra = (p) => { const d = [...S.designs.values()].filter((x) => x.pid === p.id).at(-1); return `<div class="pt-panel mt-3"><h2 class="ds-h2">商品範例圖</h2><div class="d-flex gap-3 align-items-center"><div class="pt-bd-cover">${pic(coverOf(p))}</div><div>${d ? `<button class="btn btn-outline-primary" data-cover="${p.id}">以最近一次試用的設計作為範例圖</button>` : `<span class="small text-muted">點選「試用設計」完成一款設計後，即可設為範例圖。</span>`}</div></div></div>`; };
+/** 商品封面：採用最近一次預覽的設計 */
+const customExtra = (p) => { const d = [...S.designs.values()].filter((x) => x.pid === p.id).at(-1); return `<div class="pt-panel mt-3"><h2 class="ds-h2">商品範例圖</h2><div class="d-flex gap-3 align-items-center"><div class="pt-bd-cover">${pic(coverOf(p))}</div><div>${d ? `<button class="btn btn-outline-primary" data-cover="${p.id}">以最近一次預覽的設計作為範例圖</button>` : `<span class="small text-muted">點選「預覽買家畫面」完成一款設計後，即可設為範例圖。</span>`}</div></div></div>`; };
 document.addEventListener("click", (e) => { const id = e.target.dataset?.cover; if (!id) return; const p = product(id); p.sample = K_clone([...S.designs.values()].filter((x) => x.pid === id).at(-1).doc); R["admin-products"](); toast("已更新範例圖。"); });
 const readOptions = (p) => { const gs = optionGroups(p); view.querySelectorAll("[data-ox]").forEach((el) => { const [g, i, k] = el.dataset.ox.split(":"), x = gs[g][1][i]; x[k] = k === "active" ? el.checked : k === "price" ? Math.max(0, Number(el.value) || 0) : el.value.trim() || x[k]; }); };
 
