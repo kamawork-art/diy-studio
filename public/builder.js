@@ -118,37 +118,56 @@ const BD_ICON = Object.fromEntries(Object.entries({
   layer: '<path d="m12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5"/>',
   engrave: '<path d="M5 19 12 4l7 15M8 13.500h8"/>', option: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
 }).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`]));
-/** 由同一張原稿匯入的部位是一個群組，以產品名稱顯示；線條等固定圖層屬於群組本身，不另外列出 */
+/** 群組：由同一張原稿匯入的部位為一組，以產品名稱顯示（線條等固定圖層屬於群組本身，不另外列出）；
+    其餘積木，同一種連續有兩塊以上時自動成組。回傳外層由上而下的順序：[{ id, blocks }]，單獨的積木 id 為空 */
 const inGroup = (b) => !!b?.src, GROUP = "part-group";
-const groupOpen = () => (bdBlock() ? inGroup(bdBlock()) : S.bdGroup !== false);
+function groupsOf(cfg) {
+  const out = [], n = {};
+  for (const b of cfg.blocks) {
+    const last = out.at(-1);
+    if (inGroup(b)) { const g = out.find((x) => x.id === GROUP); if (g) g.blocks.push(b); else out.push({ id: GROUP, blocks: [b] }); }
+    else if (last && last.id !== GROUP && last.blocks[0].type === b.type) { last.blocks.push(b); last.id ||= `group:${b.type}:${(n[b.type] = (n[b.type] || 0) + 1)}`; }
+    else out.push({ id: "", blocks: [b] });
+  }
+  return out;
+}
+const groupOf = (cfg, b) => (b && groupsOf(cfg).find((g) => g.id && g.blocks.includes(b))?.id) || "";
+/** 展開中的群組：正在編輯的積木所在的那一組；都沒有編輯時依上次點選，預設展開部位群組 */
+const groupOpen = () => (bdBlock() ? groupOf(customOf().cfg, bdBlock()) : S.bdGroup ?? GROUP);
 /** 積木清單：和買家設計器的圖層同一套（點選就地展開設定、拖曳排序）；一次只展開一項 */
 function blockList(p, cur, bad) {
   const all = p.cfg.blocks, form = cur ? `<div id="bd-form">${blockForm(p, cur)}</div>` : "", o = { title: "積木", eye: false, edit: "編輯細項", note: "由上而下為買家的操作順序；排在下方的積木，畫面上疊在較上層。選取後按 Delete 鍵可刪除。" };
-  const row = (b) => {
+  const row = (b, sub = false) => {
     const mark = `「${b.name}」`, todo = bad.find((x) => x.startsWith(mark))?.slice(mark.length), t = B.TYPES[b.type].name, lead = B.leadOf(p.cfg, b);
-    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : lead ? `和「${lead.name}」一起換色` : b.name !== t && t, !inGroup(b) && b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
+    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : lead ? `和「${lead.name}」一起換色` : b.name !== t && !sub && t, !inGroup(b) && b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
   };
-  const parts = all.filter((b) => inGroup(b) && b.type !== "layer"), fixed = all.some((b) => inGroup(b) && b.type === "layer"), first = all.find(inGroup);
-  const items = all.filter((b) => b === first || !inGroup(b)).map((b) => b !== first ? row(b) : {
-    id: GROUP, name: p.name, pic: BD_ICON.layer, sub: `${parts.length} 個部位${fixed ? "，線條固定不動" : ""}`, fold: true, open: groupOpen(), detail: window.DSLayers.html([{ key: "parts", items: parts.map(row) }], cur?.id, form, { ...o, bare: true }),
+  const items = groupsOf(p.cfg).map((g) => {
+    if (!g.id) return row(g.blocks[0]);
+    const list = g.blocks.filter((b) => b.type !== "layer"), own = g.id === GROUP, type = g.blocks[0].type;
+    return { id: g.id, name: own ? p.name : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? `${list.length} 個部位${list.length < g.blocks.length ? "，線條固定不動" : ""}` : `${list.length} 個`, fold: true, open: groupOpen() === g.id, detail: window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, form, { ...o, bare: true }) };
   });
   return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, form, o) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
 }
-/** 刪除整個群組：原稿的部位與線條一起移除，回到上傳底圖；自行加入的積木保留 */
-async function removeGroup() {
-  const p = customOf(), c = p.cfg, n = c.blocks.filter((b) => inGroup(b) && b.type !== "layer").length;
-  if (!(await ask(`確定要刪除群組「${p.name}」嗎？其中 ${n} 個部位與線條將一併刪除，須重新上傳原稿；自行加入的積木會保留。刪除後無法復原。`, "刪除群組", true))) return;
-  Object.assign(c, { blocks: c.blocks.filter((b) => !inGroup(b)), img: null });
-  S.bdSel = null; S.bdGroup = true;
-  settle(p, true); bdRefresh();
+/** 刪除整個群組。部位群組：部位與線條一起移除，回到上傳底圖；自行加入的積木保留 */
+async function removeGroup(id) {
+  const p = customOf(), c = p.cfg, l = groupsOf(c).find((g) => g.id === id)?.blocks, own = id === GROUP;
+  if (!l) return;
+  const n = l.filter((b) => b.type !== "layer").length, name = own ? p.name : B.TYPES[l[0].type].name;
+  if (!(await ask(`確定要刪除群組「${name}」嗎？${own ? `其中 ${n} 個部位與線條將一併刪除，須重新上傳原稿；自行加入的積木會保留。` : `其中 ${n} 個積木將一併刪除。`}刪除後無法復原。`, "刪除群組", true))) return;
+  c.blocks = c.blocks.filter((b) => !l.includes(b));
+  for (const x of c.blocks) if (l.some((b) => b.id === x.with)) delete x.with;
+  if (own) c.img = null;
+  S.bdSel = null; S.bdGroup = GROUP;
+  settle(p, own); bdRefresh(seeStage);
 }
 /** 刪除一塊積木：一律先詢問 */
 async function removeBlock(id) {
   const p = customOf(), l = p.cfg.blocks, b = l.find((x) => x.id === id);
   if (!b || !(await ask(`確定要刪除積木「${b.name}」嗎？刪除後無法復原。`, "刪除積木", true))) return;
+  const g = groupOf(p.cfg, b);
   l.splice(l.indexOf(b), 1);
   for (const x of l) if (x.with === id) delete x.with;
-  if (S.bdSel === id) { S.bdSel = null; S.bdGroup = inGroup(b); }
+  if (S.bdSel === id) { S.bdSel = null; S.bdGroup = g; }
   settle(p); bdRefresh(seeStage);
 }
 /** 清單變短後，若圖被捲到畫面外，捲回看得到的位置 */
@@ -166,15 +185,15 @@ const bindBlocks = () => {
   const el = $("#bd-blocks");
   if (!el || el._bound) return;
   el._bound = true; bdBind?.abort(); bdBind = new AbortController();
-  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); if (id === GROUP) { S.bdGroup = !groupOpen(); S.bdSel = null; } else { S.bdGroup = inGroup(customOf().cfg.blocks.find((b) => b.id === id)); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
+  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); const c = customOf().cfg, one = c.blocks.find((b) => b.id === id); if (!one) { S.bdGroup = groupOpen() === id ? "" : id; S.bdSel = null; } else { S.bdGroup = groupOf(c, one); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
   window.DSLayers.bind(el, {
     select: pick, edit: pick,
-    remove: (id) => (id === GROUP ? removeGroup() : removeBlock(id)),
+    remove: (id) => (customOf().cfg.blocks.some((b) => b.id === id) ? removeBlock(id) : removeGroup(id)),
     order(k, ids) {
       const p = customOf(), l = p.cfg.blocks, of = (id) => l.find((b) => b.id === id);
-      // 群組內：只交換部位的先後，線條的上下位置不變；外層：整個群組一起移動
-      if (k === "parts") { const next = ids.map(of); p.cfg.blocks = l.map((b) => (ids.includes(b.id) ? next.shift() : b)); }
-      else p.cfg.blocks = ids.flatMap((id) => (id === GROUP ? l.filter(inGroup) : [of(id)]));
+      // 群組內：只交換先後，線條的上下位置不變；外層：整個群組一起移動
+      if (k !== "blocks") { const next = ids.map(of); p.cfg.blocks = l.map((b) => (ids.includes(b.id) ? next.shift() : b)); }
+      else { const gs = groupsOf(p.cfg); p.cfg.blocks = ids.flatMap((id) => gs.find((g) => g.id === id)?.blocks || [of(id)]); }
       settle(p); bdRefresh();
     },
   }, { signal: bdBind.signal });
@@ -233,7 +252,7 @@ async function importSvg(p) {
   const k = v.w / c.widthMm, mine = c.blocks.filter((b) => !b.src);
   if (c.img) for (const b of mine) { if (b.box) for (const q in b.box) b.box[q] = r1(b.box[q] * k); if (b.snap) b.snap = b.snap.map((s) => ({ x: r1(s.x * k), y: r1(s.y * k) })); }
   Object.assign(c, { img, widthMm: v.w, heightMm: H, blocks: [...blocks, ...mine] });
-  S.svg = null; S.bdSel = null; S.bdGroup = true;
+  S.svg = null; S.bdSel = null; S.bdGroup = GROUP;
   settle(p, true);
   toast(`已匯入 ${blocks.filter((b) => b.type !== "layer").length} 塊積木。`);
 }
@@ -277,6 +296,13 @@ const bdRefresh = (after) => { if (after) bdAfter = after; if (bdWait) return; b
 // ───────── 操作 ─────────
 const newBlock = (type, c) => B.newBlock(type, c, nid, S.lib);
 const newCustom = (name) => attachLib({ id: nid("n"), name, mode: "custom", kind: "custom", cat: "custom", price: 300, summary: "可自行設計的客製商品", desc: "", active: false, vendors: S.vendors.map((v) => v.id), variants: [], cfg: { widthMm: 200, heightMm: 200, img: null, blocks: [] } });
+/** 加入積木：同一種的排在一起，名稱加上編號，位置錯開，才不會和前一個完全重疊 */
+function addBlock(c, n) {
+  const same = c.blocks.filter((b) => b.type === n.type && !inGroup(b)), used = new Set(c.blocks.map((b) => b.name)), base = n.name;
+  for (let k = same.length + 1; same.length && used.has(n.name); k++) n.name = `${base} ${k}`;
+  if (n.box) for (let k = 0; k < 8 && same.some((b) => b.box && Math.abs(b.box.x - n.box.x) < 1 && Math.abs(b.box.y - n.box.y) < 1); k++) { n.box.x = r1(Math.min(c.widthMm - n.box.w, n.box.x + c.widthMm * 0.05)); n.box.y = r1(Math.min(c.heightMm - n.box.h, n.box.y + c.heightMm * 0.05)); }
+  c.blocks.splice(same.length ? c.blocks.indexOf(same.at(-1)) + 1 : c.blocks.length, 0, n);
+}
 const openBuilder = (p) => { p.slug = p.id; S.products.push(p); Object.assign(S, { adminProduct: p.id, newProduct: false, bdSeg: "blocks", bdSel: null }); E.draw(); };
 /** 每次改設定後檢查；底圖或尺寸改變時，原本的範例圖不再適用 */
 const settle = (p, resized) => { if (p.active && B.problems(p.cfg).length) { p.active = false; toast("設定尚未完整，商品已改為下架。"); } if (resized) p.sample = null; E.changed?.(p); };
@@ -296,7 +322,7 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "try") return E.tryIt(p);
   if (a === "export") return exportProduct(p);
-  if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } c.blocks.push(n); S.bdSel = n.id; setTimeout(() => $("#bd-blocks .ds-layer.on")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
+  if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } addBlock(c, n); S.bdSel = n.id; setTimeout(() => $("#bd-blocks .ds-layer.on")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
   if (a === "optadd") b.opts.push({ id: nid("o"), name: `選項${b.opts.length + 1}`, price: 0 });
   if (a === "optdel") b.opts.splice(Number(v), 1);
   if (a === "partson" || a === "partsoff") { S.bdCat = v; const ids = S.lib.parts.filter((x) => x.category === v && (x.active || a === "partsoff")).map((x) => x.id); b.parts = a === "partson" ? [...new Set([...b.parts, ...ids])] : b.parts.filter((x) => !ids.includes(x)); }
