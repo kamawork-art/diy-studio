@@ -1493,6 +1493,17 @@ dialog.pt-bd-small{width:min(520px,calc(100vw - 32px))}
 .pt-align svg{flex:none}
 @media(max-width:575.98px){.pt-align{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* 快速名稱：點文字套用，點 × 移除 */
+.pt-names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.pt-name{display:flex;min-height:44px;border:1px solid var(--kama-line);border-radius:999px;background:var(--kama-surface);overflow:hidden}
+.pt-name button{border:0;background:none;color:inherit;min-width:0}
+.pt-name button:first-child{flex:1;padding:0 0 0 1rem;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-name .pt-name-x{flex:none;width:44px;font-size:1.15rem;line-height:1}
+.pt-name.on{background:var(--kama-primary);border-color:var(--kama-primary);color:var(--kama-on-primary);font-weight:600}
+.pt-name button:focus-visible{outline:3px solid var(--kama-primary);outline-offset:-4px;border-radius:999px}
+.pt-name.on button:focus-visible{outline-color:#fff}
+@media(max-width:575.98px){.pt-names{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <style>
@@ -6849,13 +6860,19 @@ function dropView(c) {
 // ───────── 視角 ─────────
 /** 視角標籤列：點選切換；最後一個用來新增 */
 const viewTabs = (p, bad) => { const c = cv(), l = B.viewsOf(c), many = l.length > 1; return `<div class="ds-views pt-views" role="group" aria-label="切換視角">${l.map((v) => U.viewTag({ name: B.vname(v), part: v.vkind === "part", on: v === c, todo: many && (bad.some((t) => t.startsWith(B.vname(v))) || (v.auto && B.unsized(v))) }, `data-bdact="view:${esc(v.vid || "")}"`)).join("")}${l.length < 10 ? `<button type="button" class="ds-vtag ds-vtag-add" data-bdact="viewnew" aria-haspopup="dialog" aria-label="新增視角或配件" title="新增視角或配件">${U.vicon("add")}<span>新增</span></button>` : ""}</div>`; };
-const NEW_NAMES = { view: ["背面", "右側", "左側"], part: ["吊牌", "包裝", "提袋"] };
+const FIRST_NAME = { view: "背面", part: "吊牌" };
+/** 快速名稱：打過的自動記住（最多 20 個），可刪除；全站商品共用 */
+let quick = E.names || { view: ["背面", "右側", "左側"], part: ["吊牌", "包裝", "提袋"] };
+async function keepName(kind, name, remove = false) {
+  if (!remove && quick[kind].includes(name)) return;
+  try { quick = E.nameChanged ? await E.nameChanged(kind, name, remove) : { ...quick, [kind]: remove ? quick[kind].filter((x) => x !== name) : [...quick[kind], name].slice(-20) }; if (remove) toast(`已移除「${name}」；再次輸入即可加回。`); } catch (err) { toast(err.message); }
+}
 function newViewForm() {
-  const n = S.newView, used = B.viewsOf(customOf().cfg).map(B.vname), names = NEW_NAMES[n.kind].filter((x) => !used.includes(x));
+  const n = S.newView, used = B.viewsOf(customOf().cfg).map(B.vname), names = quick[n.kind].filter((x) => !used.includes(x));
   const card = (k, t, d) => `<div class="col"><button type="button" class="pt-vkind ${n.kind === k ? "on" : ""} ${k === "part" ? "pt-vkind-part" : ""}" data-bdact="nkind:${k}" aria-pressed="${n.kind === k}">${U.vicon(k)}<b>${t}</b><small>${d}</small></button></div>`;
   return `<div class="form-label">類型</div><div class="row row-cols-2 g-2 mb-3">${card("view", "視角", "同一件商品的另一面。同名部位自動一起換色。")}${card("part", "配件", "另一個物件，例如吊牌、包裝。顏色單獨選擇。")}</div>
-    <label class="form-label" for="nv-name">名稱</label><input class="form-control" id="nv-name" maxlength="10" value="${esc(n.name)}" placeholder="例如：${NEW_NAMES[n.kind][0]}">
-    ${names.length ? `<div class="pt-chips mt-2">${names.map((x) => `<button type="button" class="ds-chip-link ${n.name === x ? "on" : ""}" data-bdact="nname:${x}">${x}</button>`).join("")}</div>` : ""}
+    <label class="form-label" for="nv-name">名稱</label><input class="form-control" id="nv-name" maxlength="10" value="${esc(n.name)}" placeholder="例如：${FIRST_NAME[n.kind]}">
+    ${names.length ? `<div class="pt-names mt-2" role="group" aria-label="快速名稱">${names.map((x) => `<span class="pt-name ${n.name === x ? "on" : ""}"><button type="button" data-bdact="nname:${esc(x)}" aria-pressed="${n.name === x}">${esc(x)}</button><button type="button" class="pt-name-x" data-bdact="ndel:${esc(x)}" aria-label="移除快速名稱「${esc(x)}」" title="移除">×</button></span>`).join("")}</div><div class="form-text">輸入新名稱後會自動記住，下次可直接點選。</div>` : ""}
     <div class="form-label mt-3">原稿</div>${upl("newview", "上傳原稿", "btn-primary btn-lg")}<div class="form-text">可使用 SVG、AI 或圖片。${n.kind === "view" ? "請用和正面相同的比例繪製，實際寬度即可自動換算。" : ""}圖層命名規則相同：名稱含「不動」為固定，其餘皆可變色。</div>`;
 }
 /** 底圖那一列的「編輯細項」：名稱、實際寬度、更換底圖 */
@@ -7053,9 +7070,10 @@ document.addEventListener("click", async (e) => {
   if (a === "ddel") return removeBlock(b.id);
   if (a === "dview") return removeView();
   if (a === "view") { Object.assign(S, { bdView: v, bdSel: null, bdGroup: GROUP }); return bdRefresh(); }
-  if (a === "viewnew") { S.newView = { kind: "view", name: ["背面", "右側", "左側"].find((x) => !B.viewsOf(c).some((q) => B.vname(q) === x)) || "" }; S.bdEdit = "new"; return bdRefresh(); }
+  if (a === "viewnew") { S.newView = { kind: "view", name: quick.view.find((x) => !B.viewsOf(c).some((q) => B.vname(q) === x)) || "" }; S.bdEdit = "new"; return bdRefresh(); }
   if (a === "nkind") { if (S.newView.kind !== v) S.newView = { kind: v, name: "" }; return bdRefresh(); }
   if (a === "nname") { S.newView.name = v; return bdRefresh(); }
+  if (a === "ndel") { const { kind } = S.newView; return void keepName(kind, v, true).then(() => { if (S.newView?.kind === kind && S.newView.name === v) S.newView.name = ""; bdRefresh(); }); }
   if (a === "try") { if (!p.cfg.img) return toast("請先上傳底圖，才能預覽買家畫面。"); if (B.problems(p.cfg).length) toast("設定尚未完成，可預覽，但暫時無法上架與下單。"); return E.tryIt(p); }
   if (a === "export") return exportProduct(p);
   if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } addBlock(c, n); S.bdSel = n.id; S.bdEdit = true; S.bdTab = ""; }
@@ -7080,9 +7098,9 @@ document.addEventListener("change", async (e) => {
     let made = null; // 新增中的視角；失敗就移除
     try {
       if (key === "newview") {
-        const n = S.newView, name = n.name.trim() || NEW_NAMES[n.kind][0], root = p.cfg;
+        const n = S.newView, name = n.name.trim() || FIRST_NAME[n.kind], root = p.cfg;
         if (B.viewsOf(root).some((q) => B.vname(q) === name)) return toast(`已有「${name}」，請改用其他名稱。`);
-        root.vname ||= "正面";
+        root.vname ||= "正面"; keepName(n.kind, name);
         made = { vid: nid("v"), vname: name, vkind: n.kind, img: null, widthMm: 200, heightMm: 200, blocks: [] };
         (root.more ||= []).push(made); B.viewsOf(root);
         Object.assign(S, { bdView: made.vid, bdSel: null, bdEdit: false }); key = "base";

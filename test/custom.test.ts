@@ -113,6 +113,14 @@ test("積木商品：從匯入到出貨資料", { skip }, async () => {
   const items = (await db.query("SELECT * FROM ds_order_items ORDER BY qty DESC")).rows;
   assert.equal(o.subtotal, items.reduce((s, i) => s + i.unit_price * i.qty, 0));
 
+  assert.match(await (await admin(`/admin/products/${ids[0]}?tab=design`)).text(), /id="ds-builder-boot"/, "積木設定頁打得開");
+  // 快速名稱：記住、不重複、可刪除
+  const nm = async (json: unknown) => (await (await admin("/admin/view-names", { json })).json()) as any;
+  await nm({ kind: "part", name: " 緞帶 " });
+  assert.deepEqual((await nm({ kind: "part", name: "緞帶" })).names.part, ["吊牌", "包裝", "提袋", "緞帶"]);
+  assert.deepEqual((await nm({ kind: "part", name: "吊牌", remove: true })).names, { view: ["背面", "右側", "左側"], part: ["包裝", "提袋", "緞帶"] });
+  assert.match((await nm({ kind: "part", name: " " })).error, /名稱/);
+
   // 下單後改材料與商品，舊訂單不變
   const color = items[1]!.product_snapshot.config.lib.colors[0];
   assert.ok(color && items[1]!.product_snapshot.config.lib.colors.length < 18, "快照只存用到的材料");

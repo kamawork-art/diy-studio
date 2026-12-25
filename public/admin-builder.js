@@ -38,7 +38,8 @@
 
   const E = {
     S, nid, toast, tag, fonts: boot.fonts, server: true, libHref: "/admin/lib",
-    files: { get: (id) => `/files/${id}` },
+    files: { get: (id) => `/files/${id}` }, names: boot.names,
+    async nameChanged(kind, name, remove) { return (await send("/admin/view-names", "POST", { kind, name, remove })).names; },
     product: (id) => S.products.find((x) => x.id === id),
     ask: (...a) => window.dsAsk(...a),
     async save(blob) { const fd = new FormData(); fd.append("file", blob, "image"); return (await send("/admin/images", "POST", fd)).id; },
