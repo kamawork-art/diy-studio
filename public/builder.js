@@ -144,15 +144,17 @@ async function openSvg(p, file) {
   await listLayers(p, await window.DSSvg.open(file, E.pdfjs || "/vendor/pdfjs/4.10.38"));
 }
 async function listLayers(p, s) {
-  const old = p.cfg.blocks.filter((b) => b.src), rows = [];
+  const old = p.cfg.blocks.filter((b) => b.src), rows = [], ruled = !s.split && s.layers.length > 1 && s.layers.some((l) => window.DSSvg.FIXED.test(l.name));
   for (const l of s.layers) {
     const pic = await window.DSSvg.draw(s, [l.i]);
     if (!pic) continue;
     const was = old.find((b) => b.src.includes(l.key));
-    rows.push({ ...l, name: (was && was.type !== "layer" ? was.name : l.name).slice(0, 12), use: was ? was.type : l.use || (old.length ? "layer" : window.DSSvg.guess(l.name, pic)), pic: window.DSSvg.thumb(pic.canvas) });
+    rows.push({ ...l, name: (was && was.type !== "layer" ? was.name : /^\d+$/.test(l.name) ? `部位 ${l.name}` : l.name).slice(0, 12), use: was ? was.type : l.use || (old.length && !ruled ? "layer" : window.DSSvg.guess(l.name, pic, ruled)), pic: window.DSSvg.thumb(pic.canvas) });
   }
   if (!rows.length) throw new Error("此檔案沒有可用的內容。");
-  S.svg = { pid: p.id, s, rows, w: Math.min(3000, Math.max(10, r1(s.widthMm || p.cfg.widthMm))), again: old.length > 0, others: p.cfg.blocks.length - old.length, whole: window.DSSvg.thumb((await window.DSSvg.draw(s, s.layers.map((l) => l.i), false)).canvas, 900) };
+  S.svg = { pid: p.id, s, rows, ruled, w: Math.min(3000, Math.max(10, r1(s.widthMm || p.cfg.widthMm))), again: old.length > 0, others: p.cfg.blocks.length - old.length, whole: window.DSSvg.thumb((await window.DSSvg.draw(s, s.layers.map((l) => l.i), false)).canvas, 900) };
+  // 圖層已照命名規則分好：不必再逐項指定，直接完成
+  if (ruled && rows.some((x) => x.use !== "layer")) await importSvg(p);
 }
 const svgBody = (v) => `<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="pt-svg-stage"><div style="aspect-ratio:${v.s.w}/${v.s.h}"><img src="${v.whole}" alt="全圖">${v.rows.filter((x) => x.no).map((x) => `<span class="pt-svg-no" style="left:${x.at[0] * 100}%;top:${x.at[1] * 100}%">${x.no}</span>`).join("")}</div></div><div class="d-flex flex-wrap gap-2 align-items-center mt-2"><label class="small" for="svg-w">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="svg-w" data-svgw="1" min="10" max="3000" value="${v.w}"><span class="small">mm</span></div></div></div>
   <div class="pt-panel"><h2 class="ds-h2">指定圖層用途（${v.rows.length}）</h2><p class="ds-sub">${v.s.split ? "此圖只有一個圖層，已沿著線條自動分成下列部位；編號對應左圖。" : "由上而下為最上層至最下層。"}${v.again ? "已沿用上次的設定；顏色與價格皆會保留。" : v.s.split ? "請為各部位命名，例如衣身、袖子、領子。" : "已依名稱與顏色預先選好，可自行更改。"}</p>${v.s.notes.map((n) => `<div class="kama-notice kama-notice-warn mb-2">${esc(n)}</div>`).join("")}
@@ -171,10 +173,10 @@ async function importSvg(p) {
   }
   const old = c.blocks.filter((b) => b.src), blocks = [];
   for (const g of groups) {
-    const pic = await D.draw(v.s, g.rows.map((x) => x.i)), src = g.rows.map((x) => x.key), was = old.find((b) => b.type === g.use && b.src.some((k) => src.includes(k)) && !blocks.some((q) => q.id === b.id));
+    const pic = await D.draw(v.s, g.rows.map((x) => x.i), true, v.ruled && g.use === "color" ? 2 : 0), src = g.rows.map((x) => x.key), was = old.find((b) => b.type === g.use && b.src.some((k) => src.includes(k)) && !blocks.some((q) => q.id === b.id));
     const b = { ...B.newBlock(g.use, next, nid, S.lib), ...(was || (g.use === "art" ? { shape: g.rows[0].shape } : {})), name: (g.name.trim() || B.TYPES[g.use].name).slice(0, 12), src };
     b.box = { x: r1(pic.box.x * v.w), y: r1(pic.box.y * H), w: Math.max(1, r1(pic.box.w * v.w)), h: Math.max(1, r1(pic.box.h * H)) };
-    if (g.use === "color" || g.use === "layer") { b.img = await putImage(await D.blob(pic.canvas), 1600); b.fromBase = false; b.pts = null; }
+    if (g.use === "color" || g.use === "layer") { b.img = await putImage(await D.blob(g.use === "color" ? D.whiten(pic.canvas) : pic.canvas), 1600); b.fromBase = false; b.pts = null; }
     blocks.push(b);
   }
   const k = v.w / c.widthMm, mine = c.blocks.filter((b) => !b.src);
@@ -201,7 +203,7 @@ function builderBody(p) {
   if (seg === "share") return `${top}<div class="pt-panel mt-3"><h2 class="ds-h2">匯出商品檔</h2><p>商品檔包含底圖、積木設定與所用材料，可用於備份，或匯入其他網站。</p><button class="btn btn-primary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><p class="form-text mb-0">原型重新整理後，自行建立的商品即會消失；請先匯出，之後由「新增商品」匯入。</p></div>`;
   if (seg === "basic") return `${top}${todo}`;
   if (S.svg?.pid === p.id) return `${E.server ? "" : top}${svgBody(S.svg)}`;
-  if (!c.img) return `${E.server ? bar : top}<div class="pt-panel mt-3"><h2 class="ds-h2">第一步：上傳底圖</h2><p>請上傳商品照片，並填寫實際寬度；之後的位置與印製尺寸皆依此換算。線稿、插畫類商品可直接上傳 AI 或 SVG 檔，圖層將自動成為積木；只有一個圖層的線稿，會沿著線條自動分成各部位${E.server ? `（<a href="/sample-layers.svg" download>下載範例 SVG</a>）` : ""}。</p><div class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="bd-width">照片中商品的實際寬度（mm）</label><input class="form-control" type="number" id="bd-width" min="10" max="3000" value="${c.widthMm}"></div><div class="col-sm-7">${upl("base", "上傳底圖", "btn-primary btn-lg")}</div></div><p class="form-text mb-0">照片邊緣請盡量貼齊商品。請使用自己拍攝或已取得授權的圖片。</p></div>`;
+  if (!c.img) return `${E.server ? bar : top}<div class="pt-panel mt-3"><h2 class="ds-h2">第一步：上傳底圖</h2><p>請上傳商品照片，並填寫實際寬度；之後的位置與印製尺寸皆依此換算。線稿、插畫類商品可直接上傳 AI 或 SVG 檔，並以圖層名稱決定用途：名稱含「不動」為固定，含「圖文」為圖文區，含「刻字」為刻字，其餘皆可變色；名稱相同的圖層會一起變色。只有一個圖層的線稿，會沿著線條自動分成各部位${E.server ? `（<a href="/sample-layers.svg" download>下載範例 SVG</a>）` : ""}。</p><div class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="bd-width">照片中商品的實際寬度（mm）</label><input class="form-control" type="number" id="bd-width" min="10" max="3000" value="${c.widthMm}"></div><div class="col-sm-7">${upl("base", "上傳底圖", "btn-primary btn-lg")}</div></div><p class="form-text mb-0">照片邊緣請盡量貼齊商品。請使用自己拍攝或已取得授權的圖片。</p></div>`;
   const cur = bdBlock();
   return `${E.server ? bar : top}${todo}<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="ds-k-stage" id="bd-stage"></div><div class="d-flex flex-wrap gap-2 align-items-center mt-2">${upl("base", "更換底圖")}<button class="btn btn-sm btn-outline-secondary" data-bdact="parts" title="線稿圖：沿著線條分成衣身、袖子等部位">分割部位</button><label class="small" for="bd-w2">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="bd-w2" data-bk="width" min="10" max="3000" value="${r1(c.widthMm)}"><span class="small">mm</span></div></div></div>
     <div class="pt-panel"><div class="pt-bd-new" role="group" aria-label="加入積木">${Object.entries(B.TYPES).filter(([, t]) => !t.auto).map(([k, t]) => `<button class="pt-bd-add" data-bdact="add:${k}" title="${t.desc}">${BD_ICON[k]}<span>${t.name}</span></button>`).join("")}</div>

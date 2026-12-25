@@ -175,8 +175,14 @@ window.DSSvg = (() => {
   }
 
   /** 把指定的圖層畫成透明圖片。crop：裁到有內容的範圍；回傳的 box 是佔整張的比例。沒有內容回傳 null */
-  async function draw(s, ids, crop = true) {
-    const c = await s.render(ids), d = pixels(c);
+  async function draw(s, ids, crop = true, grow = 0) {
+    let c = await s.render(ids);
+    if (grow) { // 往外多畫一點，墊在線條底下，變色後邊緣才不會露白
+      const o = canvas(s.w, s.h), g = o.getContext("2d");
+      for (let k = 0; k < 8; k++) g.drawImage(c, Math.round(grow * Math.cos((k * Math.PI) / 4)), Math.round(grow * Math.sin((k * Math.PI) / 4)));
+      g.drawImage(c, 0, 0); c = o;
+    }
+    const d = pixels(c);
     let x0 = s.w, y0 = s.h, x1 = -1, y1 = -1, lum = 0, sat = 0, n = 0;
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
       const p = (y * s.w + x) * 4;
@@ -206,12 +212,27 @@ window.DSSvg = (() => {
   const thumb = (c, m = 112) => { const k = Math.min(1, m / Math.max(c.width, c.height)), o = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(c.width * k)), height: Math.max(1, Math.round(c.height * k)) }); o.getContext("2d").drawImage(c, 0, 0, o.width, o.height); return o.toDataURL("image/png"); };
 
   /** 依名稱與顏色猜用途；店家可以改 */
-  function guess(name, pic) {
+  /** 圖層名稱含「不動」或「固定」＝店家已照命名規則分好圖層：沒有標明的一律是變色 */
+  const FIXED = /不動|不动|固定|fixed|lock/i;
+  function guess(name, pic, ruled) {
+    if (FIXED.test(name)) return "layer";
     if (/刻字|姓名|engrav/i.test(name)) return "engrave";
     if (/圖文|印刷|印製|照片|print|artwork|photo/i.test(name)) return "art";
     if (/線|描邊|陰影|反光|高光|車縫|背景|line|stroke|outline|shadow|highlight|background|^bg$/i.test(name)) return "layer";
     if (/變色|colou?r/i.test(name)) return "color";
+    if (ruled) return "color";
     return pic.lum > 185 && pic.sat < 40 && pic.fill > 0.25 ? "color" : "layer";
   }
-  return { open, fromImage, draw, blob, thumb, guess };
+  /** 變色的圖層：原稿塗什麼顏色都可以。先轉成灰階並把最亮的地方提到白色，陰影深淺保留，之後才染得出正確的顏色 */
+  function whiten(c) {
+    const g = c.getContext("2d"), im = g.getImageData(0, 0, c.width, c.height), d = im.data, hist = new Uint32Array(256), L = (p) => Math.round(d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114);
+    let n = 0;
+    for (let p = 0; p < d.length; p += 4) if (d[p + 3] > 200) { hist[L(p)]++; n++; }
+    let top = 255; for (let left = n * 0.05; top > 1; top--) { left -= hist[top]; if (left < 0) break; }
+    if (!n || top > 240) return c;
+    for (let p = 0; p < d.length; p += 4) if (d[p + 3]) d[p] = d[p + 1] = d[p + 2] = Math.min(255, (L(p) * 255) / top);
+    g.putImageData(im, 0, 0);
+    return c;
+  }
+  return { open, fromImage, draw, blob, thumb, guess, whiten, FIXED };
 })();

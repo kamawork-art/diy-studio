@@ -24,6 +24,8 @@
   const wide = (ch) => (/[^\x00-\xff]/.test(ch) ? 1 : /[MW@]/.test(ch) ? 0.95 : /[A-Z]/.test(ch) ? 0.74 : /[ijl.,'! ]/.test(ch) ? 0.34 : 0.62);
   const textW = (t) => Math.max(0.6, [...t].reduce((n, c) => n + wide(c), 0)); // 以字高為 1 的概略寬度
   const fontOf = (id) => (window.DSDraw ? window.DSDraw.fontCss(id) : "sans-serif");
+  // 以編號命名的部位（部位 1、2、3）給買家看時依編號排；畫面上下順序不變
+  const byNo = (l) => { const n = (b) => Number(/^部位 (\d+)$/.exec(b.name)?.[1] || 0), q = l.filter(n).sort((x, y) => n(x) - n(y)); return l.map((b) => (n(b) ? q.shift() : b)); };
   const itemsIn = (doc, b) => doc.items.filter((i) => i.b === b.id);
   /** 圖片縮小顯示時的長寬（mm） */
   const dim = (i) => (i.t !== undefined ? { w: i.mm * textW(i.t), h: i.mm * 1.15 } : i.img ? { w: i.w >= i.h ? i.mm : (i.mm * i.w) / i.h, h: i.w >= i.h ? (i.mm * i.h) / i.w : i.mm } : { w: i.mm, h: i.mm });
@@ -393,7 +395,7 @@
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
       stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => cfg.blocks.filter((b) => b.type !== "layer").map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
+      tabs: () => byNo(cfg.blocks.filter((b) => b.type !== "layer")).map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
       panel(t) {
 
         const b = block(t);
