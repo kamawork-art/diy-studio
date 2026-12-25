@@ -86,6 +86,8 @@ const bdOver = (c, solo) => {
 /** 固定在上方的高度：電腦只有頁首；手機的預覽圖也固定，積木分類接在它下面 */
 /** 手機上積木設定開在彈出視窗裡：捲動的是視窗，不是整頁 */
 const sheet = () => { const el = $(".ds-split-open > .ds-split-main"); return el && getComputedStyle(el).position === "fixed" ? el : null; };
+/** 積木清單在手機上是彈出視窗，自己捲動 */
+const listBox = () => { const el = $("#bd-blocks"); return el && getComputedStyle(el).position === "fixed" ? el : null; };
 const stick = () => {
   const box = $(".pt-bd"), left = $(".pt-bd-left"), pal = $(".pt-bd-new");
   if (!pal) return;
@@ -95,8 +97,19 @@ const stick = () => {
 };
 addEventListener("resize", stick);
 const stageSvg = (p, id, solo) => K.EXT.modes.custom.svg(cv(), p.sample || K.empty(p), { admin: true, tone: (b) => (solo && b.id !== S.bdSel ? "none" : toneOf(b)[0]), over: bdOver(cv(), solo), attrs: `class="ds-k-svg" ${id ? 'id="bd-svg"' : ""}` });
+/** 圖上選取的框旁邊顯示「編輯」；點兩下只是快速鍵，不能是唯一的方法 */
+function editTag(stage) {
+  const b = bdBlock(), g = b?.box && !bdDrag?.moved && stage.querySelector(`[data-bbox="${CSS.escape(b.id)}"] rect`);
+  if (!g) return;
+  const t = Object.assign(document.createElement("button"), { type: "button", className: "pt-edit-tag", textContent: "編輯" });
+  t.dataset.bdact = "editsel"; t.setAttribute("aria-label", `編輯「${b.name}」`); t.style.setProperty("--tone", toneOf(b)[0]);
+  stage.append(t);
+  const s = stage.getBoundingClientRect(), r = g.getBoundingClientRect(), up = r.top - s.top - t.offsetHeight - 6;
+  t.style.left = `${Math.max(4, Math.min(s.width - t.offsetWidth - 4, r.left - s.left + r.width / 2 - t.offsetWidth / 2))}px`;
+  t.style.top = `${up >= 0 ? up : r.top - s.top + 6}px`;
+}
 /** 編輯視窗開著時，操作的是視窗裡的圖；頁面上的圖同步更新 */
-const bdPaint = () => { bindBlocks(); requestAnimationFrame(stick); const p = customOf(), el = $("#bd-stage"), up = dlgOpen() && $("#bd-dstage"); if (el) el.innerHTML = stageSvg(p, !up); if (up) up.innerHTML = stageSvg(p, true, true); }; // 視窗裡只能動正在編輯的那一塊
+const bdPaint = () => { bindBlocks(); requestAnimationFrame(stick); const p = customOf(), el = $("#bd-stage"), up = dlgOpen() && $("#bd-dstage"); if (el) { el.innerHTML = stageSvg(p, !up); if (!up) editTag(el); } if (up) up.innerHTML = stageSvg(p, true, true); }; // 視窗裡只能動正在編輯的那一塊
 
 // ───────── 編輯細項：彈出視窗 ─────────
 let dlg = null;
@@ -341,7 +354,7 @@ const bindBlocks = () => {
   const el = $("#bd-blocks");
   if (!el || el._bound) return;
   el._bound = true; bdBind?.abort(); bdBind = new AbortController();
-  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); const c = cv(), one = c.blocks.find((b) => b.id === id); if (!one) { S.bdGroup = groupOpen() === id ? "" : id; S.bdSel = null; } else { S.bdGroup = groupOf(c, one); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) (sheet() || window).scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
+  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); const c = cv(), one = c.blocks.find((b) => b.id === id); if (!one) { S.bdGroup = groupOpen() === id ? "" : id; S.bdSel = null; } else { S.bdGroup = groupOf(c, one); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) (listBox() || sheet() || window).scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
   window.DSLayers.bind(el, {
     select: pick, edit(id) { const g = id === GROUP; S.bdSel = g ? null : id; S.bdTab = ""; if (g) S.bdGroup = GROUP; S.bdEdit = g ? "view" : true; bdRefresh(); },
     remove: (id) => (cv().blocks.some((b) => b.id === id) ? removeBlock(id) : removeGroup(id)),
@@ -423,19 +436,26 @@ document.addEventListener("input", (e) => {
   else if (d.svgu) v.rows[d.svgu].use = e.target.value;
 });
 
+/** 待完成的事在哪裡：指到哪個視角、哪一塊積木；沒有積木的（例如商品寬度）就是該視角的底圖設定 */
+function whereIs(cfg, t) {
+  const vs = B.viewsOf(cfg), many = vs.length > 1;
+  for (const v of vs) for (const b of v.blocks) if (t.startsWith(`${many ? B.vname(v) : ""}「${b.name}」`)) return { v, b };
+  const v = /商品實際寬度/.test(t) && vs.find((x) => !many || t.startsWith(B.vname(x)));
+  return v ? { v } : null;
+}
 function builderBody(p) {
   const c = p.cfg, seg = S.bdSeg || "blocks", bad = B.problems(c), hash = `#p-${p.id}`;
   const nav = `<nav class="kama-subtabs" aria-label="商品設定">${BD_TABS.map(([k, t]) => `<button type="button" class="kama-subtab ${seg === k ? "active" : ""}" data-bdseg="${k}" ${seg === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>`;
   const top = E.server ? "" : `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="ds-h2 mb-0">${esc(p.name)} ${tag(p.active ? "success" : "secondary", p.active ? "上架" : "下架")}</h2><button class="btn btn-primary" data-bdact="try">預覽買家畫面</button></div>${nav}`;
   const bar = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><span class="small text-muted" id="bd-status" role="status">${esc(S.bdStatus || "改動將自動儲存。")}</span><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-secondary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><button class="btn btn-sm btn-primary" data-bdact="try">預覽買家畫面</button></div></div>`;
-  const todo = bad.length ? `<div class="kama-notice kama-notice-warn mt-2"><b>上架前尚須完成：</b>${bad.map(esc).join(" ")}</div>` : "";
+  const todo = bad.length ? `<div class="kama-notice kama-notice-warn pt-todo mt-2"><b>上架前尚須完成</b>${bad.map((t, i) => (whereIs(c, t) ? `<button type="button" data-bdact="fix:${i}">${esc(t)}<span aria-hidden="true">›</span></button>` : `<span>${esc(t)}</span>`)).join("")}</div>` : "";
   if (seg === "share") return `${top}<div class="pt-panel mt-3"><h2 class="ds-h2">匯出商品檔</h2><p>商品檔包含底圖、積木設定與所用材料，可用於備份，或匯入其他網站。</p><button class="btn btn-primary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><p class="form-text mb-0">原型重新整理後，自行建立的商品即會消失；請先匯出，之後由「新增商品」匯入。</p></div>`;
   if (seg === "basic") return `${top}${todo}`;
   if (S.svg?.pid === p.id) return `${E.server ? "" : top}${svgBody(S.svg)}`;
   if (!c.img) return `${E.server ? bar : top}<div class="pt-panel mt-3"><h2 class="ds-h2">第一步：上傳底圖</h2><p>可上傳商品照片；線稿、插畫類商品可直接上傳 AI 或 SVG 檔，並以圖層名稱決定用途：名稱含「不動」為固定，含「圖片」為圖片區，含「文字」為文字，其餘皆可變色；名稱相同的圖層會一起變色。只有一個圖層的線稿，會沿著線條自動分成各部位${E.server ? `（<a href="/sample-layers.svg" download>下載範例 SVG</a>）` : ""}。</p>${upl("base", "上傳底圖", "btn-primary btn-lg")}<p class="form-text mt-2 mb-0">上傳後，請填寫商品的實際寬度。照片邊緣請盡量貼齊商品。請使用自己拍攝或已取得授權的圖片。</p></div>`;
   const cur = bdBlock();
-  return `${E.server ? bar : top}${todo}<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel">${viewTabs(p, bad)}<div class="ds-k-stage" id="bd-stage"></div></div></div>
-    <div class="pt-panel"><div class="pt-bd-new" role="group" aria-label="加入積木">${Object.entries(B.TYPES).filter(([, t]) => !t.auto).map(([k, t]) => `<button class="pt-bd-add" data-bdact="add:${k}" title="${t.desc}">${BD_ICON[k]}<span>${t.name}</span></button>`).join("")}</div>
+  return `${E.server ? bar : top}${todo}<div class="pt-two pt-bd mt-3 ${S.bdList ? "pt-bd-listed" : ""}"><div class="pt-bd-left"><div class="pt-panel">${viewTabs(p, bad)}<div class="ds-k-stage" id="bd-stage"></div>${cur || !c.blocks.length ? "" : `<p class="pt-bd-tip">點一下圖上的框，即可移動或編輯。</p>`}</div></div>
+    <div class="pt-panel pt-bd-right"><div class="pt-bd-new" role="group" aria-label="加入積木"><div class="pt-bd-bar"><button type="button" class="btn btn-outline-primary" data-bdact="list" aria-expanded="${!!S.bdList}" aria-controls="bd-blocks">${S.bdList ? "收合清單" : `積木清單（${cv().blocks.filter((b) => b.type !== "layer").length}）`}</button>${cur ? `<button type="button" class="btn btn-primary" data-bdact="editsel">編輯「${esc(cur.name)}」</button>` : ""}</div>${Object.entries(B.TYPES).filter(([, t]) => !t.auto).map(([k, t]) => `<button class="pt-bd-add" data-bdact="add:${k}" title="${t.desc}">${BD_ICON[k]}<span>${t.name}</span></button>`).join("")}</div>
       <div id="bd-blocks">${blockList(p, cur, bad)}</div></div></div>`;
 }
 /** 重畫右側：捲動位置與輸入中的欄位不變；正在點按時等放開再畫，否則按鈕被換掉、第一下沒反應 */
@@ -446,7 +466,8 @@ const bdDraw = () => {
   bdWait = false;
   if (!E.isOpen()) return;
   const y = scrollY, el = document.activeElement, at = el?.id ? `#${CSS.escape(el.id)}` : el?.dataset?.bk ? `[data-bk="${el.dataset.bk}"]${["checkbox", "radio"].includes(el.type) ? `[value="${CSS.escape(el.value)}"]` : ""}` : "";
-  E.draw(); drawDlg(); bdPaint(); window.scrollTo(0, y);
+  const ly = $("#bd-blocks")?.scrollTop || 0;
+  E.draw(); drawDlg(); bdPaint(); window.scrollTo(0, y); if (ly && $("#bd-blocks")) $("#bd-blocks").scrollTop = ly;
   if (at) $(at)?.focus({ preventScroll: true });
   bdAfter?.(); bdAfter = null;
 };
@@ -485,6 +506,14 @@ document.addEventListener("click", async (e) => {
     S.bdRef = { id: b.id, ref: q.id };
     moveTo(b, { l: x, cx: x + (w - m.w) / 2, r: x + w - m.w }[v] ?? m.x, { t: y, cy: y + (h - m.h) / 2, b: y + h - m.h }[v] ?? m.y);
   }
+  if (a === "list") { S.bdList = !S.bdList; return bdRefresh(() => { const el = sheet(), st = $("#bd-stage"); if (S.bdList && el && st) el.scrollBy(0, st.getBoundingClientRect().top - el.getBoundingClientRect().top - el.querySelector(".ds-sheet-h").offsetHeight); }); }
+  if (a === "editsel") { if (b) { S.bdTab = ""; S.bdEdit = true; } return bdRefresh(); }
+  if (a === "fix") {
+    const w = whereIs(p.cfg, B.problems(p.cfg)[v] || ""); if (!w) return bdRefresh();
+    Object.assign(S, { bdView: w.v.vid || null, bdSel: w.b?.id || null, bdTab: "", bdEdit: w.b ? true : "view" });
+    if (!w.b) S.bdGroup = GROUP;
+    return bdRefresh();
+  }
   if (a === "dtab") { S.bdTab = v; return bdRefresh(); }
   if (a === "ddel") return removeBlock(b.id);
   if (a === "dview") return removeView();
@@ -495,6 +524,9 @@ document.addEventListener("click", async (e) => {
   if (a === "ndel") { const { kind } = S.newView; return void keepName(kind, v, true).then(() => { if (S.newView?.kind === kind && S.newView.name === v) S.newView.name = ""; bdRefresh(); }); }
   if (a === "try") { if (!p.cfg.img) return toast("請先上傳底圖，才能預覽買家畫面。"); if (B.problems(p.cfg).length) toast("設定尚未完成，可預覽，但暫時無法上架與下單。"); return E.tryIt(p); }
   if (a === "export") return exportProduct(p);
+  // 套用整張底圖的「變色」只能有一個：再按一次就打開原本那個，不重複加
+  const whole = a === "add" && v === "color" && c.blocks.find((x) => x.type === "color" && !x.img);
+  if (whole) { Object.assign(S, { bdSel: whole.id, bdEdit: true, bdTab: "" }); toast(`已有套用整張底圖的「${whole.name}」，為您開啟設定。`); return bdRefresh(); }
   if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } addBlock(c, n); S.bdSel = n.id; S.bdEdit = true; S.bdTab = ""; }
   if (a === "optadd") b.opts.push({ id: nid("o"), name: `選項${b.opts.length + 1}`, price: 0 });
   if (a === "optdel") b.opts.splice(Number(v), 1);
@@ -581,6 +613,7 @@ document.addEventListener("dblclick", (e) => { if (e.target.closest("#bd-stage")
 let bdDrag = null;
 const bdPoint = (e) => { const q = U.point($("#bd-svg"), e); return { x: q.x, y: q.y }; };
 document.addEventListener("pointerdown", (e) => {
+  if (e.target.closest?.(".pt-edit-tag")) return;
   if (!e.target.closest("#bd-svg")) return;
   document.activeElement?.closest?.("#bd-form") && document.activeElement.blur(); // 先收下輸入中的內容，才不會寫進接著選的那一塊
   const p = customOf(), g = e.target.closest("[data-bbox]"), sn = e.target.closest("[data-bsnap]"), b = bdBlock();

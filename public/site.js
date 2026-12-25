@@ -99,6 +99,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const box = document.querySelector(".ds-split-open > .ds-split-main");
   if (!box || getComputedStyle(box).position !== "fixed") return;
   for (const f of document.querySelectorAll(".kama-flash")) box.querySelector(".ds-sheet-h").after(f);
+  const name = box.querySelector(".ds-sheet-t").textContent.trim();
+  for (const h of box.querySelectorAll("h1, h2")) if (h.textContent.trim() === name) h.classList.add("d-none", "d-lg-block"); // 標題列已有同樣的名稱
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
