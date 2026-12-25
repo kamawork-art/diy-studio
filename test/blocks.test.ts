@@ -84,3 +84,28 @@ test("一起換色：跟隨的部位用同一色、只算一次價；對象不�
   assert.deepEqual(clean([{ ...cfg.blocks[0], with: "b2" }, cfg.blocks[1]]), [undefined, undefined]);
   assert.deepEqual(clean([cfg.blocks[1]]), [undefined]);
 });
+test("視角：同名部位跨視角一起換色、只算一次價；圖文區各面各自計價；配件不自動跟隨；製作單註明是哪一面", () => {
+  const im = { id: "f2", w: 10, h: 10 }, box = { x: 10, y: 5, w: 80, h: 80 }, part = (id: string, name: string, more = {}) => ({ id, type: "color", name, colors: ["c1", "c2"], img: im, box, src: [name], ...more });
+  const art = (id: string, price: number) => ({ id, type: "art", name: "圖文區", box: { x: 30, y: 25, w: 20, h: 20 }, shape: "rect", photo: true, words: true, stickers: true, price, max: 5 });
+  const view = (vid: string, vname: string, blocks: any[], more = {}) => ({ vid, vname, vkind: "view", sized: true, widthMm: 100, heightMm: 100, img: im, blocks, ...more });
+  const cfg: any = { ...make(), sized: true, vname: "正面", blocks: [part("b1", "衣身"), art("b2", 100)], more: [view("v1", "背面", [part("b3", "衣身"), art("b4", 150)]), view("v2", "吊牌", [part("b5", "衣身")], { vkind: "part" })] };
+  const D = win.DSBlocks, doc = mode.empty(cfg);
+  assert.deepEqual(Object.keys(doc.pick), ["b1", "b3", "b5"]);
+  Object.assign(doc.pick, { b1: "c2", b3: "c1" });
+  assert.equal(mode.price(cfg, doc, 0).price, 30);
+  doc.items.push({ id: "i1", b: "b2", t: "A", mm: 5, x: 40, y: 35, font: "sans", c: "#000000" }, { id: "i2", b: "b4", t: "B", mm: 5, x: 40, y: 35, font: "sans", c: "#000000" });
+  assert.equal(mode.price(cfg, doc, 0).price, 280);
+  const sheet = mode.sheet(cfg, doc);
+  assert.deepEqual(sheet.rows.map((r: any) => r[0]), ["衣身：金", "吊牌・衣身：白"]);
+  assert.ok(sheet.notes[0].startsWith("【正面】商品實際尺寸 80 × 80 mm"));
+  assert.ok(sheet.notes.some((n: string) => n.startsWith("【背面】")) && sheet.notes.some((n: string) => n.includes("距商品左 20、上 20 mm")));
+  assert.ok(mode.svg(D.viewsOf(cfg)[1], doc).includes(">B</text>") && !mode.svg(cfg, doc).includes(">B</text>"));
+  assert.deepEqual(D.problems(cfg), []);
+  cfg.more[0].sized = false;
+  assert.deepEqual(D.problems(cfg), ["背面尚未填寫商品實際寬度。"]);
+  const again = D.cleanCfg(JSON.parse(JSON.stringify(cfg)), { lib: cfg.lib, id: (p: string) => `${p}-new1`, fonts: ["sans"] });
+  assert.deepEqual(again.more.map((v: any) => [v.vid, v.vname, v.vkind, v.blocks.length]), [["v1", "背面", "view", 2], ["v2", "吊牌", "part", 1]]);
+  assert.equal(D.cleanDoc(Object.assign(again, { lib: cfg.lib }), doc, ["sans"]).items.length, 2);
+  cfg.more[0].blocks[0].solo = true;
+  assert.equal(D.leadOf(cfg, cfg.more[0].blocks[0]), undefined);
+});

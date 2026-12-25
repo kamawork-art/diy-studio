@@ -198,9 +198,10 @@ window.DSSvg = (() => {
   /** 讀檔：SVG、AI、PDF。只有一層時，試著沿線條切出部位 */
   async function open(file, pdfBase) {
     const s = await trim(/\.svg$/i.test(file.name) || file.type === "image/svg+xml" ? parse(await file.text()) : await parsePdf(file, pdfBase));
+    s.vw = s.box[2]; // 原稿的寬度（單位依檔案）；同一比例繪製的各視角，用它換算大小
     if (s.layers.length > 1) return s;
     const part = split(await s.render([s.layers[0].i]));
-    return part ? Object.assign(part, { widthMm: s.widthMm, notes: s.notes }) : s;
+    return part ? Object.assign(part, { vw: s.vw, notes: s.notes }) : s;
   }
   /** 已上傳的底圖（線稿圖片）：同樣沿線條切 */
   function fromImage(im) {

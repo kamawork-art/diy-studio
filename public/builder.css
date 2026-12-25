@@ -64,3 +64,26 @@ dialog.pt-bd-dlg::backdrop{background:rgba(0,0,0,.45)}
 .pt-bd-dfoot{display:flex;align-items:center;gap:1rem;padding:.75rem 1rem;border-top:1px solid var(--kama-line)}
 .pt-bd-dfoot span{flex:1}
 @media(max-width:767.98px){.pt-bd-dbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.5rem}.pt-bd-dstage .ds-k-svg{max-height:26dvh}.pt-bd-dfoot span{display:none}.pt-bd-dfoot{justify-content:space-between}}
+
+/* 視角標籤列：和圖之間以線分隔 */
+.pt-views{margin:-1rem -1rem 1rem;padding:1rem;border-bottom:1px solid var(--kama-line)}
+.ds-vtag-add{--vt:var(--kama-primary);background:var(--kama-surface);border-style:dashed;margin-left:auto}
+.ds-vtag-add:hover{background:var(--kama-primary-subtle)}
+.pt-vkind{display:grid;gap:.25rem;justify-items:start;width:100%;height:100%;padding:.75rem;border:1px solid var(--kama-line);border-radius:var(--kama-radius-sm);background:var(--kama-surface);color:#3866aa;text-align:left}
+.pt-vkind-part{color:#44403c}
+.pt-vkind small{color:var(--kama-muted)}
+.pt-vkind.on{border-color:currentColor;box-shadow:inset 0 0 0 2px currentColor}
+dialog.pt-bd-small{width:min(520px,calc(100vw - 32px))}
+.pt-bd-small .pt-bd-dbody{grid-template-columns:minmax(0,1fr)}
+.pt-bd-dfoot span{margin-right:auto}
+@media(max-width:900px){.pt-views{margin-bottom:.5rem;padding:.5rem 1rem}}
+
+/* 可選項目：前面一律有勾選框，選中才打勾；方框可複選，圓框只能選一個 */
+.pt-chip-in>span{gap:.5rem;padding:0 .9rem 0 .7rem;border-radius:var(--kama-radius-sm)}
+.pt-chip-in>span::before{content:"";flex:none;width:20px;height:20px;border:2px solid #78716c;border-radius:4px;background:#fff center/14px no-repeat}
+.pt-chip-in>input[type=radio]+span::before{border-radius:50%}
+.pt-chip-in>input:checked+span{box-shadow:inset 0 0 0 1px var(--kama-primary)}
+.pt-chip-in>input:checked+span::before{border-color:var(--kama-primary);background-color:var(--kama-primary);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.500 4.500L19 7.500'/%3E%3C/svg%3E")}
+.pt-vkind{position:relative}
+.pt-vkind::after{content:"";position:absolute;top:.75rem;right:.75rem;width:20px;height:20px;border:2px solid #78716c;border-radius:50%;background:#fff center/14px no-repeat}
+.pt-vkind.on::after{border-color:currentColor;background-color:currentColor;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.500 4.500L19 7.500'/%3E%3C/svg%3E")}

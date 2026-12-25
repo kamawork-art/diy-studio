@@ -12,7 +12,9 @@ const B = window.DSBlocks, U = window.DSUi;
 const attachLib = (p) => { Object.defineProperty(p.cfg, "lib", { value: S.lib, enumerable: false, configurable: true }); return p; };
 const r1 = (n) => Math.round(n * 10) / 10;
 const customOf = () => product(S.adminProduct);
-const bdBlock = () => customOf().cfg.blocks.find((b) => b.id === S.bdSel);
+/** 正在編輯的視角（正面、背面、配件……）。每個視角都有自己的 img、widthMm、heightMm、blocks，寫法和整個商品的 cfg 相同 */
+const cv = () => { const l = B.viewsOf(customOf().cfg); return l.find((v) => v.vid && v.vid === S.bdView) || l[0]; };
+const bdBlock = () => cv().blocks.find((b) => b.id === S.bdSel);
 
 async function putImage(blob, max = 1200) {
   const url = URL.createObjectURL(blob), im = await loadImg(url);
@@ -70,12 +72,14 @@ const upl = (key, text, cls = "btn-outline-primary", multi = false) => `<label c
 const fixedPos = (b) => !!b.src && ["color", "layer"].includes(b.type);
 /** 每一種積木一個顏色：清單標題的底色和圖上的框線相同。色碼取自共用類別色盤的「標籤字」與「標籤淡底」（配白字對比 5 以上） */
 const TONES = { part: ["#3866aa", "#e8f1fe"], color: ["#3866aa", "#e8f1fe"], swap: ["#826103", "#f9efda"], art: ["#7955a0", "#f4ecff"], place: ["#1b7272", "#daf7f6"], engrave: ["#9a4873", "#ffe9f3"], option: ["#965521", "#ffece0"] };
-const toneOf = (b) => TONES[inGroup(b) ? "part" : b.type] || TONES.part;
-const bdOver = (p, solo) => {
-  const pen = p.cfg.widthMm / 160;
+/** 部位的顏色和視角標籤相同：視角藍、配件深灰 */
+const viewTone = () => (cv().vkind === "part" ? ["#44403c", "#f1efec"] : TONES.part);
+const toneOf = (b) => (inGroup(b) ? viewTone() : TONES[b.type]);
+const bdOver = (c, solo) => {
+  const pen = c.widthMm / 160;
   // 大的、固定的墊在底下，小的範圍才點得到
   const area = (b) => (b.type === "layer" ? 1e9 : 0) + b.box.w * b.box.h;
-  return p.cfg.blocks.filter((b) => b.box && !(b.type === "layer" && inGroup(b))).sort((a, b) => (solo ? (a.id === S.bdSel) - (b.id === S.bdSel) : 0) || area(b) - area(a)).map((b) => { const { x, y, w, h } = b.box, on = b.id === S.bdSel, tone = toneOf(b)[0]; return `<g data-bbox="${b.id}" style="${solo && !on ? "pointer-events:none;opacity:.35" : fixedPos(b) ? "" : "cursor:move"}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${tone}" fill-opacity="${on ? 0.12 : 0}" stroke="${tone}" stroke-width="${pen * (on ? 1.6 : 0.7)}" ${on ? "" : `stroke-dasharray="${pen * 2} ${pen * 2}"`}/>${on && !fixedPos(b) ? `<circle data-bsize="1" cx="${x + w}" cy="${y + h}" r="${pen * 3.4}" fill="${tone}" stroke="#fff" stroke-width="${pen}" style="cursor:nwse-resize"/>` : ""}</g>${on && b.snap ? b.snap.map((s, i) => `<g data-bsnap="${i}" style="cursor:pointer"><circle cx="${s.x}" cy="${s.y}" r="${pen * 4}" fill="${tone}" stroke="#fff" stroke-width="${pen}"/><text x="${s.x}" y="${s.y}" fill="#fff" font-size="${pen * 5}" text-anchor="middle" dominant-baseline="central">${i + 1}</text></g>`).join("") : ""}`; }).join("");
+  return c.blocks.filter((b) => b.box && !(b.type === "layer" && inGroup(b))).sort((a, b) => (solo ? (a.id === S.bdSel) - (b.id === S.bdSel) : 0) || area(b) - area(a)).map((b) => { const { x, y, w, h } = b.box, on = b.id === S.bdSel, tone = toneOf(b)[0]; return `<g data-bbox="${b.id}" style="${solo && !on ? "pointer-events:none;opacity:.35" : fixedPos(b) ? "" : "cursor:move"}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${tone}" fill-opacity="${on ? 0.12 : 0}" stroke="${tone}" stroke-width="${pen * (on ? 1.6 : 0.7)}" ${on ? "" : `stroke-dasharray="${pen * 2} ${pen * 2}"`}/>${on && !fixedPos(b) ? `<circle data-bsize="1" cx="${x + w}" cy="${y + h}" r="${pen * 3.4}" fill="${tone}" stroke="#fff" stroke-width="${pen}" style="cursor:nwse-resize"/>` : ""}</g>${on && b.snap ? b.snap.map((s, i) => `<g data-bsnap="${i}" style="cursor:pointer"><circle cx="${s.x}" cy="${s.y}" r="${pen * 4}" fill="${tone}" stroke="#fff" stroke-width="${pen}"/><text x="${s.x}" y="${s.y}" fill="#fff" font-size="${pen * 5}" text-anchor="middle" dominant-baseline="central">${i + 1}</text></g>`).join("") : ""}`; }).join("");
 };
 /** 固定在上方的高度：電腦只有頁首；手機的預覽圖也固定，積木分類接在它下面 */
 const stick = () => {
@@ -86,7 +90,7 @@ const stick = () => {
   box.style.setProperty("--bd-bar", `${bar}px`); box.style.setProperty("--bd-top", `${top}px`); box.style.setProperty("--bd-under", `${top + pal.offsetHeight + 8}px`);
 };
 addEventListener("resize", stick);
-const stageSvg = (p, id, solo) => K.EXT.modes.custom.svg(p.cfg, p.sample || K.empty(p), { admin: true, tone: (b) => (solo && b.id !== S.bdSel ? "none" : toneOf(b)[0]), over: bdOver(p, solo), attrs: `class="ds-k-svg" ${id ? 'id="bd-svg"' : ""}` });
+const stageSvg = (p, id, solo) => K.EXT.modes.custom.svg(cv(), p.sample || K.empty(p), { admin: true, tone: (b) => (solo && b.id !== S.bdSel ? "none" : toneOf(b)[0]), over: bdOver(cv(), solo), attrs: `class="ds-k-svg" ${id ? 'id="bd-svg"' : ""}` });
 /** 編輯視窗開著時，操作的是視窗裡的圖；頁面上的圖同步更新 */
 const bdPaint = () => { bindBlocks(); requestAnimationFrame(stick); const p = customOf(), el = $("#bd-stage"), up = dlgOpen() && $("#bd-dstage"); if (el) el.innerHTML = stageSvg(p, !up); if (up) up.innerHTML = stageSvg(p, true, true); }; // 視窗裡只能動正在編輯的那一塊
 
@@ -97,8 +101,9 @@ const toastHome = document.getElementById("toast")?.parentElement;
 function closeDlg() { S.bdEdit = false; if (dlg?.open) dlg.close(); }
 /** 依目前選取的積木重畫視窗；沒有選取或不在積木設定就關閉。改動即時儲存，按「完成」只是關閉 */
 function drawDlg() {
-  const b = E.isOpen() && S.bdEdit && !S.svg ? bdBlock() : null;
-  if (!b || !customOf().cfg.img) return closeDlg();
+  const how = E.isOpen() && !S.svg ? S.bdEdit : false, b = how === true ? bdBlock() : null, p = customOf();
+  if (!how || (how === true && !b) || !p.cfg.img) return closeDlg();
+  const view = how === "view", add = how === "new", part = add ? S.newView.kind === "part" : cv().vkind === "part", key = b ? b.id : how;
   if (!dlg) {
     dlg = Object.assign(document.createElement("dialog"), { className: "pt-bd-dlg" });
     dlg.setAttribute("aria-labelledby", "bd-dlg-t");
@@ -107,28 +112,31 @@ function drawDlg() {
       S.bdEdit = false;
       const t = document.getElementById("toast"); if (t && toastHome) toastHome.append(t);
       dlg.innerHTML = ""; // 清空，避免和頁面上的圖重複
-      bdRefresh(() => $(`#bd-blocks [data-layer="${CSS.escape(S.bdSel || "")}"] [data-ly="edit"]`)?.focus({ preventScroll: true }));
+      bdRefresh(() => $(`#bd-blocks [data-layer="${CSS.escape(S.bdSel || GROUP)}"] [data-ly="edit"]`)?.focus({ preventScroll: true }));
     });
     document.body.append(dlg);
   }
-  const y = dlg.querySelector(".pt-bd-dform")?.scrollTop || 0, same = dlg.dataset.id === b.id, tone = toneOf(b), t = document.getElementById("toast");
-  dlg.dataset.id = b.id; dlg.style.setProperty("--tone", tone[0]);
+  const y = dlg.querySelector(".pt-bd-dform")?.scrollTop || 0, same = dlg.dataset.id === key, tone = b ? toneOf(b) : part ? ["#44403c"] : TONES.part, t = document.getElementById("toast");
+  dlg.dataset.id = key; dlg.classList.toggle("pt-bd-small", add); dlg.style.setProperty("--tone", tone[0]);
   if (t) document.body.append(t); // 重畫前先移出，避免被清掉
-  dlg.innerHTML = `<div class="pt-bd-dhead">${BD_ICON[b.type]}<h2 id="bd-dlg-t" tabindex="-1">${esc(b.name)}</h2><button type="button" class="pt-bd-x" data-bdact="dclose" aria-label="關閉">×</button></div>
-    <div class="pt-bd-dbody"><div class="ds-k-stage pt-bd-dstage" id="bd-dstage"></div><div class="pt-bd-dform" id="bd-form">${blockForm(customOf(), b)}</div></div>
-    <div class="pt-bd-dfoot"><button type="button" class="btn btn-outline-danger" data-bdact="ddel">刪除積木</button><span class="small text-muted">改動將自動儲存。</span><button type="button" class="btn btn-primary" data-bdact="dclose">完成</button></div>`;
+  const icon = b ? BD_ICON[b.type] : U.vicon(add ? "add" : part ? "part" : "view"), title = b ? b.name : add ? "新增視角或配件" : groupName(p);
+  const del = b ? ["ddel", "刪除積木"] : view && cv().vid ? ["dview", part ? "刪除配件" : "刪除視角"] : null;
+  dlg.innerHTML = `<div class="pt-bd-dhead">${icon}<h2 id="bd-dlg-t" tabindex="-1">${esc(title)}</h2><button type="button" class="pt-bd-x" data-bdact="dclose" aria-label="關閉">×</button></div>
+    <div class="pt-bd-dbody">${add ? "" : `<div class="ds-k-stage pt-bd-dstage" id="bd-dstage"></div>`}<div class="pt-bd-dform" id="bd-form">${b ? blockForm(p, b) : add ? newViewForm() : viewForm(p)}</div></div>
+    <div class="pt-bd-dfoot">${del ? `<button type="button" class="btn btn-outline-danger" data-bdact="${del[0]}">${del[1]}</button>` : ""}<span class="small text-muted">${add ? "上傳後即建立。" : "改動將自動儲存。"}</span><button type="button" class="btn ${add ? "btn-outline-secondary" : "btn-primary"}" data-bdact="dclose">${add ? "取消" : "完成"}</button></div>`;
   if (!dlg.open) { dlg.showModal(); $("#bd-dlg-t").focus(); }
   if (t) dlg.append(t);
   if (same) dlg.querySelector(".pt-bd-dform").scrollTop = y;
 }
 
 function blockForm(p, b) {
-  const L = S.lib, cfg = p.cfg, onOff = (list, key, item) => `<div class="pt-chips">${list.map(item).join("")}</div>`;
+  const L = S.lib, cfg = cv(), onOff = (list, key, item) => `<div class="pt-chips">${list.map(item).join("")}</div>`;
   const colorPick = () => `<div class="form-label mt-3">可選顏色（已選 ${b.colors.length}）</div><div class="pt-chips">${L.colors.filter((c) => c.active || b.colors.includes(c.id)).map((c) => chk("colors", b.colors.includes(c.id), `<span class="pt-dot me-1" style="background:${c.hex}"></span>${esc(c.name)}${c.price ? `（+${c.price}）` : ""}`, c.id)).join("")}</div><div class="form-text">顏色的名稱與加價於<a href="${E.libHref}">材料庫</a>統一管理。</div>`;
-  const pos = fixedPos(b) ? `<p class="form-text">位置與尺寸依原稿（${r1(b.box.w)} × ${r1(b.box.h)} mm）；如須調整，請修改原稿後重新上傳，設定會保留。</p>` : b.box ? `<details class="mb-3" data-bdpos="1" ${S.bdPos === false ? "" : "open"}><summary class="fw-semibold">尺寸與位置（mm）</summary><div class="row g-2 mt-1">${num("w", "寬", r1(b.box.w), 'step="0.5" min="2"')}${num("h", "高", r1(b.box.h), 'step="0.5" min="2"')}${num("x", "距左", r1(b.box.x), 'step="0.5"')}${num("y", "距上", r1(b.box.y), 'step="0.5"')}</div>${b.type === "swap" ? `<div class="pt-chips mt-2">${chk("ratio", !b.stretch, "鎖定圖片比例")}</div>` : ""}<div class="form-text">亦可直接於圖上拖曳；右下角圓點可調整大小。${b.type === "swap" ? "所有選項的圖片使用同一尺寸；取消「鎖定圖片比例」後，寬與高可分別設定，圖片將隨之拉伸。" : ""}</div></details>` : "";
+  const pos = fixedPos(b) ? `<p class="form-text">位置與尺寸依原稿（${r1(b.box.w)} × ${r1(b.box.h)} mm）；如須調整，請修改原稿後重新上傳，設定會保留。</p>` : b.box ? `<details class="mb-3" data-bdpos="1" ${S.bdPos === false ? "" : "open"}><summary class="fw-semibold">尺寸與位置（mm）</summary><div class="row g-2 mt-1">${num("w", "寬", r1(b.box.w), 'step="any" min="2"')}${num("h", "高", r1(b.box.h), 'step="any" min="2"')}${num("x", "距左", r1(b.box.x), 'step="any"')}${num("y", "距上", r1(b.box.y), 'step="any"')}</div>${b.type === "swap" ? `<div class="pt-chips mt-2">${chk("ratio", !b.stretch, "鎖定圖片比例")}</div>` : ""}<div class="form-text">亦可直接於圖上拖曳；右下角圓點可調整大小。${b.type === "swap" ? "所有選項的圖片使用同一尺寸；取消「鎖定圖片比例」後，寬與高可分別設定，圖片將隨之拉伸。" : ""}</div></details>` : "";
   // 一起換色：兩隻袖子只讓買家選一次；隨時可改回單獨選色
-  const mates = cfg.blocks.filter((x) => x.type === "color" && x !== b && !B.leadOf(cfg, x));
-  const follow = () => mates.length ? `<label class="form-label" for="bk-with">換色方式</label><select class="form-select" id="bk-with" data-bk="with"><option value="">單獨選色</option>${mates.map((x) => `<option value="${esc(x.id)}" ${B.leadOf(cfg, b) === x ? "selected" : ""}>和「${esc(x.name)}」一起換色</option>`).join("")}</select>` : "";
+  const mates = cfg.blocks.filter((x) => x.type === "color" && x !== b && !x.with);
+  const auto = !b.with && !b.solo && B.leadOf(cfg, b), twin = B.leadOf(cfg, { ...b, with: undefined, solo: undefined }) || (b.solo && B.viewsOf(cfg).flatMap((v) => (v === cfg ? [] : v.blocks)).find((x) => x.type === "color" && x.name === b.name));
+  const follow = () => mates.length || auto || twin ? `<label class="form-label" for="bk-with">換色方式</label><select class="form-select" id="bk-with" data-bk="with">${twin || auto ? `<option value="auto" ${b.with || b.solo ? "" : "selected"}>和其他視角的「${esc(b.name)}」一起換色</option>` : ""}<option value="" ${!b.with && (b.solo || !auto) ? "selected" : ""}>單獨選色</option>${mates.map((x) => `<option value="${esc(x.id)}" ${b.with === x.id ? "selected" : ""}>和「${esc(x.name)}」一起換色</option>`).join("")}</select>` : "";
   const rows = (img) => `<div class="vstack gap-2 mt-2">${b.opts.map((x, i) => `<div class="pt-bd-opt">${img ? `<div class="pt-bd-thumb">${x.img ? `<img src="${files.get(x.img.id)}" alt="">` : "無圖"}</div>` : ""}<input class="form-control" data-bk="opt:${i}:name" value="${esc(x.name)}" aria-label="選項名稱"><div class="input-group"><span class="input-group-text">加價</span><input class="form-control" type="number" min="0" data-bk="opt:${i}:price" value="${x.price}" aria-label="${esc(x.name)}加價"></div><div class="d-flex gap-1">${img ? upl(`optimg:${i}`, "換圖") : ""}<button class="btn btn-sm btn-outline-danger" data-bdact="optdel:${i}">刪除</button></div></div>`).join("") || `<div class="small text-muted">尚無選項。</div>`}</div>`;
   const parts = {
     layer: () => "",
@@ -166,42 +174,93 @@ function groupsOf(cfg) {
     else if (last && last.id !== GROUP && last.blocks[0].type === b.type) { last.blocks.push(b); last.id ||= `group:${b.type}:${(n[b.type] = (n[b.type] || 0) + 1)}`; }
     else out.push({ id: "", blocks: [b] });
   }
+  // 底圖一定有一列，更換底圖與實際寬度都在這裡設定
+  if (cfg.img && !out.some((g) => g.id === GROUP)) out.unshift({ id: GROUP, blocks: [] });
   return out;
 }
 const groupOf = (cfg, b) => (b && groupsOf(cfg).find((g) => g.id && g.blocks.includes(b))?.id) || "";
 /** 展開中的群組：正在編輯的積木所在的那一組；都沒有編輯時依上次點選，預設展開部位群組 */
-const groupOpen = () => (bdBlock() ? groupOf(customOf().cfg, bdBlock()) : S.bdGroup ?? GROUP);
+const groupOpen = () => (bdBlock() ? groupOf(cv(), bdBlock()) : S.bdGroup ?? GROUP);
+/** 群組的名稱：只有一個視角時用產品名稱，多個視角加註是哪一面；配件用自己的名稱 */
+const groupName = (p) => { const c = cv(); return c.vkind === "part" ? B.vname(c) : B.viewsOf(c).length > 1 ? `${p.name}・${B.vname(c)}` : p.name; };
 /** 積木清單：和買家設計器的圖層同一套（點選就地展開設定、拖曳排序）；一次只展開一項 */
 function blockList(p, cur, bad) {
-  const all = p.cfg.blocks, o = { pop: true, title: "積木", eye: false, edit: "編輯細項", note: "由上而下為買家的操作順序；排在下方的積木，畫面上疊在較上層。標題與圖上框線同色；選取後按 Delete 鍵可刪除。" };
+  const c = cv(), at = B.viewsOf(c).length > 1 ? B.vname(c) : "", o = { pop: true, title: "積木", eye: false, edit: "編輯細項", note: "由上而下為買家的操作順序；排在下方的積木，畫面上疊在較上層。標題與圖上框線同色；選取後按 Delete 鍵可刪除。" };
   const row = (b, sub = false) => {
-    const mark = `「${b.name}」`, todo = bad.find((x) => x.startsWith(mark))?.slice(mark.length), t = B.TYPES[b.type].name, lead = B.leadOf(p.cfg, b);
-    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : lead ? `和「${lead.name}」一起換色` : b.name !== t && !sub && t, !inGroup(b) && b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
+    const mark = `${at}「${b.name}」`, todo = bad.find((x) => x.startsWith(mark))?.slice(mark.length), t = B.TYPES[b.type].name, lead = B.leadOf(c, b), far = lead && !c.blocks.includes(lead);
+    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : lead ? `和${far ? B.vname(B.viewOf(c, lead)) : ""}「${lead.name}」一起換色` : b.name !== t && !sub && t, !inGroup(b) && b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
   };
-  const items = groupsOf(p.cfg).map((g) => {
+  const items = groupsOf(c).map((g) => {
     if (!g.id) return { ...row(g.blocks[0]), tone: toneOf(g.blocks[0]) };
-    const list = g.blocks.filter((b) => b.type !== "layer"), own = g.id === GROUP, type = g.blocks[0].type;
-    return { id: g.id, name: own ? p.name : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? `${list.length} 個部位${list.length < g.blocks.length ? "，線條固定不動" : ""}` : `${list.length} 個`, tone: toneOf(g.blocks[0]), fold: true, open: groupOpen() === g.id, detail: window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
+    const list = g.blocks.filter((b) => b.type !== "layer"), own = g.id === GROUP, type = g.blocks[0]?.type, size = B.artBox(c);
+    return { id: g.id, name: own ? groupName(p) : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? (B.unsized(c) ? "待完成：填寫商品實際寬度" : [list.length ? `${list.length} 個部位` : "底圖", `寬 ${r1(size.w)} mm`].join("・")) : `${list.length} 個`, tone: own ? viewTone() : toneOf(g.blocks[0]), edit: own, fold: true, empty: !list.length, open: groupOpen() === g.id, detail: window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
   });
   return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, "", o) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
 }
-/** 刪除整個群組。部位群組：部位與線條一起移除，回到上傳底圖；自行加入的積木保留 */
+/** 刪除整個群組。部位群組：正面回到上傳底圖，自行加入的積木保留；其他視角則整個刪除 */
 async function removeGroup(id) {
-  const p = customOf(), c = p.cfg, l = groupsOf(c).find((g) => g.id === id)?.blocks, own = id === GROUP;
+  const p = customOf(), c = cv(), l = groupsOf(c).find((g) => g.id === id)?.blocks, own = id === GROUP;
   if (!l) return;
-  const n = l.filter((b) => b.type !== "layer").length, name = own ? p.name : B.TYPES[l[0].type].name;
-  if (!(await ask(`確定要刪除群組「${name}」嗎？${own ? `其中 ${n} 個部位與線條將一併刪除，須重新上傳原稿；自行加入的積木會保留。` : `其中 ${n} 個積木將一併刪除。`}刪除後無法復原。`, "刪除群組", true))) return;
+  if (own && c.vid) return removeView();
+  const n = l.filter((b) => b.type !== "layer").length, name = own ? groupName(p) : B.TYPES[l[0].type].name;
+  if (!(await ask(`確定要刪除群組「${name}」嗎？${own ? `底圖${n ? `與其中 ${n} 個部位` : ""}將一併刪除，須重新上傳；自行加入的積木會保留。` : `其中 ${n} 個積木將一併刪除。`}刪除後無法復原。`, "刪除群組", true))) return;
   c.blocks = c.blocks.filter((b) => !l.includes(b));
   for (const x of c.blocks) if (l.some((b) => b.id === x.with)) delete x.with;
   if (own) c.img = null;
-  S.bdSel = null; S.bdGroup = GROUP;
+  Object.assign(S, { bdSel: null, bdEdit: false, bdGroup: GROUP });
   settle(p, own); bdRefresh(seeStage);
 }
+/** 刪除視角或配件：連同裡面的積木一起刪除 */
+async function removeView() {
+  const p = customOf(), c = cv(), n = c.blocks.filter((b) => b.type !== "layer").length;
+  if (!c.vid || !(await ask(`確定要刪除「${B.vname(c)}」嗎？其中 ${n} 個積木將一併刪除。刪除後無法復原。`, c.vkind === "part" ? "刪除配件" : "刪除視角", true))) return;
+  dropView(c); settle(p, true); bdRefresh(seeStage);
+}
+function dropView(c) {
+  const root = customOf().cfg;
+  root.more = root.more.filter((v) => v !== c); if (!root.more.length) delete root.more;
+  Object.assign(S, { bdView: null, bdSel: null, bdEdit: false, bdGroup: GROUP });
+}
+
+// ───────── 視角 ─────────
+/** 視角標籤列：點選切換；最後一個用來新增 */
+const viewTabs = (p, bad) => { const c = cv(), l = B.viewsOf(c), many = l.length > 1; return `<div class="ds-views pt-views" role="group" aria-label="切換視角">${l.map((v) => U.viewTag({ name: B.vname(v), part: v.vkind === "part", on: v === c, todo: many && (bad.some((t) => t.startsWith(B.vname(v))) || (v.auto && B.unsized(v))) }, `data-bdact="view:${esc(v.vid || "")}"`)).join("")}${l.length < 10 ? `<button type="button" class="ds-vtag ds-vtag-add" data-bdact="viewnew" aria-haspopup="dialog" aria-label="新增視角或配件" title="新增視角或配件">${U.vicon("add")}<span>新增</span></button>` : ""}</div>`; };
+const NEW_NAMES = { view: ["背面", "右側", "左側"], part: ["吊牌", "包裝", "提袋"] };
+function newViewForm() {
+  const n = S.newView, used = B.viewsOf(customOf().cfg).map(B.vname), names = NEW_NAMES[n.kind].filter((x) => !used.includes(x));
+  const card = (k, t, d) => `<div class="col"><button type="button" class="pt-vkind ${n.kind === k ? "on" : ""} ${k === "part" ? "pt-vkind-part" : ""}" data-bdact="nkind:${k}" aria-pressed="${n.kind === k}">${U.vicon(k)}<b>${t}</b><small>${d}</small></button></div>`;
+  return `<div class="form-label">類型</div><div class="row row-cols-2 g-2 mb-3">${card("view", "視角", "同一件商品的另一面。同名部位自動一起換色。")}${card("part", "配件", "另一個物件，例如吊牌、包裝。顏色單獨選擇。")}</div>
+    <label class="form-label" for="nv-name">名稱</label><input class="form-control" id="nv-name" maxlength="10" value="${esc(n.name)}" placeholder="例如：${NEW_NAMES[n.kind][0]}">
+    ${names.length ? `<div class="pt-chips mt-2">${names.map((x) => `<button type="button" class="ds-chip-link ${n.name === x ? "on" : ""}" data-bdact="nname:${x}">${x}</button>`).join("")}</div>` : ""}
+    <div class="form-label mt-3">原稿</div>${upl("newview", "上傳原稿", "btn-primary btn-lg")}<div class="form-text">可使用 SVG、AI 或圖片。${n.kind === "view" ? "請用和正面相同的比例繪製，實際寬度即可自動換算。" : ""}圖層命名規則相同：名稱含「不動」為固定，其餘皆可變色。</div>`;
+}
+/** 底圖那一列的「編輯細項」：名稱、實際寬度、更換底圖 */
+function viewForm(p) {
+  const c = cv(), a = B.artBox(c), src = c.blocks.some((b) => b.src), many = B.viewsOf(c).length > 1, main = B.viewsOf(c)[0], todo = B.unsized(c);
+  return `${many ? `<label class="form-label" for="bd-vname">${c.vkind === "part" ? "配件名稱" : "視角名稱"}</label><input class="form-control mb-3" id="bd-vname" data-bk="vname" maxlength="10" value="${esc(B.vname(c))}">` : ""}
+    <label class="form-label" for="bd-w2">商品實際寬度</label><div class="input-group"><input class="form-control" type="number" id="bd-w2" data-bk="width" min="5" max="3000" step="any" value="${todo ? "" : r1(a.w)}" placeholder="例如：850"><span class="input-group-text">mm</span></div>
+    <div class="form-text">${src ? "請填寫商品最寬處的尺寸，例如左袖口到右袖口；四周留白不計。向量圖沒有固定大小，圖文區與印刷檔皆依此換算。" : "請填寫這張圖左右邊緣之間的實際尺寸；圖文區與印刷檔皆依此換算。"}${c.auto ? ` 目前依「${esc(B.vname(main))}」的比例自動換算；自行填寫後即改為獨立設定。` : ""}</div>
+    ${todo ? "" : `<p class="mt-2 mb-0">高度 ${r1(a.h)} mm</p>`}
+    <div class="form-label mt-3">原稿</div><div class="d-flex flex-wrap gap-2">${upl("base", "更換底圖")}${src ? "" : `<button type="button" class="btn btn-sm btn-outline-primary" data-bdact="parts">依線條分割部位</button>`}</div>
+    <div class="form-text">更換後，同名圖層的設定與自行加入的積木皆會保留。${src ? "" : "「依線條分割部位」適用於線條封閉的線稿圖，將自動切出衣身、袖子等部位。"}</div>`;
+}
+/** 整個視角等比例放大或縮小 */
+function scaleView(c, k) {
+  c.widthMm = r1(c.widthMm * k); c.heightMm = r1(c.heightMm * k);
+  for (const x of c.blocks) { if (x.box) for (const q in x.box) x.box[q] = r1(x.box[q] * k); if (x.snap) x.snap = x.snap.map((s) => ({ x: r1(s.x * k), y: r1(s.y * k) })); }
+}
+function setWidth(c, mm) {
+  const k = Math.min(3000, Math.max(5, mm)) / B.artBox(c).w;
+  scaleView(c, k); c.sized = true; delete c.auto;
+  // 依正面比例換算的視角一起更新
+  if (!c.vid) for (const v of c.more || []) if (v.auto) { scaleView(v, k); v.sized = true; }
+}
+
 /** 刪除一塊積木：一律先詢問 */
 async function removeBlock(id) {
-  const p = customOf(), l = p.cfg.blocks, b = l.find((x) => x.id === id);
+  const p = customOf(), l = cv().blocks, b = l.find((x) => x.id === id);
   if (!b || !(await ask(`確定要刪除積木「${b.name}」嗎？刪除後無法復原。`, "刪除積木", true))) return;
-  const g = groupOf(p.cfg, b);
+  const g = groupOf(cv(), b);
   l.splice(l.indexOf(b), 1);
   for (const x of l) if (x.with === id) delete x.with;
   if (S.bdSel === id) { S.bdSel = null; S.bdGroup = g; }
@@ -222,15 +281,15 @@ const bindBlocks = () => {
   const el = $("#bd-blocks");
   if (!el || el._bound) return;
   el._bound = true; bdBind?.abort(); bdBind = new AbortController();
-  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); const c = customOf().cfg, one = c.blocks.find((b) => b.id === id); if (!one) { S.bdGroup = groupOpen() === id ? "" : id; S.bdSel = null; } else { S.bdGroup = groupOf(c, one); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
+  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); const c = cv(), one = c.blocks.find((b) => b.id === id); if (!one) { S.bdGroup = groupOpen() === id ? "" : id; S.bdSel = null; } else { S.bdGroup = groupOf(c, one); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
   window.DSLayers.bind(el, {
-    select: pick, edit(id) { S.bdSel = id; S.bdEdit = true; bdRefresh(); },
-    remove: (id) => (customOf().cfg.blocks.some((b) => b.id === id) ? removeBlock(id) : removeGroup(id)),
+    select: pick, edit(id) { const g = id === GROUP; S.bdSel = g ? null : id; if (g) S.bdGroup = GROUP; S.bdEdit = g ? "view" : true; bdRefresh(); },
+    remove: (id) => (cv().blocks.some((b) => b.id === id) ? removeBlock(id) : removeGroup(id)),
     order(k, ids) {
-      const p = customOf(), l = p.cfg.blocks, of = (id) => l.find((b) => b.id === id);
+      const p = customOf(), c = cv(), l = c.blocks, of = (id) => l.find((b) => b.id === id);
       // 群組內：只交換先後，線條的上下位置不變；外層：整個群組一起移動
-      if (k !== "blocks") { const next = ids.map(of); p.cfg.blocks = l.map((b) => (ids.includes(b.id) ? next.shift() : b)); }
-      else { const gs = groupsOf(p.cfg); p.cfg.blocks = ids.flatMap((id) => gs.find((g) => g.id === id)?.blocks || [of(id)]); }
+      if (k !== "blocks") { const next = ids.map(of); c.blocks = l.map((b) => (ids.includes(b.id) ? next.shift() : b)); }
+      else { const gs = groupsOf(c); c.blocks = ids.flatMap((id) => gs.find((g) => g.id === id)?.blocks || [of(id)]); }
       settle(p); bdRefresh();
     },
   }, { signal: bdBind.signal });
@@ -244,7 +303,7 @@ async function openSvg(p, file) {
   await listLayers(p, await window.DSSvg.open(file, E.pdfjs || "/vendor/pdfjs/4.10.38"));
 }
 async function listLayers(p, s) {
-  const old = p.cfg.blocks.filter((b) => b.src), rows = [], ruled = !s.split && s.layers.length > 1 && s.layers.some((l) => window.DSSvg.FIXED.test(l.name));
+  const c = cv(), old = c.blocks.filter((b) => b.src), rows = [], ruled = !s.split && s.layers.length > 1 && s.layers.some((l) => window.DSSvg.FIXED.test(l.name));
   for (const l of s.layers) {
     const pic = await window.DSSvg.draw(s, [l.i]);
     if (!pic) continue;
@@ -252,17 +311,21 @@ async function listLayers(p, s) {
     rows.push({ ...l, name: (was && was.type !== "layer" ? was.name : /^\d+$/.test(l.name) ? `部位 ${l.name}` : l.name).slice(0, 12), use: was ? was.type : l.use || (old.length && !ruled ? "layer" : window.DSSvg.guess(l.name, pic, ruled)), pic: window.DSSvg.thumb(pic.canvas) });
   }
   if (!rows.length) throw new Error("此檔案沒有可用的內容。");
-  S.svg = { pid: p.id, s, rows, ruled, w: Math.min(3000, Math.max(10, r1(s.widthMm || p.cfg.widthMm))), again: old.length > 0, others: p.cfg.blocks.length - old.length, whole: window.DSSvg.thumb((await window.DSSvg.draw(s, s.layers.map((l) => l.i), false)).canvas, 900) };
+  S.svg = { pid: p.id, s, rows, ruled, again: old.length > 0, others: c.blocks.length - old.length, whole: window.DSSvg.thumb((await window.DSSvg.draw(s, s.layers.map((l) => l.i), false)).canvas, 900) };
   // 圖層已照命名規則分好：不必再逐項指定，直接完成
   if (ruled && rows.some((x) => x.use !== "layer")) await importSvg(p);
 }
-const svgBody = (v) => `<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="pt-svg-stage"><div style="aspect-ratio:${v.s.w}/${v.s.h}"><img src="${v.whole}" alt="全圖">${v.rows.filter((x) => x.no).map((x) => `<span class="pt-svg-no" style="left:${x.at[0] * 100}%;top:${x.at[1] * 100}%">${x.no}</span>`).join("")}</div></div><div class="d-flex flex-wrap gap-2 align-items-center mt-2"><label class="small" for="svg-w">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="svg-w" data-svgw="1" min="10" max="3000" value="${v.w}"><span class="small">mm</span></div></div></div>
+const svgBody = (v) => `<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="pt-svg-stage"><div style="aspect-ratio:${v.s.w}/${v.s.h}"><img src="${v.whole}" alt="全圖">${v.rows.filter((x) => x.no).map((x) => `<span class="pt-svg-no" style="left:${x.at[0] * 100}%;top:${x.at[1] * 100}%">${x.no}</span>`).join("")}</div></div></div></div>
   <div class="pt-panel"><h2 class="ds-h2">指定圖層用途（${v.rows.length}）</h2><p class="ds-sub">${v.s.split ? "此圖只有一個圖層，已沿著線條自動分成下列部位；編號對應左圖。" : "由上而下為最上層至最下層。"}${v.again ? "已沿用上次的設定；顏色與價格皆會保留。" : v.s.split ? "請為各部位命名，例如衣身、袖子、領子。" : "已依名稱與顏色預先選好，可自行更改。"}</p>${v.s.notes.map((n) => `<div class="kama-notice kama-notice-warn mb-2">${esc(n)}</div>`).join("")}
     <div class="vstack gap-2">${v.rows.map((x, i) => `<div class="pt-svg-row"><span class="pt-svg-pic">${x.no ? `<span class="pt-svg-no">${x.no}</span>` : `<img src="${x.pic}" alt="">`}</span><input class="form-control" data-svgn="${i}" maxlength="12" value="${esc(x.name)}" aria-label="「${esc(x.name)}」的名稱"><select class="form-select" data-svgu="${i}" aria-label="「${esc(x.name)}」的用途">${SVG_USE.map(([k, t]) => `<option value="${k}" ${x.use === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`)[v.s.split ? "slice" : "reverse"]().join("")}</div>
     <p class="form-text">名稱相同的「變色」圖層會合併成一項，例如左袖與右袖都命名為「袖子」，買家只需選一次。「圖文區」與「刻字」只取圖層的位置與大小，圖層內的圖案不會顯示。</p>
     ${v.others ? `<p class="form-text">自行加入的 ${v.others} 塊積木會保留。</p>` : ""}<div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" data-bdact="svgok">匯入</button><button class="btn btn-outline-secondary" data-bdact="svgcancel">取消</button></div></div></div>`;
 async function importSvg(p) {
-  const v = S.svg, c = p.cfg, D = window.DSSvg, H = r1((v.w * v.s.h) / v.s.w), first = v.rows.findIndex((x) => x.use !== "layer");
+  const v = S.svg, c = cv(), D = window.DSSvg, main = B.viewsOf(c)[0], vw = v.s.vw || 0;
+  // 向量圖沒有固定大小：重傳時沿用原本的比例；新視角依正面的比例換算；其餘先用預設值，由店家填寫
+  const like = c.img ? c : c.vid && c.vkind !== "part" ? main : null, fit = !!(like && like.vw && vw), auto = fit && like === main && c !== main;
+  v.w = Math.min(3000, Math.max(5, fit ? r1((like.widthMm * vw) / like.vw) : c.widthMm));
+  const H = r1((v.w * v.s.h) / v.s.w), first = v.rows.findIndex((x) => x.use !== "layer");
   if (first < 0) throw new Error("請至少將一個圖層設為「變色」、「圖文區」或「刻字」。");
   // 最底下連續的固定圖層合成底圖；其餘依原本的上下順序成為積木
   // 以編號命名、彼此不重疊的部位，依編號由小到大排；有重疊就維持原稿的上下順序
@@ -288,7 +351,7 @@ async function importSvg(p) {
   }
   const k = v.w / c.widthMm, mine = c.blocks.filter((b) => !b.src);
   if (c.img) for (const b of mine) { if (b.box) for (const q in b.box) b.box[q] = r1(b.box[q] * k); if (b.snap) b.snap = b.snap.map((s) => ({ x: r1(s.x * k), y: r1(s.y * k) })); }
-  Object.assign(c, { img, widthMm: v.w, heightMm: H, blocks: [...blocks, ...mine] });
+  Object.assign(c, { img, widthMm: v.w, heightMm: H, blocks: [...blocks, ...mine], sized: fit ? !B.unsized(like) : c.img && c.sized !== undefined && !vw ? c.sized : false }, vw ? { vw } : {}, auto || c.auto ? { auto: true } : {});
   S.svg = null; S.bdSel = null; S.bdEdit = false; S.bdGroup = GROUP;
   settle(p, true);
   toast(`已匯入 ${blocks.filter((b) => b.type !== "layer").length} 塊積木。`);
@@ -298,7 +361,6 @@ document.addEventListener("input", (e) => {
   if (!v || !d) return;
   if (d.svgn) v.rows[d.svgn].name = e.target.value;
   else if (d.svgu) v.rows[d.svgu].use = e.target.value;
-  else if (d.svgw) v.w = r1(Math.min(3000, Math.max(10, Number(e.target.value) || 10)));
 });
 
 function builderBody(p) {
@@ -310,9 +372,9 @@ function builderBody(p) {
   if (seg === "share") return `${top}<div class="pt-panel mt-3"><h2 class="ds-h2">匯出商品檔</h2><p>商品檔包含底圖、積木設定與所用材料，可用於備份，或匯入其他網站。</p><button class="btn btn-primary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><p class="form-text mb-0">原型重新整理後，自行建立的商品即會消失；請先匯出，之後由「新增商品」匯入。</p></div>`;
   if (seg === "basic") return `${top}${todo}`;
   if (S.svg?.pid === p.id) return `${E.server ? "" : top}${svgBody(S.svg)}`;
-  if (!c.img) return `${E.server ? bar : top}<div class="pt-panel mt-3"><h2 class="ds-h2">第一步：上傳底圖</h2><p>請上傳商品照片，並填寫實際寬度；之後的位置與印製尺寸皆依此換算。線稿、插畫類商品可直接上傳 AI 或 SVG 檔，並以圖層名稱決定用途：名稱含「不動」為固定，含「圖文」為圖文區，含「刻字」為刻字，其餘皆可變色；名稱相同的圖層會一起變色。只有一個圖層的線稿，會沿著線條自動分成各部位${E.server ? `（<a href="/sample-layers.svg" download>下載範例 SVG</a>）` : ""}。</p><div class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="bd-width">照片中商品的實際寬度（mm）</label><input class="form-control" type="number" id="bd-width" min="10" max="3000" value="${c.widthMm}"></div><div class="col-sm-7">${upl("base", "上傳底圖", "btn-primary btn-lg")}</div></div><p class="form-text mb-0">照片邊緣請盡量貼齊商品。請使用自己拍攝或已取得授權的圖片。</p></div>`;
+  if (!c.img) return `${E.server ? bar : top}<div class="pt-panel mt-3"><h2 class="ds-h2">第一步：上傳底圖</h2><p>可上傳商品照片；線稿、插畫類商品可直接上傳 AI 或 SVG 檔，並以圖層名稱決定用途：名稱含「不動」為固定，含「圖文」為圖文區，含「刻字」為刻字，其餘皆可變色；名稱相同的圖層會一起變色。只有一個圖層的線稿，會沿著線條自動分成各部位${E.server ? `（<a href="/sample-layers.svg" download>下載範例 SVG</a>）` : ""}。</p>${upl("base", "上傳底圖", "btn-primary btn-lg")}<p class="form-text mt-2 mb-0">上傳後，請填寫商品的實際寬度。照片邊緣請盡量貼齊商品。請使用自己拍攝或已取得授權的圖片。</p></div>`;
   const cur = bdBlock();
-  return `${E.server ? bar : top}${todo}<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="ds-k-stage" id="bd-stage"></div><div class="d-flex flex-wrap gap-2 align-items-center mt-2">${upl("base", "更換底圖")}<button class="btn btn-sm btn-outline-secondary" data-bdact="parts" title="線稿圖：沿著線條分成衣身、袖子等部位">分割部位</button><span class="d-inline-flex align-items-center gap-2 text-nowrap"><label class="small" for="bd-w2">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="bd-w2" data-bk="width" min="10" max="3000" value="${r1(c.widthMm)}"><span class="small">mm</span></span></div></div></div>
+  return `${E.server ? bar : top}${todo}<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel">${viewTabs(p, bad)}<div class="ds-k-stage" id="bd-stage"></div></div></div>
     <div class="pt-panel"><div class="pt-bd-new" role="group" aria-label="加入積木">${Object.entries(B.TYPES).filter(([, t]) => !t.auto).map(([k, t]) => `<button class="pt-bd-add" data-bdact="add:${k}" title="${t.desc}">${BD_ICON[k]}<span>${t.name}</span></button>`).join("")}</div>
       <div id="bd-blocks">${blockList(p, cur, bad)}</div></div></div>`;
 }
@@ -347,18 +409,23 @@ const settle = (p, resized) => { if (p.active && B.problems(p.cfg).length) { p.a
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-bdact],[data-bdseg]");
   if (!t || t.disabled) return;
-  const p = customOf(), c = p.cfg;
+  const p = customOf(), c = cv();
   if (t.dataset.bdseg) { S.bdSeg = t.dataset.bdseg; return bdRefresh(); }
   const [a, v] = t.dataset.bdact.split(/:(.*)/s), b = bdBlock();
-  if (a === "svgcancel") { S.svg = null; return bdRefresh(); }
+  if (a === "svgcancel") { S.svg = null; if (c.vid && !c.img) dropView(c); return bdRefresh(); }
   if (a === "svgok") { t.disabled = true; t.textContent = "匯入中…"; try { await importSvg(p); } catch (err) { toast(err.message); } return bdRefresh(); }
   if (a === "parts") {
-    t.disabled = true;
+    t.disabled = true; S.bdEdit = false;
     try { const s = window.DSSvg.fromImage(await loadImg(files.get(c.img.id))); if (!s) throw new Error("找不到可分割的部位。此功能適用於線條清楚且封閉的線稿圖。"); await listLayers(p, s); } catch (err) { toast(err.message); }
     return bdRefresh();
   }
   if (a === "dclose") return closeDlg();
   if (a === "ddel") return removeBlock(b.id);
+  if (a === "dview") return removeView();
+  if (a === "view") { Object.assign(S, { bdView: v, bdSel: null, bdGroup: GROUP }); return bdRefresh(); }
+  if (a === "viewnew") { S.newView = { kind: "view", name: ["背面", "右側", "左側"].find((x) => !B.viewsOf(c).some((q) => B.vname(q) === x)) || "" }; S.bdEdit = "new"; return bdRefresh(); }
+  if (a === "nkind") { if (S.newView.kind !== v) S.newView = { kind: v, name: "" }; return bdRefresh(); }
+  if (a === "nname") { S.newView.name = v; return bdRefresh(); }
   if (a === "try") return E.tryIt(p);
   if (a === "export") return exportProduct(p);
   if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } addBlock(c, n); S.bdSel = n.id; S.bdEdit = true; }
@@ -378,14 +445,24 @@ document.addEventListener("toggle", (e) => { if (e.target.dataset?.bdpos) S.bdPo
 document.addEventListener("change", async (e) => {
   const el = e.target, p = customOf();
   if (el.dataset?.bkfile) {
-    const list = [...el.files], key = el.dataset.bkfile; el.value = "";
+    const list = [...el.files]; let key = el.dataset.bkfile; el.value = "";
     if (!list.length) return;
+    let made = null; // 新增中的視角；失敗就移除
     try {
-      const c = p.cfg, b = bdBlock();
-      if (key === "base" && (list[0].type === "image/svg+xml" || /\.(svg|ai|pdf)$/i.test(list[0].name))) { const w = Number($("#bd-width")?.value); if (w && !c.img) c.widthMm = w; await openSvg(p, list[0]); return bdRefresh(); }
+      if (key === "newview") {
+        const n = S.newView, name = n.name.trim() || NEW_NAMES[n.kind][0], root = p.cfg;
+        if (B.viewsOf(root).some((q) => B.vname(q) === name)) return toast(`已有「${name}」，請改用其他名稱。`);
+        root.vname ||= "正面";
+        made = { vid: nid("v"), vname: name, vkind: n.kind, img: null, widthMm: 200, heightMm: 200, blocks: [] };
+        (root.more ||= []).push(made); B.viewsOf(root);
+        Object.assign(S, { bdView: made.vid, bdSel: null, bdEdit: false }); key = "base";
+      }
+      const c = cv(), b = bdBlock();
+      if (key === "base" && (list[0].type === "image/svg+xml" || /\.(svg|ai|pdf)$/i.test(list[0].name))) { S.bdEdit = false; await openSvg(p, list[0]); return bdRefresh(); }
       if (key === "base") {
-        const w = Number($("#bd-width")?.value) || c.widthMm, im = await putImage(list[0], 1400), old = { w: c.widthMm, h: c.heightMm };
+        const w = c.widthMm, first = !c.img, im = await putImage(list[0], 1400), old = { w: c.widthMm, h: c.heightMm };
         c.img = im; c.widthMm = w; c.heightMm = r1((w * im.h) / im.w);
+        if (first) c.sized = false;
         for (const x of c.blocks) { const sx = c.widthMm / old.w, sy = c.heightMm / old.h; if (x.box) x.box = { x: x.box.x * sx, y: x.box.y * sy, w: x.box.w * sx, h: x.box.h * sy }; if (x.snap) x.snap = x.snap.map((s) => ({ x: r1(s.x * sx), y: r1(s.y * sy) })); }
         // 由舊底圖去背得到的變色範圍已不適用，依新底圖重新辨識；辨識不出來就整張變色
         for (const x of c.blocks) if (x.type === "color" && x.img && x.fromBase && !(await tintSubject(c, x).catch(() => false))) { x.img = null; x.pts = null; delete x.box; }
@@ -393,13 +470,14 @@ document.addEventListener("change", async (e) => {
       else if (key === "opts") { const first = !b.opts.length; for (const f of list) { const im = await putImage(f, 800); b.opts.push({ id: nid("o"), name: f.name.replace(/\.[A-Za-z0-9]+$/, "").slice(0, 16) || "選項", price: 0, img: im }); } if (first) { const im = b.opts[0].img, w = c.widthMm * 0.5; b.box = { x: r1(c.widthMm * 0.25), y: r1(Math.max(0, (c.heightMm - (w * im.h) / im.w) / 2)), w: r1(w), h: r1((w * im.h) / im.w) }; } }
       else if (key.startsWith("optimg:")) b.opts[key.slice(7)].img = await putImage(list[0], 800);
       settle(p, key === "base"); bdRefresh();
-    } catch (err) { toast(err.message); }
+    } catch (err) { toast(err.message); if (made && !made.img && !S.svg) { dropView(made); bdRefresh(); } }
     return;
   }
   const key = el.dataset?.bk;
   if (!key) return;
-  const c = p.cfg, b = bdBlock(), n = Math.max(0, Number(el.value) || 0);
-  if (key === "width") { const k = Math.min(3000, Math.max(10, n)) / c.widthMm; c.widthMm = r1(c.widthMm * k); c.heightMm = r1(c.heightMm * k); for (const x of c.blocks) { if (x.box) for (const q in x.box) x.box[q] = r1(x.box[q] * k); if (x.snap) x.snap = x.snap.map((s) => ({ x: r1(s.x * k), y: r1(s.y * k) })); } }
+  const c = cv(), b = bdBlock(), n = Math.max(0, Number(el.value) || 0);
+  if (key === "width") { if (!n) return bdRefresh(); setWidth(c, n); }
+  else if (key === "vname") { const name = el.value.trim(); if (name && B.viewsOf(c).some((q) => q !== c && B.vname(q) === name)) toast(`已有「${name}」，請改用其他名稱。`); else if (name) c.vname = name; }
   else if (["colors", "fonts", "parts"].includes(key)) b[key] = el.checked ? [...b[key], el.value] : b[key].filter((x) => x !== el.value);
   else if (["required", "photo", "words", "stickers"].includes(key)) b[key] = el.checked;
   else if (key === "ratio") { b.stretch = !el.checked; const im = b.opts.find((x) => x.img)?.img; if (el.checked && im) b.box.h = r1((b.box.w * im.h) / im.w); }
@@ -408,7 +486,7 @@ document.addEventListener("change", async (e) => {
     if (other && b.type === "swap" && !b.stretch) b.box[other] = Math.max(2, r1((b.box[other] * v) / b.box[key]));
     b.box[key] = v;
   }
-  else if (key === "with") { b.with = el.value || undefined; if (b.with) for (const x of c.blocks) if (x.with === b.id) x.with = b.with; }
+  else if (key === "with") { b.with = el.value && el.value !== "auto" ? el.value : undefined; b.solo = el.value === "" || undefined; if (b.with) for (const x of c.blocks) if (x.with === b.id) x.with = b.with; }
   else if (key === "whole") { b.img = null; b.pts = null; b.box = undefined; }
   else if (key === "snap") b.snap = el.value ? [] : null;
   else if (key === "shape") b.shape = el.value;
@@ -419,6 +497,7 @@ document.addEventListener("change", async (e) => {
   settle(p, key === "width"); bdRefresh();
 });
 
+document.addEventListener("input", (e) => { if (e.target.id === "nv-name") S.newView.name = e.target.value; });
 // 在圖上點兩下：開啟該積木的編輯視窗
 document.addEventListener("dblclick", (e) => { if (e.target.closest("#bd-stage") && bdBlock()) { S.bdEdit = true; bdRefresh(); } });
 // 在圖上拖曳範圍、拉大小、加位置
@@ -430,14 +509,14 @@ document.addEventListener("pointerdown", (e) => {
   const p = customOf(), g = e.target.closest("[data-bbox]"), sn = e.target.closest("[data-bsnap]"), b = bdBlock();
   if (sn) { b.snap.splice(Number(sn.dataset.bsnap), 1); settle(p); return bdRefresh(); }
   if (!g) return;
-  const hit = p.cfg.blocks.find((x) => x.id === g.dataset.bbox), q = bdPoint(e);
+  const hit = cv().blocks.find((x) => x.id === g.dataset.bbox), q = bdPoint(e);
   if (fixedPos(hit)) { S.bdSel = hit.id; e.preventDefault(); return bdRefresh(); }
   bdDrag = { b: hit, size: !!e.target.closest("[data-bsize]"), q, box: { ...hit.box }, snap: hit.snap?.map((s) => ({ ...s })), moved: false, was: hit === b };
   S.bdSel = hit.id; e.preventDefault(); bdPaint();
 });
 document.addEventListener("pointermove", (e) => {
   const d = bdDrag; if (!d || !$("#bd-svg")) return;
-  const q = bdPoint(e), c = customOf().cfg, dx = q.x - d.q.x, dy = q.y - d.q.y;
+  const q = bdPoint(e), c = cv(), dx = q.x - d.q.x, dy = q.y - d.q.y;
   if (!d.moved && Math.hypot(dx, dy) < c.widthMm / 120) return;
   d.moved = true;
   const lim = (v, a, z) => r1(Math.min(z, Math.max(a, v)));
@@ -455,8 +534,8 @@ document.addEventListener("pointerup", (e) => {
 // ───────── 匯出、匯入 ─────────
 const toData = async (id) => { const u = files.get(id), im = await loadImg(u); const c = document.createElement("canvas"); c.width = im.naturalWidth || 400; c.height = im.naturalHeight || 400; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0); const px = g.getImageData(0, 0, c.width, c.height).data; let clear = false; for (let i = 3; i < px.length; i += 40) if (px[i] < 250) { clear = true; break; } return c.toDataURL(clear ? "image/webp" : "image/jpeg", 0.86); };
 async function packProduct(p) {
-  const cfg = K_clone(p.cfg), used = (k) => S.lib[k].filter((x) => cfg.blocks.some((b) => (b[k] || []).includes(x.id))), lib = K_clone({ colors: used("colors"), parts: used("parts") }), sample = p.sample ? K_clone(p.sample) : null;
-  const ids = new Set([cfg.img.id, ...cfg.blocks.flatMap((b) => [b.img?.id, ...(b.opts || []).map((x) => x.img?.id)]), ...lib.parts.map((x) => x.img?.id), ...(sample?.items || []).map((i) => i.img)].filter(Boolean)), pics = {};
+  const cfg = K_clone(p.cfg), used = (k) => S.lib[k].filter((x) => B.blocksOf(cfg).some((b) => (b[k] || []).includes(x.id))), lib = K_clone({ colors: used("colors"), parts: used("parts") }), sample = p.sample ? K_clone(p.sample) : null;
+  const ids = new Set([...B.imgsOf(cfg), ...lib.parts.map((x) => x.img?.id), ...(sample?.items || []).map((i) => i.img)].filter(Boolean)), pics = {};
   for (const id of ids) pics[id] = await toData(id);
   const { name, price, summary, desc } = p;
   return { type: "diy-studio-product", v: 1, name, price, summary, desc, cfg, lib, sample, files: pics };
