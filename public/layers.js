@@ -80,9 +80,10 @@ window.DSLayers = (() => {
 /** 防呆：設計還不能下單時，「加入購物車」改成灰色並寫明原因；所有設計器共用。
     按鈕不用 disabled，按下去要能說明哪裡不對。回傳是否可下單 */
 window.DSGate = (root, issues) => {
+  const ed = document.getElementById("ds-editor"), cartText = () => ed?.dataset.cart || "加入購物車";
   const errs = (issues || []).filter((i) => i.level === "error"), why = errs.some((i) => i.code !== "empty") ? "須先修正" : errs.length ? "尚未完成" : "";
-  for (const b of root.querySelectorAll(".ds-cart, .ds-cart2")) { b.classList.toggle("ds-blocked", !!why); b.setAttribute("aria-disabled", String(!!why)); b.textContent = why || "加入購物車"; }
+  for (const b of root.querySelectorAll(".ds-cart, .ds-cart2")) { b.classList.toggle("ds-blocked", !!why); b.setAttribute("aria-disabled", String(!!why)); b.textContent = why || cartText(); }
   const q = root.querySelector(".ds-qty");
-  if (q && !q._ok) { q._ok = true; q.addEventListener("change", () => (q.value = Math.min(99, Math.max(1, Math.round(Number(q.value)) || 1)))); }
+  if (q && !q._ok) { q._ok = true; if (ed?.dataset.qty) q.value = ed.dataset.qty; q.addEventListener("change", () => (q.value = Math.min(99, Math.max(1, Math.round(Number(q.value)) || 1)))); }
   return !why;
 };

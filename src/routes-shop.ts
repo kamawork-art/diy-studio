@@ -26,7 +26,7 @@ import {
   type ShipMethod,
 } from "../shared/shop-core/src/index.js";
 import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, listStickers, priceDesign, shippingRules, shopInfo, type AnyDesign, type Product } from "./shop.js";
-import { checkCustomAssets, cleanCustomDoc, customSvg, emptyCustomDoc, missingRaster, snapshotConfig, type CustomConfig } from "./blocks.js";
+import { checkCustomAssets, cleanCustomDoc, customSvg, emptyCustomDoc, missingRaster, snapshotConfig, type CustomConfig, type CustomDoc } from "./blocks.js";
 import { cleanPrintConfig, FONTS, type PrintConfig, type BeadsConfig } from "./product.js";
 import { DEFAULT_SET, pickParts, pickStickers } from "./sets.js";
 import { VERSION } from "./web.js";
@@ -58,6 +58,23 @@ async function loadDesign(app: App, c: Context, id: string) {
   const p = await getProduct(app.db, { id: d.product_id });
   if (!p) return null;
   return { row: d, product: p };
+}
+
+/** 這份設計是不是真的動過（剛打開的空白稿不算） */
+function hasContent(p: Product, doc: AnyDesign): boolean {
+  if (doc.mode === "print") return doc.views.some((v) => v.layers.length > 0 || Boolean(v.background));
+  if (doc.mode === "beads") return doc.slots.length > 0;
+  const { variantId: _v, ...d } = doc as CustomDoc & { variantId?: unknown };
+  return JSON.stringify(cleanDesign(p, d)) !== JSON.stringify(cleanDesign(p, emptyDesign(p)));
+}
+/** 本裝置上次做到一半的設計（購物車裡的複本不算） */
+export async function lastDraft(app: App, owner: string, p: Product): Promise<string | null> {
+  const r = await app.db.query("SELECT id, doc FROM ds_designs d WHERE product_id = $1 AND owner = $2 AND NOT EXISTS (SELECT 1 FROM ds_cart_items c WHERE c.design_id = d.id) ORDER BY updated_at DESC LIMIT 10", [p.id, owner]);
+  for (const x of r.rows) {
+    const doc = cleanDesign(p, x.doc);
+    if (doc && hasContent(p, doc)) return x.id;
+  }
+  return null;
 }
 
 /** 積木商品的示意圖要用到設計器的字型 */
@@ -101,6 +118,7 @@ export function mountShop(web: Hono<any>, app: App) {
         : p.mode === "print"
         ? "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。"
         : "可逐顆選擇珠子並排列順序，加入字母珠、選擇手圍，亦可放上照片製作吊牌。";
+    const draft = await lastDraft(app, guestId(c), p);
     return shopPage(c, {
       path: "/",
       title: p.name,
@@ -132,6 +150,7 @@ export function mountShop(web: Hono<any>, app: App) {
             <div class="ds-buy-inline"><button class="btn btn-primary btn-lg">開始設計</button></div>
             <div class="ds-buybar"><div><div class="small text-muted">${esc(p.name)}</div><div class="ds-price">${money(p.base_price)} 起</div></div><button class="btn btn-primary">開始設計</button></div>
           </form>
+          ${draft ? `<form method="post" action="/p/${esc(p.slug)}/design" class="mt-3"><button class="btn btn-outline-primary" name="resume" value="1">繼續上次的設計</button></form>` : ""}
           <p class="small text-muted mt-3 mb-0">客製商品依您的設計製作，製作後不適用七天鑑賞期。<a href="/terms">購物須知</a></p>
         </div></div>`,
     });
@@ -142,8 +161,13 @@ export function mountShop(web: Hono<any>, app: App) {
     if (!p) return c.notFound();
     const form = await c.req.parseBody();
     const variant = typeof form.variant === "string" ? form.variant : "";
+    // 接著改：先找上次做到一半的；後台試用時沒有草稿就從範例圖開始
+    const resume = form.resume === "1";
+    const last = resume ? await lastDraft(app, guestId(c), p) : null;
+    if (last) return c.redirect(`/design/${last}`, 303);
+    const sample = resume && c.get("admin" as never) && p.mode === "custom" ? (p.config as CustomConfig).sample : null;
     const id = newId(10);
-    const doc = { ...emptyDesign(p), variantId: variant || null };
+    const doc = { ...(sample ?? emptyDesign(p)), variantId: variant || null };
     await app.db.query("INSERT INTO ds_designs (id, product_id, owner, doc) VALUES ($1,$2,$3,$4)", [id, p.id, guestId(c), JSON.stringify(doc)]);
     return c.redirect(`/design/${id}`, 303);
   });
@@ -153,13 +177,20 @@ export function mountShop(web: Hono<any>, app: App) {
     const found = await loadDesign(app, c, c.req.param("id"));
     if (!found) return shopPage(c, { title: "找不到設計", body: `<div class="ds-empty">找不到此設計，或此設計並非於本裝置建立。<a href="/">返回商品列表</a></div>` }, 404);
     const { row, product: p } = found;
+    // 按上一頁回來時一定要拿最新的草稿，不然舊畫面會把新內容蓋掉
+    c.header("Cache-Control", "no-store");
     const variants = p.variants.filter((v) => v.active);
     const boot: Record<string, unknown> = {
       designId: row.id,
       product: { id: p.id, name: p.name, slug: p.slug, mode: p.mode, basePrice: p.base_price },
       variants: variants.map((v) => ({ id: v.id, name: v.name, delta: v.price_delta, soldOut: v.stock !== null && v.stock <= 0 })),
-      doc: row.doc,
+      // 積木商品的設定可能改過，先照現在的設定整理草稿
+      doc: p.mode === "custom" ? { ...cleanDesign(p, row.doc), variantId: row.doc.variantId ?? null } : row.doc,
     };
+    // 從購物車來修改：完成後取代原本那一項
+    const item = c.req.query("cart") ? (await app.db.query("SELECT id, qty FROM ds_cart_items WHERE id = $1 AND owner = $2", [c.req.query("cart"), guestId(c)])).rows[0] : null;
+    if (item) boot.cartItem = item.id;
+    const trial = Boolean(c.get("admin" as never)) && p.mode === "custom" && !item;
     if (p.mode === "print") {
       boot.config = cleanPrintConfig(p.config);
       boot.shapes = SHAPES;
@@ -182,7 +213,7 @@ export function mountShop(web: Hono<any>, app: App) {
       title: `設計：${p.name}`,
       path: "/",
       crumbs: [{ label: p.name, href: `/p/${p.slug}` }, { label: "設計" }],
-      body: `${pageHead(`設計：${p.name}`)}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"><noscript>設計器須啟用 JavaScript。</noscript></div>
+      body: `${pageHead(`設計：${p.name}`, { sub: item ? "修改完成後，請按「更新購物車」取代原本的設計。" : undefined, actions: trial ? `<form method="post" action="/admin/products/${esc(p.id)}/sample" data-flush="1"><input type="hidden" name="design" value="${esc(row.id)}"><button class="btn btn-outline-primary">採用為範例圖</button></form>` : undefined })}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"${item ? ` data-cart="更新購物車" data-qty="${item.qty}"` : ""}><noscript>設計器須啟用 JavaScript。</noscript></div>
         <script type="application/json" id="ds-boot">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>
         ${p.mode === "custom" ? `${fontLink([p])}${["cutout", "draw", "layers", "kinds", "kinds-ui", "blocks"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : p.mode === "print" ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">${["cutout", "qr", "draw", "layers"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : ["cutout", "layers", "kinds", "kinds-more", "kinds-ui"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}
         <script src="${script}?v=${VERSION}" defer></script>`,
@@ -299,7 +330,9 @@ export function mountShop(web: Hono<any>, app: App) {
     // 購物車放的是設計稿的「複本」，之後再改原本的設計不會影響購物車
     const copyId = newId(10);
     await app.db.query("INSERT INTO ds_designs (id, product_id, owner, doc) VALUES ($1,$2,$3,$4)", [copyId, found.product.id, guestId(c), JSON.stringify({ ...doc, variantId })]);
-    await app.db.query("INSERT INTO ds_cart_items (id, owner, design_id, variant_id, qty) VALUES ($1,$2,$3,$4,$5)", [newId(10), guestId(c), copyId, variantId, qty]);
+    // 由購物車修改而來的，取代原本那一項；那一項已被移除時照常新增
+    const swapped = typeof body?.cart === "string" ? (await app.db.query("UPDATE ds_cart_items SET design_id = $3, variant_id = $4, qty = $5 WHERE id = $1 AND owner = $2", [body.cart, guestId(c), copyId, variantId, qty])).rowCount : 0;
+    if (!swapped) await app.db.query("INSERT INTO ds_cart_items (id, owner, design_id, variant_id, qty) VALUES ($1,$2,$3,$4,$5)", [newId(10), guestId(c), copyId, variantId, qty]);
     return json(c, { ok: true, next: "/cart" });
   });
 
@@ -321,6 +354,7 @@ export function mountShop(web: Hono<any>, app: App) {
   }
 
   web.get("/cart", async (c) => {
+    c.header("Cache-Control", "no-store");
     const lines = await cartLines(c);
     if (!lines.length) return shopPage(c, { title: "購物車", crumbs: [{ label: "購物車" }], body: pageHead("購物車") + `<div class="ds-empty">購物車目前沒有商品。<a href="/">前往選購</a></div>` });
     const subtotal = lines.reduce((s, l) => s + l.priced.unitPrice * l.qty, 0);
@@ -338,6 +372,7 @@ export function mountShop(web: Hono<any>, app: App) {
           </div>
           <form method="post" action="/cart/${esc(l.id)}" class="d-flex gap-2 align-items-center">
             <input type="number" class="form-control ds-qty" name="qty" min="1" max="99" value="${l.qty}" aria-label="數量">
+            <button class="btn btn-outline-primary" name="op" value="edit">修改設計</button>
             <button class="btn btn-outline-secondary" name="op" value="qty">更新數量</button>
             <button class="btn btn-outline-danger" name="op" value="remove">移除</button>
           </form></div>`,
@@ -352,6 +387,14 @@ export function mountShop(web: Hono<any>, app: App) {
 
   web.post("/cart/:id", async (c) => {
     const form = await c.req.parseBody();
+    if (form.op === "edit") {
+      // 另開一份來改，購物車裡的在按「更新購物車」之前不變
+      const r = await app.db.query("SELECT d.product_id, d.doc FROM ds_cart_items i JOIN ds_designs d ON d.id = i.design_id WHERE i.id = $1 AND i.owner = $2", [c.req.param("id"), guestId(c)]);
+      if (!r.rows[0]) return c.redirect("/cart", 303);
+      const id = newId(10);
+      await app.db.query("INSERT INTO ds_designs (id, product_id, owner, doc) VALUES ($1,$2,$3,$4)", [id, r.rows[0].product_id, guestId(c), JSON.stringify(r.rows[0].doc)]);
+      return c.redirect(`/design/${id}?cart=${encodeURIComponent(c.req.param("id"))}`, 303);
+    }
     if (form.op === "remove") await app.db.query("DELETE FROM ds_cart_items WHERE id = $1 AND owner = $2", [c.req.param("id"), guestId(c)]);
     else {
       const qty = Math.min(99, Math.max(1, Math.round(Number(form.qty) || 1)));

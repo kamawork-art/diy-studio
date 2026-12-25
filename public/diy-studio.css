@@ -343,3 +343,4 @@ span.ds-line-img { display: block; overflow: hidden; }
 /* 素材庫：挑選現有素材 */
 .ds-pick { cursor: pointer; }
 .ds-pick:has(input:checked) { border-color: var(--kama-primary); background: var(--kama-primary-subtle); }
+@media (max-width: 575.98px) { .ds-line-cart > form { gap: .4rem !important; } .ds-line-cart > form .btn { padding-inline: .5rem; white-space: nowrap; } .ds-line-cart > form .ds-qty { width: 4rem; flex: 1 1 3.5rem; padding-inline: .5rem; } }
