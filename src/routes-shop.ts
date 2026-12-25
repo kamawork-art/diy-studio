@@ -28,6 +28,7 @@ import {
 import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, listStickers, priceDesign, shippingRules, shopInfo, type AnyDesign, type Product } from "./shop.js";
 import { checkCustomAssets, cleanCustomDoc, customSvg, emptyCustomDoc, missingRaster, snapshotConfig, type CustomConfig } from "./blocks.js";
 import { cleanPrintConfig, FONTS, type PrintConfig, type BeadsConfig } from "./product.js";
+import { DEFAULT_SET, pickParts, pickStickers } from "./sets.js";
 import { VERSION } from "./web.js";
 
 const MAX_UPLOAD = 4 * 1024 * 1024;
@@ -164,15 +165,15 @@ export function mountShop(web: Hono<any>, app: App) {
       boot.shapes = SHAPES;
       boot.templates = TEMPLATES;
       boot.ai = cleanPrintConfig(p.config).editor.allowUpload ? await app.ai.forGuest(guestId(c), clientIp(c)) : null;
-      boot.stickers = (await listStickers(app.db, true)).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
+      boot.stickers = pickStickers(await listStickers(app.db, true), p.sets).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
     }
     else if (p.mode === "custom") {
       boot.config = p.config;
       boot.fonts = FONTS;
-      boot.stickers = (await listStickers(app.db, true)).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
+      boot.stickers = pickStickers(await listStickers(app.db, true), p.sets).map((x) => ({ id: x.id, name: x.name, category: x.category, fileId: x.file_id, width: x.width ?? 600, height: x.height ?? 600 }));
     }
     else {
-      const parts = await listParts(app.db, true);
+      const parts = pickParts(await listParts(app.db, true), p.sets);
       boot.config = p.config;
       boot.parts = parts.map((x) => ({ id: x.id, kind: x.kind, name: x.name, lengthMm: x.length_mm, price: x.price, glyph: x.glyph, color: x.color, printable: x.printable, stock: x.stock, soldOut: x.stock !== null && x.stock <= 0 }));
     }
@@ -203,7 +204,8 @@ export function mountShop(web: Hono<any>, app: App) {
 
   // 字母轉字母珠（後台有建的字才會出現）
   web.get("/api/letters", async (c) => {
-    const parts = await listParts(app.db, true);
+    const design = await loadDesign(app, c, String(c.req.query("design") ?? ""));
+    const parts = pickParts(await listParts(app.db, true), design?.product.sets ?? [DEFAULT_SET]);
     const beads = [...catalogFrom(parts).beads.values()];
     return json(c, textToLetterBeads(String(c.req.query("text") ?? "").slice(0, 30), beads));
   });

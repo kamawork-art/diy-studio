@@ -25,6 +25,8 @@ import {
   type ShippingRules,
 } from "../shared/shop-core/src/index.js";
 import { cleanConfig, getProduct, listParts, listProducts, listStickers, setSetting, shippingRules, shopInfo, DEFAULT_SHOP, type ShopInfo } from "./shop.js";
+import { mountSets, newSetForm, setBar, setPanels } from "./routes-sets.js";
+import { cleanSets, DEFAULT_SET, listSets, setChips, setKindOf, SET_KINDS, type AssetSet } from "./sets.js";
 import { SAMPLE_STICKERS } from "./sample-stickers.js";
 import { cleanBeadsConfig, cleanPrintConfig, DEFAULT_BEADS_CONFIG, DEFAULT_TOTE_CONFIG, FONTS, type PrintConfig, type BeadsConfig } from "./product.js";
 import { AI_MODEL, AI_SIZES, AI_STYLES, aiSettings, TWD_PER_USD, type AiSettings, type AiSize } from "./ai-image.js";
@@ -58,6 +60,10 @@ async function saveImage(app: App, file: unknown, kind: "blank" | "cover" | "par
 
 /** 左邊列表、右邊內容（使用者偏好：兩欄，不用回上一頁找選單） */
 const split = (left: string, right: string) => `<div class="ds-split"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${right}</section></div>`;
+
+/** 目前在哪個素材庫：網址沒寫就看選中的素材，再不然是預設素材庫 */
+const libOf = (sets: { id: string }[], q: string | undefined, cur: { sets: string[] } | null) => (q === "new" ? "new" : sets.some((x) => x.id === q) ? q! : cur ? (cur.sets.includes(DEFAULT_SET) ? DEFAULT_SET : (cur.sets[0] ?? DEFAULT_SET)) : DEFAULT_SET);
+const libQ = (lib: string) => (lib === DEFAULT_SET ? "" : `&lib=${encodeURIComponent(lib)}`);
 
 export function mountAdmin(web: Hono<any>, app: App) {
   const isAdmin = (c: Context) => Boolean(c.get("admin" as never));
@@ -345,7 +351,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const right = p
       ? `<div class="ds-panel-head"><h2 class="ds-h2 mb-0">${esc(p.name)}</h2><a class="btn btn-sm btn-outline-secondary" href="/p/${esc(p.slug)}" target="_blank" rel="noopener noreferrer">檢視商品頁</a></div>
         ${subTabsHtml(PRODUCT_TABS(p), c.req.path, { active: PRODUCT_TABS(p)[tab === "basic" ? 0 : tab === "design" ? 1 : 2]!.href, label: "產品設定" })}
-        ${productForm(p, vendors, tab)}`
+        ${productForm(p, vendors, tab, await listSets(app.db, setKindOf(p.mode)))}`
       : creating
         ? newProductForms(products)
         : `<div class="ds-empty">請由左側選擇產品，或由右上方新增。</div>`;
@@ -461,7 +467,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return back("ok", "已更新範例圖");
   });
 
-  function productForm(p: Awaited<ReturnType<typeof listProducts>>[number], vendors: any[], tab: "basic" | "design" | "variants") {
+  function productForm(p: Awaited<ReturnType<typeof listProducts>>[number], vendors: any[], tab: "basic" | "design" | "variants", sets: AssetSet[]) {
     if (tab === "basic")
       return `<form method="post" action="/admin/products/${esc(p.id)}" enctype="multipart/form-data" class="vstack gap-3"><input type="hidden" name="section" value="basic">
       <div class="ds-panel"><div class="row g-3">
@@ -476,6 +482,8 @@ export function mountAdmin(web: Hono<any>, app: App) {
         <div class="col-12"><div class="form-label">可製作的廠商</div>
           <div class="kama-chips">${vendors.map((v) => `<label class="ds-chip"><input type="checkbox" name="vendors" value="${esc(v.id)}" ${p.vendors.includes(v.id) ? "checked" : ""}><span>${esc(v.name)}${v.active ? "" : "（停用）"}</span></label>`).join("") || `<span class="text-muted small">尚無廠商，請先至<a href="/admin/vendors">廠商</a>新增。</span>`}</div>
           <div class="form-text">可複選；僅選一家時，訂單將自動指定該廠商。</div></div>
+        <div class="col-12"><div class="form-label">使用的素材庫（${SET_KINDS[setKindOf(p.mode)].item}）</div><input type="hidden" name="has_sets" value="1">${setChips(sets, p.sets)}
+          <div class="form-text">可複選；素材庫於<a href="${SET_KINDS[setKindOf(p.mode)].path}">${p.mode === "beads" ? "串珠零件" : "貼圖"}</a>頁建立。${p.mode === "beads" ? "至少須選一個；素材庫未含繩子或扣頭時，沿用預設素材庫。" : "皆未勾選時，此商品不提供貼圖。"}</div></div>
       </div></div>
       <div class="ds-savebar"><button class="btn btn-primary" data-busy="儲存中…">儲存基本資料</button></div></form>
       ${p.mode === "custom" ? `<div class="ds-panel"><h3 class="ds-h3">範例圖</h3><link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}"><div class="d-flex flex-wrap gap-3 align-items-center"><span class="ds-line-img" style="width:140px;height:140px">${customSvg(p.config as CustomConfig, (p.config as CustomConfig).sample)}</span><div style="flex:1 1 14rem"><p class="small text-muted">未上傳封面圖時，購物頁面將顯示此圖。</p><div class="d-flex flex-wrap gap-2"><form method="post" action="/p/${esc(p.slug)}/design" target="_blank"><button class="btn btn-outline-secondary">試用設計</button></form><form method="post" action="/admin/products/${esc(p.id)}/sample"><button class="btn btn-outline-primary">採用最近一次試用的設計</button></form></div></div></div></div>` : ""}
@@ -642,8 +650,11 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const todo = p.mode === "custom" && form.active === "1" ? customProblems(p.config as CustomConfig) : [];
     const next = { name: str(form.name, 40) || p.name, slug, summary: str(form.summary, 60), description: str(form.description, 2000), base_price: int(form.base_price, 0, 1_000_000), sort: int(form.sort, -1000, 1000), active: form.active === "1" && !todo.length };
     const vendorIds = ([] as unknown[]).concat(form.vendors ?? []).map(String);
+    // 舊頁面沒有這個欄位時維持原設定，不當成「全部取消」
+    const picked = form.has_sets ? cleanSets(await listSets(app.db, setKindOf(p.mode)), form.sets) : p.sets;
+    const sets = picked.length || p.mode !== "beads" ? picked : [DEFAULT_SET];
     await app.db.tx(async (q) => {
-      await q("UPDATE ds_products SET name=$2, slug=$3, summary=$4, description=$5, base_price=$6, sort=$7, active=$8, cover_file=$9, updated_at=now() WHERE id=$1", [p.id, next.name, next.slug, next.summary, next.description, next.base_price, next.sort, next.active, cover]);
+      await q("UPDATE ds_products SET name=$2, slug=$3, summary=$4, description=$5, base_price=$6, sort=$7, active=$8, cover_file=$9, sets=$10, updated_at=now() WHERE id=$1", [p.id, next.name, next.slug, next.summary, next.description, next.base_price, next.sort, next.active, cover, sets]);
       await q("DELETE FROM ds_product_vendors WHERE product_id = $1", [p.id]);
       for (const v of vendorIds) await q("INSERT INTO ds_product_vendors (product_id, vendor_id) SELECT $1, id FROM ds_vendors WHERE id = $2", [p.id, v]);
     });
@@ -679,26 +690,35 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return c.redirect(`/admin/products/${id}?tab=variants&ok=${encodeURIComponent("已更新款式")}`, 303);
   });
 
+  mountSets(web, app);
+
   // ───────── 串珠零件 ─────────
   web.get("/admin/beads", async (c) => {
-    const parts = await listParts(app.db);
+    const every = await listParts(app.db);
+    const sets = await listSets(app.db, "bead");
     const id = c.req.query("id");
-    const cur = parts.find((p) => p.id === id) ?? null;
+    const cur = every.find((p) => p.id === id) ?? null;
+    const lib = libOf(sets, c.req.query("lib"), cur);
+    const set = sets.find((x) => x.id === lib);
+    const parts = every.filter((p) => p.sets.includes(lib));
+    const swatch = (p: { color: string | null }) => `<span class="ds-swatch" style="background:${esc(p.color ?? "#ddd")}"></span>`;
     const kind = cur?.kind ?? (c.req.query("kind") && PART_KINDS[c.req.query("kind")!] ? c.req.query("kind")! : "bead");
     const left = `${Object.entries(PART_KINDS)
       .map(([k, label]) => {
         const rows = parts.filter((p) => p.kind === k);
         return `<details class="ds-group" ${rows.some((r) => r.id === id) || (!id && k === "bead") ? "open" : ""}><summary>${label}（${rows.length}）</summary><div class="ds-list">${rows
           .map(
-            (p) => `<a class="ds-line ${p.id === id ? "on" : ""}" href="/admin/beads?id=${esc(p.id)}"${p.id === id ? ' aria-current="true"' : ""}><span class="ds-swatch" style="background:${esc(p.color ?? "#ddd")}"></span>
+            (p) => `<a class="ds-line ${p.id === id ? "on" : ""}" href="/admin/beads?id=${esc(p.id)}${libQ(lib)}"${p.id === id ? ' aria-current="true"' : ""}>${swatch(p)}
             <div class="flex-grow-1">${esc(p.name)}${p.glyph ? `「${esc(p.glyph)}」` : ""}<div class="small text-muted">${p.length_mm} mm・${money(p.price)}${p.stock !== null ? `・剩 ${p.stock}` : ""}</div></div>${p.active ? "" : badge("secondary", "停用")}</a>`,
           )
           .join("")}</div></details>`;
       })
       .join("")}`;
     const showForm = cur || c.req.query("new");
-    const right = showForm
-      ? `<form method="post" action="/admin/beads/${esc(cur?.id ?? "new")}" class="ds-panel vstack gap-2">
+    const right = !set
+      ? newSetForm("bead", every)
+      : showForm
+      ? `<form method="post" action="/admin/beads/${esc(cur?.id ?? "new")}" class="ds-panel vstack gap-2"><input type="hidden" name="lib" value="${esc(lib)}">
         <h2 class="ds-h2">${cur ? esc(cur.name) : "新增零件"}</h2>
         <div class="row g-2">
           <div class="col-md-6"><label class="form-label">種類</label><select class="form-select" name="kind">${Object.entries(PART_KINDS).map(([k, l]) => `<option value="${k}" ${kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -711,31 +731,36 @@ export function mountAdmin(web: Hono<any>, app: App) {
           <div class="col-md-4"><label class="form-label">排序</label><input class="form-control" type="number" name="sort" value="${cur?.sort ?? 0}"></div>
           <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="printable" value="1" ${cur?.printable ? "checked" : ""}> 吊牌可放置買家圖片（須印刷）</label></div>
           <div class="col-md-6"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur ? (cur.active ? "checked" : "") : "checked"}> 開放選擇</label></div>
+          <div class="col-12"><div class="form-label">所屬素材庫</div>${setChips(sets, cur?.sets ?? [lib])}<div class="form-text">可複選；未勾選時歸入預設素材庫。</div></div>
         </div><div class="ds-savebar"><button class="btn btn-primary">${cur ? "儲存零件" : "新增零件"}</button></div></form>
-        ${cur ? "" : `<form method="post" action="/admin/beads/letters" class="ds-panel vstack gap-2"><h2 class="ds-h2">批次建立字母珠</h2>
+        ${cur ? "" : `<form method="post" action="/admin/beads/letters" class="ds-panel vstack gap-2"><input type="hidden" name="lib" value="${esc(lib)}"><h2 class="ds-h2">批次建立字母珠</h2>
           <div class="row g-2"><div class="col-md-6"><label class="form-label" for="lt-chars">字母</label><input class="form-control" id="lt-chars" name="chars" value="ABCDEFGHIJKLMNOPQRSTUVWXYZ" maxlength="60"></div>
           <div class="col-md-3"><label class="form-label" for="lt-len">長度（mm）</label><input class="form-control" id="lt-len" type="number" step="0.1" name="length_mm" value="7"></div><div class="col-md-3"><label class="form-label" for="lt-price">價格（元）</label><input class="form-control" id="lt-price" type="number" name="price" value="10"></div></div>
           <div class="form-text mt-0">已存在的字母將略過。</div><div><button class="btn btn-outline-primary">批次建立</button></div></form>`}`
-      : `<div class="ds-empty">請由左側選擇零件，或由右上方新增。</div>`;
-    return adminPage(c, { title: "串珠零件", crumbs: [{ label: "串珠零件" }], flash: c.req.query("ok") ?? null, body: pageHead("串珠零件", { sub: `共 ${parts.length} 項，所有串珠商品共用。`, actions: `<a class="btn ${showForm ? "btn-outline-primary" : "btn-primary"}" href="/admin/beads?new=1">新增零件</a>` }) + split(left, right) });
+      : `${await setPanels(app, "bead", set, every, swatch)}`;
+    return adminPage(c, { title: "串珠零件", crumbs: [{ label: "串珠零件" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("串珠零件", { sub: `串珠商品的珠子、繩子與扣頭；共 ${every.length} 項。`, actions: `<a class="btn ${showForm ? "btn-outline-primary" : "btn-primary"}" href="/admin/beads?new=1${libQ(set ? lib : DEFAULT_SET)}">新增零件</a>` }) + setBar("bead", sets, lib, every) + (set ? split(left, right) : right) });
   });
 
   web.post("/admin/beads/letters", async (c) => {
     const form = await c.req.parseBody();
     const chars = Array.from(new Set(Array.from(str(form.chars, 60).toUpperCase()).filter((x) => x.trim())));
-    const have = new Set((await app.db.query("SELECT upper(glyph) AS g FROM ds_bead_parts WHERE kind = 'letter'")).rows.map((r) => r.g));
+    const lib = cleanSets(await listSets(app.db, "bead"), form.lib)[0] ?? DEFAULT_SET;
+    const have = new Set((await app.db.query("SELECT upper(glyph) AS g FROM ds_bead_parts WHERE kind = 'letter' AND $1 = ANY(sets)", [lib])).rows.map((r) => r.g));
     let n = 0;
     for (const ch of chars) {
       if (have.has(ch)) continue;
-      await app.db.query("INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, sort) VALUES ($1,'letter',$2,$3,$4,$5,'#f5f5f0',$6)", [newId(6), `字母 ${ch}`, Number(form.length_mm) || 7, int(form.price, 0, 100000), ch, n++]);
+      await app.db.query("INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, sort, sets) VALUES ($1,'letter',$2,$3,$4,$5,'#f5f5f0',$6,$7)", [newId(6), `字母 ${ch}`, Number(form.length_mm) || 7, int(form.price, 0, 100000), ch, n++, [lib]]);
     }
     await app.audit.record({ actor, action: "建立字母珠", entity: { type: "part" }, summary: `新增 ${n} 顆` });
-    return c.redirect(`/admin/beads?kind=letter&ok=${encodeURIComponent(`已新增 ${n} 種字母珠`)}`, 303);
+    return c.redirect(`/admin/beads?kind=letter${libQ(lib)}&ok=${encodeURIComponent(`已新增 ${n} 種字母珠`)}`, 303);
   });
 
   web.post("/admin/beads/:id", async (c) => {
     const id = c.req.param("id");
-    const form = await c.req.parseBody();
+    const form = await c.req.parseBody({ all: true });
+    const sets = await listSets(app.db, "bead");
+    const lib = cleanSets(sets, form.lib)[0] ?? DEFAULT_SET;
+    const mine = cleanSets(sets, form.sets);
     if (form.op === "off") {
       await app.db.query("UPDATE ds_bead_parts SET active = false WHERE id = $1", [id]);
       await app.audit.record({ actor, action: "停用串珠零件", entity: { type: "part", id } });
@@ -753,51 +778,61 @@ export function mountAdmin(web: Hono<any>, app: App) {
       stock: optInt(form.stock),
       active: form.active === "1",
       sort: int(form.sort, -1000, 1000),
+      sets: mine.length ? mine : [DEFAULT_SET],
     };
     const pid = id === "new" ? newId(6) : id;
     const before = id === "new" ? undefined : (await app.db.query("SELECT * FROM ds_bead_parts WHERE id = $1", [id])).rows[0];
     await app.db.query(
-      `INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, printable, stock, active, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-       ON CONFLICT (id) DO UPDATE SET kind=EXCLUDED.kind, name=EXCLUDED.name, length_mm=EXCLUDED.length_mm, price=EXCLUDED.price, glyph=EXCLUDED.glyph, color=EXCLUDED.color, printable=EXCLUDED.printable, stock=EXCLUDED.stock, active=EXCLUDED.active, sort=EXCLUDED.sort`,
-      [pid, v.kind, v.name, v.length_mm, v.price, v.glyph, v.color, v.printable, v.stock, v.active, v.sort],
+      `INSERT INTO ds_bead_parts (id, kind, name, length_mm, price, glyph, color, printable, stock, active, sort, sets) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       ON CONFLICT (id) DO UPDATE SET kind=EXCLUDED.kind, name=EXCLUDED.name, length_mm=EXCLUDED.length_mm, price=EXCLUDED.price, glyph=EXCLUDED.glyph, color=EXCLUDED.color, printable=EXCLUDED.printable, stock=EXCLUDED.stock, active=EXCLUDED.active, sort=EXCLUDED.sort, sets=EXCLUDED.sets`,
+      [pid, v.kind, v.name, v.length_mm, v.price, v.glyph, v.color, v.printable, v.stock, v.active, v.sort, v.sets],
     );
     await app.audit.record({ actor, action: id === "new" ? "新增串珠零件" : "修改串珠零件", entity: { type: "part", id: pid, label: v.name }, before, after: v });
-    return c.redirect(`/admin/beads?id=${pid}&ok=${encodeURIComponent("已儲存")}`, 303);
+    return c.redirect(`/admin/beads?id=${pid}${v.sets.includes(lib) ? libQ(lib) : ""}&ok=${encodeURIComponent("已儲存")}`, 303);
   });
 
   // ───────── 貼圖 ─────────
   web.get("/admin/stickers", async (c) => {
-    const all = await listStickers(app.db);
+    const every = await listStickers(app.db);
+    const sets = await listSets(app.db, "sticker");
     const id = c.req.query("id");
-    const cur = all.find((x) => x.id === id) ?? null;
-    const cats = [...new Set(all.map((x) => x.category).filter(Boolean))];
+    const cur = every.find((x) => x.id === id) ?? null;
+    const lib = libOf(sets, c.req.query("lib"), cur);
+    const set = sets.find((x) => x.id === lib);
+    const all = every.filter((x) => x.sets.includes(lib));
+    const thumb = (x: { file_id: string }) => `<img class="ds-stk-thumb" src="/files/${esc(x.file_id)}" alt="" loading="lazy">`;
+    const cats = [...new Set(every.map((x) => x.category).filter(Boolean))];
     const groups = [...new Set(all.map((x) => x.category))];
     const left = `${
       groups
         .map((g) => {
           const rows = all.filter((x) => x.category === g);
           return `<details class="ds-group" open><summary>${esc(g || "未分類")}（${rows.length}）</summary><div class="ds-list">${rows
-            .map((x) => `<a class="ds-line ${x.id === id ? "on" : ""}" href="/admin/stickers?id=${esc(x.id)}"${x.id === id ? ' aria-current="true"' : ""}><img class="ds-stk-thumb" src="/files/${esc(x.file_id)}" alt="" loading="lazy"><div class="flex-grow-1">${esc(x.name)}</div>${x.active ? "" : badge("secondary", "下架")}</a>`)
+            .map((x) => `<a class="ds-line ${x.id === id ? "on" : ""}" href="/admin/stickers?id=${esc(x.id)}${libQ(lib)}"${x.id === id ? ' aria-current="true"' : ""}>${thumb(x)}<div class="flex-grow-1">${esc(x.name)}</div>${x.active ? "" : badge("secondary", "下架")}</a>`)
             .join("")}</div></details>`;
         })
-        .join("") || `<div class="ds-empty">尚無貼圖。</div>`
+        .join("") || `<div class="ds-empty">此素材庫尚無貼圖。</div>`
     }`;
     const catList = `<datalist id="stk-cats">${cats.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>`;
-    const right = cur
-      ? `<form method="post" action="/admin/stickers/${esc(cur.id)}" class="ds-panel vstack gap-2"><h2 class="ds-h2">${esc(cur.name)}</h2>
+    const right = !set
+      ? newSetForm("sticker", every)
+      : cur
+      ? `<form method="post" action="/admin/stickers/${esc(cur.id)}" class="ds-panel vstack gap-2"><input type="hidden" name="lib" value="${esc(lib)}"><h2 class="ds-h2">${esc(cur.name)}</h2>
         <img class="ds-stk-thumb" style="width:160px;height:160px" src="/files/${esc(cur.file_id)}" alt="">
         <div class="row g-2"><div class="col-md-6"><label class="form-label">名稱</label><input class="form-control" name="name" value="${esc(cur.name)}" required maxlength="30"></div>
           <div class="col-md-4"><label class="form-label">分類</label><input class="form-control" name="category" value="${esc(cur.category)}" maxlength="20" list="stk-cats"></div>
           <div class="col-md-2"><label class="form-label">排序</label><input class="form-control" type="number" name="sort" value="${cur.sort}"></div>
-          <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur.active ? "checked" : ""}> 開放買家選擇</label></div></div>${catList}
+          <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur.active ? "checked" : ""}> 開放買家選擇</label></div>
+          <div class="col-12"><div class="form-label">所屬素材庫</div>${setChips(sets, cur.sets)}<div class="form-text">可複選；未勾選時歸入預設素材庫。</div></div></div>${catList}
         <div class="ds-savebar"><button class="btn btn-primary" name="op" value="save">儲存貼圖</button> <button class="btn btn-outline-danger" name="op" value="delete" data-ask="確定要刪除貼圖「${esc(cur.name)}」嗎？已使用此貼圖的設計與訂單不受影響。" data-ask-ok="刪除貼圖">刪除貼圖</button></div></form>`
-      : `<form method="post" action="/admin/stickers/upload" enctype="multipart/form-data" class="ds-panel vstack gap-2"><h2 class="ds-h2">上傳貼圖</h2>
+      : `<form method="post" action="/admin/stickers/upload" enctype="multipart/form-data" class="ds-panel vstack gap-2"><input type="hidden" name="lib" value="${esc(lib)}"><h2 class="ds-h2">上傳貼圖至「${esc(set.name)}」</h2>
         <p class="ds-sub">可一次選擇多張；建議使用透明背景的 PNG。名稱預設為檔名，上傳後可修改。單次上傳合計約 4 MB 以內。</p>
         <div class="row g-2"><div class="col-md-8"><label class="form-label">圖片</label><input class="form-control" type="file" name="files" accept="image/png,image/webp,image/jpeg" multiple required></div>
           <div class="col-md-4"><label class="form-label">分類</label><input class="form-control" name="category" maxlength="20" list="stk-cats" placeholder="例如：動物"></div></div>${catList}
         <div><button class="btn btn-primary" data-busy="上傳中…">上傳貼圖</button></div></form>
-        ${all.length ? "" : `<form method="post" action="/admin/stickers/sample" class="mt-3"><button class="btn btn-outline-primary">建立範例貼圖</button></form>`}`;
-    return adminPage(c, { title: "貼圖", crumbs: [{ label: "貼圖" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("貼圖", { sub: `共 ${all.length} 張，買家可於設計帆布袋時選用。`, actions: cur ? `<a class="btn btn-outline-primary" href="/admin/stickers">上傳貼圖</a>` : "" }) + split(left, right) });
+        ${every.length ? "" : `<form method="post" action="/admin/stickers/sample" class="mt-3"><button class="btn btn-outline-primary">建立範例貼圖</button></form>`}
+        ${await setPanels(app, "sticker", set, every, thumb)}`;
+    return adminPage(c, { title: "貼圖", crumbs: [{ label: "貼圖" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("貼圖", { sub: `買家設計圖片類商品時可選用；共 ${every.length} 張。`, actions: cur ? `<a class="btn btn-outline-primary" href="/admin/stickers${lib === DEFAULT_SET ? "" : `?lib=${esc(lib)}`}">上傳貼圖</a>` : "" }) + setBar("sticker", sets, lib, every) + (set ? split(left, right) : right) });
   });
 
   web.post("/admin/stickers/sample", async (c) => {
@@ -809,7 +844,8 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const form = await c.req.parseBody({ all: true });
     const files = ([] as unknown[]).concat(form.files ?? []).filter((f) => f && typeof f !== "string" && (f as File).size);
     const category = str(form.category, 20);
-    if (!files.length) return c.redirect(`/admin/stickers?e=${encodeURIComponent("請選擇圖片。")}`, 303);
+    const lib = cleanSets(await listSets(app.db, "sticker"), form.lib)[0] ?? DEFAULT_SET;
+    if (!files.length) return c.redirect(`/admin/stickers?${libQ(lib).slice(1)}&e=${encodeURIComponent("請選擇圖片。")}`, 303);
     let ok = 0;
     const failed: string[] = [];
     for (const f of files.slice(0, 30)) {
@@ -819,7 +855,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
         if (!fileId) continue;
         const name = str(String(file.name ?? "").replace(/\.[A-Za-z0-9]+$/, ""), 30) || "貼圖";
         const id = newId(6);
-        await app.db.query("INSERT INTO ds_stickers (id, name, category, file_id) VALUES ($1,$2,$3,$4)", [id, name, category, fileId]);
+        await app.db.query("INSERT INTO ds_stickers (id, name, category, file_id, sets) VALUES ($1,$2,$3,$4,$5)", [id, name, category, fileId, [lib]]);
         await app.audit.record({ actor, action: "上傳貼圖", entity: { type: "sticker", id, label: name }, after: { name, category } });
         ok++;
       } catch (e: any) {
@@ -827,24 +863,27 @@ export function mountAdmin(web: Hono<any>, app: App) {
       }
     }
     const q = failed.length ? `e=${encodeURIComponent(`已上傳 ${ok} 張；下列檔案未成功：${failed.join("；")}`)}` : `ok=${encodeURIComponent(`已上傳 ${ok} 張貼圖`)}`;
-    return c.redirect(`/admin/stickers?${q}`, 303);
+    return c.redirect(`/admin/stickers?${q}${libQ(lib)}`, 303);
   });
 
   web.post("/admin/stickers/:id", async (c) => {
     const id = c.req.param("id");
-    const form = await c.req.parseBody();
-    const before = (await app.db.query("SELECT name, category, active, sort FROM ds_stickers WHERE id = $1", [id])).rows[0];
+    const form = await c.req.parseBody({ all: true });
+    const sets = await listSets(app.db, "sticker");
+    const lib = cleanSets(sets, form.lib)[0] ?? DEFAULT_SET;
+    const mine = cleanSets(sets, form.sets);
+    const before = (await app.db.query("SELECT name, category, active, sort, sets FROM ds_stickers WHERE id = $1", [id])).rows[0];
     if (!before) return c.notFound();
     if (form.op === "delete") {
       // 只刪貼圖清單；圖檔留著，已經用到這張貼圖的設計和訂單照樣印得出來
       await app.db.query("DELETE FROM ds_stickers WHERE id = $1", [id]);
       await app.audit.record({ actor, action: "刪除貼圖", entity: { type: "sticker", id, label: before.name }, before });
-      return c.redirect(`/admin/stickers?ok=${encodeURIComponent("已刪除")}`, 303);
+      return c.redirect(`/admin/stickers?ok=${encodeURIComponent("已刪除")}${libQ(lib)}`, 303);
     }
-    const next = { name: str(form.name, 30) || before.name, category: str(form.category, 20), active: form.active === "1", sort: int(form.sort, -1000, 1000) };
-    await app.db.query("UPDATE ds_stickers SET name=$2, category=$3, active=$4, sort=$5 WHERE id=$1", [id, next.name, next.category, next.active, next.sort]);
+    const next = { name: str(form.name, 30) || before.name, category: str(form.category, 20), active: form.active === "1", sort: int(form.sort, -1000, 1000), sets: mine.length ? mine : [DEFAULT_SET] };
+    await app.db.query("UPDATE ds_stickers SET name=$2, category=$3, active=$4, sort=$5, sets=$6 WHERE id=$1", [id, next.name, next.category, next.active, next.sort, next.sets]);
     await app.audit.record({ actor, action: "修改貼圖", entity: { type: "sticker", id, label: next.name }, before, after: next });
-    return c.redirect(`/admin/stickers?id=${id}&ok=${encodeURIComponent("已儲存")}`, 303);
+    return c.redirect(`/admin/stickers?id=${id}${next.sets.includes(lib) ? libQ(lib) : ""}&ok=${encodeURIComponent("已儲存")}`, 303);
   });
 
   // ───────── 廠商 ─────────

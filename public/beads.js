@@ -179,7 +179,7 @@ window.__dsMountBeads = () => {
     e.preventDefault();
     const v = e.target.querySelector("input").value.trim();
     if (!v) return;
-    const j = await (await fetch(`/api/letters?text=${encodeURIComponent(v)}`)).json();
+    const j = await (await fetch(`/api/letters?text=${encodeURIComponent(v)}&design=${encodeURIComponent(boot.designId || "")}`)).json();
     msg = j.missing.length ? `下列字母尚無對應的珠子：${j.missing.join("、")}` : "";
     if (j.beadIds.length) insert(j.beadIds);
     else sh.side();
