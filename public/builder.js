@@ -89,10 +89,13 @@ function blockForm(p, b) {
   const L = S.lib, cfg = p.cfg, onOff = (list, key, item) => `<div class="pt-chips">${list.map(item).join("")}</div>`;
   const colorPick = () => `<div class="form-label mt-3">可選顏色（已選 ${b.colors.length}）</div><div class="pt-chips">${L.colors.filter((c) => c.active || b.colors.includes(c.id)).map((c) => chk("colors", b.colors.includes(c.id), `<span class="pt-dot me-1" style="background:${c.hex}"></span>${esc(c.name)}${c.price ? `（+${c.price}）` : ""}`, c.id)).join("")}</div><div class="form-text">顏色的名稱與加價於<a href="${E.libHref}">材料庫</a>統一管理。</div>`;
   const pos = fixedPos(b) ? `<p class="form-text">位置與尺寸依原稿（${r1(b.box.w)} × ${r1(b.box.h)} mm）；如須調整，請修改原稿後重新上傳，設定會保留。</p>` : b.box ? `<details class="mb-3" data-bdpos="1" ${S.bdPos === false ? "" : "open"}><summary class="fw-semibold">尺寸與位置（mm）</summary><div class="row g-2 mt-1">${num("w", "寬", r1(b.box.w), 'step="0.5" min="2"')}${num("h", "高", r1(b.box.h), 'step="0.5" min="2"')}${num("x", "距左", r1(b.box.x), 'step="0.5"')}${num("y", "距上", r1(b.box.y), 'step="0.5"')}</div>${b.type === "swap" ? `<div class="pt-chips mt-2">${chk("ratio", !b.stretch, "鎖定圖片比例")}</div>` : ""}<div class="form-text">亦可直接於左側圖上拖曳；右下角圓點可調整大小。${b.type === "swap" ? "所有選項的圖片使用同一尺寸；取消「鎖定圖片比例」後，寬與高可分別設定，圖片將隨之拉伸。" : ""}</div></details>` : "";
+  // 一起換色：兩隻袖子只讓買家選一次；隨時可改回單獨選色
+  const mates = cfg.blocks.filter((x) => x.type === "color" && x !== b && !B.leadOf(cfg, x));
+  const follow = () => mates.length ? `<label class="form-label" for="bk-with">換色方式</label><select class="form-select" id="bk-with" data-bk="with"><option value="">單獨選色</option>${mates.map((x) => `<option value="${esc(x.id)}" ${B.leadOf(cfg, b) === x ? "selected" : ""}>和「${esc(x.name)}」一起換色</option>`).join("")}</select>` : "";
   const rows = (img) => `<div class="vstack gap-2 mt-2">${b.opts.map((x, i) => `<div class="pt-bd-opt">${img ? `<div class="pt-bd-thumb">${x.img ? `<img src="${files.get(x.img.id)}" alt="">` : "無圖"}</div>` : ""}<input class="form-control" data-bk="opt:${i}:name" value="${esc(x.name)}" aria-label="選項名稱"><div class="input-group"><span class="input-group-text">加價</span><input class="form-control" type="number" min="0" data-bk="opt:${i}:price" value="${x.price}" aria-label="${esc(x.name)}加價"></div><div class="d-flex gap-1">${img ? upl(`optimg:${i}`, "換圖") : ""}<button class="btn btn-sm btn-outline-danger" data-bdact="optdel:${i}">刪除</button></div></div>`).join("") || `<div class="small text-muted">尚無選項。</div>`}</div>`;
   const parts = {
     layer: () => "",
-    color: () => b.src ? colorPick() : `<div class="form-label">變色範圍</div><div class="pt-chips"><label class="pt-chip-in"><input type="radio" name="bd-where" data-bk="whole" value="1" ${b.img ? "" : "checked"}><span>整張底圖</span></label></div>
+    color: () => b.src ? follow() + (B.leadOf(cfg, b) ? "" : colorPick()) : `<div class="form-label">變色範圍</div><div class="pt-chips"><label class="pt-chip-in"><input type="radio" name="bd-where" data-bk="whole" value="1" ${b.img ? "" : "checked"}><span>整張底圖</span></label></div>
       <div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-sm ${b.img ? "btn-outline-primary" : "btn-primary"}" data-bdact="auto">僅商品變色</button><button class="btn btn-sm btn-outline-primary" data-bdact="region">${b.pts ? "調整圈選範圍" : "圈選部位"}</button><button class="btn btn-sm btn-outline-primary" data-bdact="cut">手動去除背景</button>${upl("part", b.img ? "更換部位圖" : "上傳部位圖")}</div>
       <div class="form-text">${b.img ? "目前僅此部位變色。" : "目前整張底圖變色。"}「僅商品變色」：自動排除單純的背景；「圈選部位」：沿著邊緣點選，圈出要變色的範圍。淺色、灰階的部位效果最佳。</div>${colorPick()}`,
     swap: () => `<div class="form-label">選項與圖片</div>${rows(true)}<div class="mt-2">${upl("opts", "新增選項（可一次選擇多張圖片）", "btn-outline-primary", true)}</div><div class="form-text">建議使用背景透明、大小一致的圖片；選項名稱預設為檔名。</div>`,
@@ -119,7 +122,7 @@ const BD_ICON = Object.fromEntries(Object.entries({
 function blockList(p, cur, bad) {
   const items = p.cfg.blocks.map((b) => {
     const mark = `「${b.name}」`, todo = bad.find((x) => x.startsWith(mark))?.slice(mark.length), t = B.TYPES[b.type].name;
-    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : b.name !== t && t, b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
+    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : B.leadOf(p.cfg, b) ? `和「${B.leadOf(p.cfg, b).name}」一起換色` : b.name !== t && t, b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
   });
   return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, cur ? `<div id="bd-form">${blockForm(p, cur)}</div>` : "", { title: "積木", eye: false, edit: "編輯細項", note: "由上而下為買家的操作順序；排在下方的積木，畫面上疊在較上層。" }) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
 }
@@ -128,10 +131,10 @@ const bindBlocks = () => {
   const el = $("#bd-blocks");
   if (!el || el._bound) return;
   el._bound = true; bdBind?.abort(); bdBind = new AbortController();
-  const pick = (id) => { S.bdSel = S.bdSel === id ? null : id; bdRefresh(); };
+  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); S.bdSel = S.bdSel === id ? null : id; bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); }); };
   window.DSLayers.bind(el, {
     select: pick, edit: pick,
-    async remove(id) { const p = customOf(), l = p.cfg.blocks, i = l.findIndex((x) => x.id === id); if (!(await ask(`確定要刪除積木「${l[i].name}」嗎？刪除後無法復原。`, "刪除積木", true))) return; l.splice(i, 1); if (S.bdSel === id) S.bdSel = null; settle(p); bdRefresh(); },
+    async remove(id) { const p = customOf(), l = p.cfg.blocks, i = l.findIndex((x) => x.id === id); if (!(await ask(`確定要刪除積木「${l[i].name}」嗎？刪除後無法復原。`, "刪除積木", true))) return; l.splice(i, 1); for (const x of l) if (x.with === id) delete x.with; if (S.bdSel === id) S.bdSel = null; settle(p); bdRefresh(); },
     order(_k, ids) { const p = customOf(); p.cfg.blocks.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); settle(p); bdRefresh(); },
   }, { signal: bdBind.signal });
 };
@@ -165,6 +168,13 @@ async function importSvg(p) {
   const v = S.svg, c = p.cfg, D = window.DSSvg, H = r1((v.w * v.s.h) / v.s.w), first = v.rows.findIndex((x) => x.use !== "layer");
   if (first < 0) throw new Error("請至少將一個圖層設為「變色」、「圖文區」或「刻字」。");
   // 最底下連續的固定圖層合成底圖；其餘依原本的上下順序成為積木
+  // 以編號命名、彼此不重疊的部位，依編號由小到大排；有重疊就維持原稿的上下順序
+  const no = (x) => (v.ruled && x.use === "color" && /^\d+$/.test(v.s.layers[x.i]?.name || "") ? Number(v.s.layers[x.i].name) : 0), at = v.rows.map((x, i) => (no(x) ? i : -1)).filter((i) => i >= 0);
+  if (at.length > 1 && at.at(-1) - at[0] === at.length - 1) {
+    const area = async (ids) => { const q = await D.draw(v.s, ids); return q ? q.fill * q.box.w * q.box.h : 0; }, l = at.map((i) => v.rows[i]);
+    let sum = 0; for (const x of l) sum += await area([x.i]);
+    if (await area(l.map((x) => x.i)) > sum * 0.985) l.sort((x, y) => no(x) - no(y)).forEach((x, k) => (v.rows[at[k]] = x));
+  }
   const base = await D.draw(v.s, v.rows.slice(0, first).map((x) => x.i), false), img = await putImage(await D.blob(base.canvas), 1600);
   const next = { ...c, widthMm: v.w, heightMm: H }, groups = [];
   for (const x of v.rows.slice(first)) {
@@ -210,7 +220,7 @@ function builderBody(p) {
       <div id="bd-blocks">${blockList(p, cur, bad)}</div></div></div>`;
 }
 /** 重畫右側：捲動位置與輸入中的欄位不變；正在點按時等放開再畫，否則按鈕被換掉、第一下沒反應 */
-let bdPress = false, bdWait = false;
+let bdPress = false, bdWait = false, bdAfter = null;
 document.addEventListener("mousedown", () => (bdPress = true), true);
 addEventListener("mouseup", () => setTimeout(() => { bdPress = false; if (bdWait) bdDraw(); }), true);
 const bdDraw = () => {
@@ -219,8 +229,9 @@ const bdDraw = () => {
   const y = scrollY, el = document.activeElement, at = el?.id ? `#${CSS.escape(el.id)}` : el?.dataset?.bk ? `[data-bk="${el.dataset.bk}"]${["checkbox", "radio"].includes(el.type) ? `[value="${CSS.escape(el.value)}"]` : ""}` : "";
   E.draw(); window.scrollTo(0, y);
   if (at) $(at)?.focus({ preventScroll: true });
+  bdAfter?.(); bdAfter = null;
 };
-const bdRefresh = () => { if (bdWait) return; bdWait = true; setTimeout(() => { if (bdWait && !bdPress) bdDraw(); }); };
+const bdRefresh = (after) => { if (after) bdAfter = after; if (bdWait) return; bdWait = true; setTimeout(() => { if (bdWait && !bdPress) bdDraw(); }); };
 
 // ───────── 操作 ─────────
 const newBlock = (type, c) => B.newBlock(type, c, nid, S.lib);
@@ -291,6 +302,7 @@ document.addEventListener("change", async (e) => {
     if (other && b.type === "swap" && !b.stretch) b.box[other] = Math.max(2, r1((b.box[other] * v) / b.box[key]));
     b.box[key] = v;
   }
+  else if (key === "with") { b.with = el.value || undefined; if (b.with) for (const x of c.blocks) if (x.with === b.id) x.with = b.with; }
   else if (key === "whole") { b.img = null; b.pts = null; b.box = undefined; }
   else if (key === "snap") b.snap = el.value ? [] : null;
   else if (key === "shape") b.shape = el.value;

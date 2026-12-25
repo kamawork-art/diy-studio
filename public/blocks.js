@@ -20,12 +20,12 @@
   const partsOf = (cfg, b) => b.parts.map((id) => find(cfg.lib.parts, id)).filter(Boolean);
   /** 這塊積木目前能選的選項（停用的不列） */
   const optsOf = (cfg, b) => live(b.type === "color" ? colorsOf(cfg, b) : b.opts);
-  const pickOf = (cfg, b, doc) => (b.type === "color" ? colorsOf(cfg, b) : b.opts).find((x) => x.id === doc.pick[b.id]) || optsOf(cfg, b)[0];
+  /** 「和某部位一起換色」：回傳被跟隨的那一塊；沒有跟隨就是 undefined。跟隨的部位不另外列給買家，也不另外計價 */
+  const leadOf = (cfg, b) => (b.type === "color" && b.with ? cfg.blocks.find((x) => x.id === b.with && x !== b && x.type === "color" && !x.with) : undefined);
+  const pickOf = (cfg, b, doc) => leadOf(cfg, b) ? pickOf(cfg, leadOf(cfg, b), doc) : (b.type === "color" ? colorsOf(cfg, b) : b.opts).find((x) => x.id === doc.pick[b.id]) || optsOf(cfg, b)[0];
   const wide = (ch) => (/[^\x00-\xff]/.test(ch) ? 1 : /[MW@]/.test(ch) ? 0.95 : /[A-Z]/.test(ch) ? 0.74 : /[ijl.,'! ]/.test(ch) ? 0.34 : 0.62);
   const textW = (t) => Math.max(0.6, [...t].reduce((n, c) => n + wide(c), 0)); // 以字高為 1 的概略寬度
   const fontOf = (id) => (window.DSDraw ? window.DSDraw.fontCss(id) : "sans-serif");
-  // 以編號命名的部位（部位 1、2、3）給買家看時依編號排；畫面上下順序不變
-  const byNo = (l) => { const n = (b) => Number(/^部位 (\d+)$/.exec(b.name)?.[1] || 0), q = l.filter(n).sort((x, y) => n(x) - n(y)); return l.map((b) => (n(b) ? q.shift() : b)); };
   const itemsIn = (doc, b) => doc.items.filter((i) => i.b === b.id);
   /** 圖片縮小顯示時的長寬（mm） */
   const dim = (i) => (i.t !== undefined ? { w: i.mm * textW(i.t), h: i.mm * 1.15 } : i.img ? { w: i.w >= i.h ? i.mm : (i.mm * i.w) / i.h, h: i.w >= i.h ? (i.mm * i.h) / i.w : i.mm } : { w: i.mm, h: i.mm });
@@ -92,7 +92,7 @@
     doc = K.shown(doc);
     const issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     for (const b of cfg.blocks) {
-      if (b.type === "layer") continue;
+      if (b.type === "layer" || leadOf(cfg, b)) continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) unit += x.price || 0; continue; }
       if (b.type === "engrave") { const t = doc.text[b.id]?.t || ""; if (t) unit += b.price || 0; else if (b.required) err(`「${b.name}」尚未輸入文字。`, "empty"); if ([...t].length > b.max) err(`「${b.name}」最多 ${b.max} 個字。`); continue; }
       const list = itemsIn(doc, b);
@@ -110,8 +110,8 @@
     doc = K.shown(doc);
     const rows = [], notes = [`商品實際尺寸 ${f1(cfg.widthMm)} × ${f1(cfg.heightMm)} mm；以下位置由該區左上角起算。`], n = new Map();
     for (const b of cfg.blocks) {
-      if (b.type === "layer") continue;
-      if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) rows.push([`${b.name}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
+      if (b.type === "layer" || leadOf(cfg, b)) continue;
+      if (isPick(b)) { const x = pickOf(cfg, b, doc), names = [b.name, ...cfg.blocks.filter((q) => leadOf(cfg, q) === b).map((q) => q.name)]; if (x) rows.push([`${names.join("、")}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
       const at = `區域 ${f1(b.box.w)} × ${f1(b.box.h)} mm，距商品左 ${f1(b.box.x)}、上 ${f1(b.box.y)} mm`;
       if (b.type === "engrave") { const v = doc.text[b.id]; notes.push(v?.t ? `${b.name}：${v.t}（字型 ${K.fontName?.(v.font || b.fonts[0]) || v.font || b.fonts[0]}、${find(cfg.lib.colors, v.c)?.name || colorsOf(cfg, b)[0]?.name || "原色"}；${at}）` : `${b.name}：未輸入`); continue; }
       const list = itemsIn(doc, b);
@@ -130,7 +130,7 @@
     if (cfg.blocks.filter((b) => b.type === "color" && !b.img).length > 1) out.push("僅能有一個「變色」套用於整張底圖。");
     for (const b of cfg.blocks) {
       const t = `「${b.name}」`;
-      if (isPick(b) && !optsOf(cfg, b).length) out.push(`${t}尚未設定可選的項目。`);
+      if (isPick(b) && !leadOf(cfg, b) && !optsOf(cfg, b).length) out.push(`${t}尚未設定可選的項目。`);
       if (b.type === "swap" && live(b.opts).some((x) => !x.img)) out.push(`${t}有選項尚未上傳圖片。`);
       if (b.type === "engrave" && !b.fonts.length) out.push(`${t}尚未選擇字型。`);
       if (b.type === "art" && !b.photo && !b.words && !b.stickers) out.push(`${t}照片、文字、貼圖至少須開放一項。`);
@@ -239,7 +239,7 @@
     const keep = (id) => { const n = FID.test(id) && !seen.has(id) ? id : x.id("b"); seen.add(n); return n; }, idOf = x.newId || keep, img = x.img || sameImg;
     const color = x.color || ((id) => (find(lib.colors, id) ? id : null)), part = x.part || ((id) => (find(lib.parts, id) ? id : null));
     const uniq = (l, f, n = 200) => [...new Set((Array.isArray(l) ? l : []).slice(0, n).map(f).filter(Boolean))];
-    const blocks = [];
+    const blocks = [], made = new Map(), withs = [];
     for (const b of (Array.isArray(raw?.blocks) ? raw.blocks : []).slice(0, 60)) {
       if (!b || !Object.hasOwn(TYPES, b.type)) continue;
       const n = { ...newBlock(b.type, { widthMm: W, heightMm: H }, x.id, lib), id: idOf(b.id), name: words(b.name, 12).trim() || TYPES[b.type].name };
@@ -258,8 +258,13 @@
       if ("ph" in n) n.ph = words(b.ph, 20);
       if ("shape" in n) n.shape = ["rect", "rounded", "circle"].includes(b.shape) ? b.shape : "rect";
       if ("snap" in n) n.snap = Array.isArray(b.snap) ? b.snap.slice(0, 60).map((s) => ({ x: lim(s?.x, 0, 6000), y: lim(s?.y, 0, 6000) })) : null;
+      made.set(b.id, n);
+      if (n.type === "color" && b.with) withs.push([n, b.with]);
       blocks.push(n);
     }
+    // 一起換色：只能跟隨另一塊「沒有跟隨別人」的變色
+    const following = new Set(withs.map(([n]) => n));
+    for (const [n, id] of withs) { const to = made.get(id); if (to?.type === "color" && to !== n && !following.has(to)) n.with = to.id; }
     return { widthMm: W, heightMm: H, img: img(raw?.img), blocks };
   }
   /** 設計稿不可信任：依商品設定逐項檢查；不屬於這個商品的內容一律略過。算價與必填仍由 price() 處理 */
@@ -287,7 +292,7 @@
   /** 選到的項目後來被停用：不能下單，要重新選 */
   function retired(cfg, doc) {
     const out = [];
-    for (const b of cfg.blocks) { if (isPick(b) && pickOf(cfg, b, doc)?.active === false) out.push(b.name); if (b.type === "place" && itemsIn(K.shown(doc), b).some((i) => i.part && find(cfg.lib.parts, i.part)?.active === false)) out.push(b.name); }
+    for (const b of cfg.blocks) { if (isPick(b) && !leadOf(cfg, b) && pickOf(cfg, b, doc)?.active === false) out.push(b.name); if (b.type === "place" && itemsIn(K.shown(doc), b).some((i) => i.part && find(cfg.lib.parts, i.part)?.active === false)) out.push(b.name); }
     return out;
   }
   /** 商品檔（匯出的 JSON）用到的圖：代號清單 */
@@ -319,7 +324,7 @@
   const engraveOf = (cfg, b, v) => ({ mm: Math.min(b.box.h * 0.82, b.box.w / textW(v.t)), hex: find(cfg.lib.colors, v.c)?.hex || colorsOf(cfg, b)[0]?.hex || "#292524" });
 
   K.EXT.modes.custom = { svg, empty, price, sheet };
-  window.DSBlocks = { TYPES, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, picIds, unpack, raster, engraveOf, dim };
+  window.DSBlocks = { TYPES, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, leadOf, picIds, unpack, raster, engraveOf, dim };
 
   // ───────── 買家的設計畫面：分頁由積木自動產生 ─────────
   if (!window.__dsMountKind) return;
@@ -395,11 +400,15 @@
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
       stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => byNo(cfg.blocks.filter((b) => b.type !== "layer")).map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
+      acc: true,
+      tabs: () => cfg.blocks.filter((b) => b.type !== "layer" && !leadOf(cfg, b)).map((b) => {
+        const x = isPick(b) && pickOf(cfg, b, doc), n = isPick(b) ? 0 : itemsIn(doc, b).length;
+        return [b.id, b.name, x ? `${b.type === "color" ? `<span class="ds-acc-dot" style="background:${esc(x.hex)}"></span>` : ""}${esc(x.name)}` : b.type === "engrave" ? esc(doc.text[b.id]?.t || "") : n ? `已放 ${n} 項` : ""];
+      }),
       panel(t) {
 
         const b = block(t);
-        if (b.type === "color") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, U.dot(c.hex), c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
+        if (b.type === "color") return `<div class="row row-cols-2 g-2">${optsOf(cfg, b).map((c) => `<div class="col"><button type="button" class="ds-bk-opt ${doc.pick[b.id] === c.id ? "on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${doc.pick[b.id] === c.id}"><span class="ds-acc-c"><span class="ds-acc-dot" style="background:${esc(c.hex)}"></span>${esc(c.name)}</span>${c.price ? `<span class="small">${plus(c.price)}</span>` : ""}</button></div>`).join("")}</div>`;
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "option") return `<div class="vstack gap-2">${optsOf(cfg, b).map((c) => `<button type="button" class="ds-bk-opt ${doc.pick[b.id] === c.id ? "on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${doc.pick[b.id] === c.id}"><span>${esc(c.name)}</span><span class="small">${plus(c.price)}</span></button>`).join("")}</div>`;
         if (b.type === "engrave") {

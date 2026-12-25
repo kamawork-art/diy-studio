@@ -1323,6 +1323,24 @@ span.ds-line-img { display: block; overflow: hidden; }
 .ds-pick:has(input:checked) { border-color: var(--kama-primary); background: var(--kama-primary-subtle); }
 @media (max-width: 575.98px) { .ds-line-cart > form { gap: .4rem !important; } .ds-line-cart > form .btn { padding-inline: .5rem; white-space: nowrap; } .ds-line-cart > form .ds-qty { width: 4rem; flex: 1 1 3.5rem; padding-inline: .5rem; } }
 
+/* 摺疊選單：點開一項，其他收合；右側顯示目前的選擇 */
+.ds-acc { padding: 0; gap: 0; overflow: hidden; }
+.ds-acc-i + .ds-acc-i { border-top: 1px solid var(--kama-line); }
+.ds-acc-h { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 48px; padding: .25rem 1rem; border: 0; background: var(--kama-surface); color: var(--kama-ink); text-align: left; }
+.ds-acc-h:hover { background: var(--kama-primary-subtle); }
+.ds-acc-n { font-weight: 600; }
+.ds-acc-v { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: .4rem; color: var(--kama-muted); font-size: .875rem; overflow: hidden; white-space: nowrap; }
+.ds-acc-a { flex: none; transition: transform .15s; }
+.ds-acc-i.on > .ds-acc-h { background: var(--kama-primary); color: var(--kama-on-primary); }
+.ds-acc-i.on > .ds-acc-h .ds-acc-v { color: inherit; }
+.ds-acc-i.on > .ds-acc-h .ds-acc-a, .ds-layer-e[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ds-acc-h:focus-visible { outline: 3px solid var(--kama-ink); outline-offset: -3px; }
+.ds-acc .ds-k-body { padding: 1rem; }
+.ds-acc-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); }
+.ds-acc-c { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+#bd-blocks .ds-layer-e { display: inline-flex; align-items: center; gap: .25rem; }
+@media (prefers-reduced-motion: reduce) { .ds-acc-a { transition: none; } }
+
 /* 商品產生器與材料庫（原型與正式後台共用；配合 builder.js） */
 .pt-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
 .pt-panel{background:var(--kama-surface);border:1px solid var(--kama-line);border-radius:12px;padding:1rem}
@@ -2304,7 +2322,7 @@ window.DSLayers = (() => {
     const row = (l, n) => `<div class="ds-layer ${l.id === sel ? "on" : ""} ${l.hidden ? "off" : ""}" data-layer="${esc(l.id)}">
       ${o.eye === false ? "" : `<button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>`}
       <button type="button" class="ds-layer-t" data-ly="sel" aria-pressed="${l.id === sel}" title="${esc(l.name)}"><span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</span></button>
-      ${l.edit ? `<button type="button" class="ds-layer-e" data-ly="edit" aria-expanded="${l.id === sel && !!detail}" aria-label="${o.edit || "編輯"}「${esc(l.name)}」">${o.edit || "編輯"}</button>` : ""}
+      ${l.edit ? `<button type="button" class="ds-layer-e" data-ly="edit" aria-expanded="${l.id === sel && !!detail}" aria-label="${o.edit || "編輯"}「${esc(l.name)}」">${o.edit || "編輯"}${o.eye === false ? ic('<path d="m6 9 6 6 6-6"/>') : ""}</button>` : ""}
       <button type="button" class="ds-layer-b" data-ly="del" aria-label="刪除「${esc(l.name)}」" title="刪除">${DEL}</button>
       ${n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : ""}${l.id === sel && detail ? `<div class="ds-layer-d">${detail}</div>` : ""}</div>`;
     return head + list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">${o.note || "拖曳可排序；關閉眼睛則不製作、不計價。"}</div>`;
@@ -4796,7 +4814,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         <div class="ds-ed-hint small text-muted">${o.hint || ""}</div>
       </div>
       <div class="ds-ed-side">
-        <div class="ds-panel ds-toolbox"><div class="kama-chips ds-k-tabs" role="tablist"></div><div class="ds-k-body"></div></div>
+        <div class="ds-panel ds-toolbox${o.acc ? " ds-acc" : ""}"><div class="kama-chips ds-k-tabs" role="tablist"></div><div class="ds-k-body"></div></div>
         <div class="ds-panel ds-buy"><div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
           <div class="ds-issues small mt-2" aria-live="polite"></div>
           <label class="form-label mt-2" for="ds-qty">數量</label><div class="d-flex gap-2"><input class="form-control ds-qty" id="ds-qty" type="number" min="1" max="99" value="1"><button class="btn btn-primary flex-grow-1 ds-cart ds-buy-inline" type="button">加入購物車</button></div>
@@ -4805,7 +4823,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       <div class="ds-buybar"><div><div class="small text-muted">單價</div><div class="ds-price ds-unit2">—</div></div><button class="btn btn-primary ds-cart2" type="button">加入購物車</button></div>`;
     root.classList.add("ds-has-buybar");
     const $ = (s) => root.querySelector(s);
-    let last = JSON.stringify(doc), undo = [], redo = [], timer = null, tab = "", press = false, wait = false;
+    let last = JSON.stringify(doc), undo = [], redo = [], timer = null, tab = null, press = false, wait = false;
     // 打完字直接點按鈕時，輸入框會先送出變更；等這次點擊結束再重畫選項，否則按鈕被換掉、第一下沒反應
     root.addEventListener("mousedown", () => (press = true), { capture: true, ...sig });
     root.addEventListener("click", () => (press = false), { capture: true, ...sig });
@@ -4820,7 +4838,8 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         if (press) return void (wait = true);
         wait = false;
         const ts = o.tabs();
-        if (!ts.some((t) => t[0] === tab)) tab = ts[0][0];
+        if (o.acc ? tab !== "" && !ts.some((t) => t[0] === tab) : !ts.some((t) => t[0] === tab)) tab = ts[0][0];
+        if (o.acc) return accordion(ts);
         $(".ds-k-tabs").innerHTML = ts.map(([id, name, done]) => `<button type="button" role="tab" class="ds-chip-link ${id === tab ? "on" : ""}" aria-selected="${id === tab}" data-tab="${esc(id)}">${esc(name)}${done ? ` <small>${esc(done)}</small>` : ""}</button>`).join("");
         $(".ds-k-body").innerHTML = o.panel(tab);
         o.afterPanel?.($(".ds-k-body"), tab);
@@ -4834,6 +4853,19 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       },
       replace(next) { for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, clone(next)); o.onReplace?.(); },
     };
+    /** 摺疊選單（o.acc）：點開一項，其他自動收合；標題右側顯示目前的選擇。tabs() 第三格是該選擇的 HTML */
+    function accordion(ts) {
+      const focus = document.activeElement?.closest?.(".ds-acc-h")?.dataset.tab;
+      $(".ds-toolbox").innerHTML = ts.map(([id, name, now], i) => `<div class="ds-acc-i ${id === tab ? "on" : ""}"><button type="button" class="ds-acc-h" data-tab="${esc(id)}" aria-expanded="${id === tab}" ${id === tab ? `aria-controls="ds-acc-${i}"` : ""}><span class="ds-acc-n">${esc(name)}</span><span class="ds-acc-v">${now || ""}</span><svg class="ds-acc-a" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>${id === tab ? `<div class="ds-k-body" id="ds-acc-${i}">${o.panel(tab)}</div>` : ""}</div>`).join("");
+      if (focus) $(`.ds-acc-h[data-tab="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+      if (tab) o.afterPanel?.($(".ds-k-body"), tab);
+    }
+    /** 上方的項目收合後，點到的標題留在原來的位置，不會跳走 */
+    function toggle(id) {
+      const at = () => $(`.ds-acc-h[data-tab="${CSS.escape(id)}"]`)?.getBoundingClientRect().top || 0, was = at();
+      api.setTab(tab === id ? "" : id);
+      window.scrollBy(0, at() - was);
+    }
     function buttons() {
       $("[data-sh=undo]").disabled = !undo.length;
       $("[data-sh=redo]").disabled = !redo.length;
@@ -4855,7 +4887,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         api.replace({ ...K.empty({ mode: doc.mode, cfg: boot.config }), ...(o.keep ? o.keep(doc) : {}) });
         return api.commit();
       }
-      if (t) return api.setTab(t.dataset.tab);
+      if (t) return o.acc ? toggle(t.dataset.tab) : api.setTab(t.dataset.tab);
       if (p && !p.disabled) return o.onPick?.(p.dataset.pick, p);
       if (a && !a.disabled) return o.onAct?.(a.dataset.act, a);
     }, sig);
@@ -5626,12 +5658,12 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
   const partsOf = (cfg, b) => b.parts.map((id) => find(cfg.lib.parts, id)).filter(Boolean);
   /** 這塊積木目前能選的選項（停用的不列） */
   const optsOf = (cfg, b) => live(b.type === "color" ? colorsOf(cfg, b) : b.opts);
-  const pickOf = (cfg, b, doc) => (b.type === "color" ? colorsOf(cfg, b) : b.opts).find((x) => x.id === doc.pick[b.id]) || optsOf(cfg, b)[0];
+  /** 「和某部位一起換色」：回傳被跟隨的那一塊；沒有跟隨就是 undefined。跟隨的部位不另外列給買家，也不另外計價 */
+  const leadOf = (cfg, b) => (b.type === "color" && b.with ? cfg.blocks.find((x) => x.id === b.with && x !== b && x.type === "color" && !x.with) : undefined);
+  const pickOf = (cfg, b, doc) => leadOf(cfg, b) ? pickOf(cfg, leadOf(cfg, b), doc) : (b.type === "color" ? colorsOf(cfg, b) : b.opts).find((x) => x.id === doc.pick[b.id]) || optsOf(cfg, b)[0];
   const wide = (ch) => (/[^\x00-\xff]/.test(ch) ? 1 : /[MW@]/.test(ch) ? 0.95 : /[A-Z]/.test(ch) ? 0.74 : /[ijl.,'! ]/.test(ch) ? 0.34 : 0.62);
   const textW = (t) => Math.max(0.6, [...t].reduce((n, c) => n + wide(c), 0)); // 以字高為 1 的概略寬度
   const fontOf = (id) => (window.DSDraw ? window.DSDraw.fontCss(id) : "sans-serif");
-  // 以編號命名的部位（部位 1、2、3）給買家看時依編號排；畫面上下順序不變
-  const byNo = (l) => { const n = (b) => Number(/^部位 (\d+)$/.exec(b.name)?.[1] || 0), q = l.filter(n).sort((x, y) => n(x) - n(y)); return l.map((b) => (n(b) ? q.shift() : b)); };
   const itemsIn = (doc, b) => doc.items.filter((i) => i.b === b.id);
   /** 圖片縮小顯示時的長寬（mm） */
   const dim = (i) => (i.t !== undefined ? { w: i.mm * textW(i.t), h: i.mm * 1.15 } : i.img ? { w: i.w >= i.h ? i.mm : (i.mm * i.w) / i.h, h: i.w >= i.h ? (i.mm * i.h) / i.w : i.mm } : { w: i.mm, h: i.mm });
@@ -5698,7 +5730,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     doc = K.shown(doc);
     const issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     for (const b of cfg.blocks) {
-      if (b.type === "layer") continue;
+      if (b.type === "layer" || leadOf(cfg, b)) continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) unit += x.price || 0; continue; }
       if (b.type === "engrave") { const t = doc.text[b.id]?.t || ""; if (t) unit += b.price || 0; else if (b.required) err(`「${b.name}」尚未輸入文字。`, "empty"); if ([...t].length > b.max) err(`「${b.name}」最多 ${b.max} 個字。`); continue; }
       const list = itemsIn(doc, b);
@@ -5716,8 +5748,8 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     doc = K.shown(doc);
     const rows = [], notes = [`商品實際尺寸 ${f1(cfg.widthMm)} × ${f1(cfg.heightMm)} mm；以下位置由該區左上角起算。`], n = new Map();
     for (const b of cfg.blocks) {
-      if (b.type === "layer") continue;
-      if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) rows.push([`${b.name}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
+      if (b.type === "layer" || leadOf(cfg, b)) continue;
+      if (isPick(b)) { const x = pickOf(cfg, b, doc), names = [b.name, ...cfg.blocks.filter((q) => leadOf(cfg, q) === b).map((q) => q.name)]; if (x) rows.push([`${names.join("、")}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
       const at = `區域 ${f1(b.box.w)} × ${f1(b.box.h)} mm，距商品左 ${f1(b.box.x)}、上 ${f1(b.box.y)} mm`;
       if (b.type === "engrave") { const v = doc.text[b.id]; notes.push(v?.t ? `${b.name}：${v.t}（字型 ${K.fontName?.(v.font || b.fonts[0]) || v.font || b.fonts[0]}、${find(cfg.lib.colors, v.c)?.name || colorsOf(cfg, b)[0]?.name || "原色"}；${at}）` : `${b.name}：未輸入`); continue; }
       const list = itemsIn(doc, b);
@@ -5736,7 +5768,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     if (cfg.blocks.filter((b) => b.type === "color" && !b.img).length > 1) out.push("僅能有一個「變色」套用於整張底圖。");
     for (const b of cfg.blocks) {
       const t = `「${b.name}」`;
-      if (isPick(b) && !optsOf(cfg, b).length) out.push(`${t}尚未設定可選的項目。`);
+      if (isPick(b) && !leadOf(cfg, b) && !optsOf(cfg, b).length) out.push(`${t}尚未設定可選的項目。`);
       if (b.type === "swap" && live(b.opts).some((x) => !x.img)) out.push(`${t}有選項尚未上傳圖片。`);
       if (b.type === "engrave" && !b.fonts.length) out.push(`${t}尚未選擇字型。`);
       if (b.type === "art" && !b.photo && !b.words && !b.stickers) out.push(`${t}照片、文字、貼圖至少須開放一項。`);
@@ -5845,7 +5877,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     const keep = (id) => { const n = FID.test(id) && !seen.has(id) ? id : x.id("b"); seen.add(n); return n; }, idOf = x.newId || keep, img = x.img || sameImg;
     const color = x.color || ((id) => (find(lib.colors, id) ? id : null)), part = x.part || ((id) => (find(lib.parts, id) ? id : null));
     const uniq = (l, f, n = 200) => [...new Set((Array.isArray(l) ? l : []).slice(0, n).map(f).filter(Boolean))];
-    const blocks = [];
+    const blocks = [], made = new Map(), withs = [];
     for (const b of (Array.isArray(raw?.blocks) ? raw.blocks : []).slice(0, 60)) {
       if (!b || !Object.hasOwn(TYPES, b.type)) continue;
       const n = { ...newBlock(b.type, { widthMm: W, heightMm: H }, x.id, lib), id: idOf(b.id), name: words(b.name, 12).trim() || TYPES[b.type].name };
@@ -5864,8 +5896,13 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       if ("ph" in n) n.ph = words(b.ph, 20);
       if ("shape" in n) n.shape = ["rect", "rounded", "circle"].includes(b.shape) ? b.shape : "rect";
       if ("snap" in n) n.snap = Array.isArray(b.snap) ? b.snap.slice(0, 60).map((s) => ({ x: lim(s?.x, 0, 6000), y: lim(s?.y, 0, 6000) })) : null;
+      made.set(b.id, n);
+      if (n.type === "color" && b.with) withs.push([n, b.with]);
       blocks.push(n);
     }
+    // 一起換色：只能跟隨另一塊「沒有跟隨別人」的變色
+    const following = new Set(withs.map(([n]) => n));
+    for (const [n, id] of withs) { const to = made.get(id); if (to?.type === "color" && to !== n && !following.has(to)) n.with = to.id; }
     return { widthMm: W, heightMm: H, img: img(raw?.img), blocks };
   }
   /** 設計稿不可信任：依商品設定逐項檢查；不屬於這個商品的內容一律略過。算價與必填仍由 price() 處理 */
@@ -5893,7 +5930,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
   /** 選到的項目後來被停用：不能下單，要重新選 */
   function retired(cfg, doc) {
     const out = [];
-    for (const b of cfg.blocks) { if (isPick(b) && pickOf(cfg, b, doc)?.active === false) out.push(b.name); if (b.type === "place" && itemsIn(K.shown(doc), b).some((i) => i.part && find(cfg.lib.parts, i.part)?.active === false)) out.push(b.name); }
+    for (const b of cfg.blocks) { if (isPick(b) && !leadOf(cfg, b) && pickOf(cfg, b, doc)?.active === false) out.push(b.name); if (b.type === "place" && itemsIn(K.shown(doc), b).some((i) => i.part && find(cfg.lib.parts, i.part)?.active === false)) out.push(b.name); }
     return out;
   }
   /** 商品檔（匯出的 JSON）用到的圖：代號清單 */
@@ -5925,7 +5962,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
   const engraveOf = (cfg, b, v) => ({ mm: Math.min(b.box.h * 0.82, b.box.w / textW(v.t)), hex: find(cfg.lib.colors, v.c)?.hex || colorsOf(cfg, b)[0]?.hex || "#292524" });
 
   K.EXT.modes.custom = { svg, empty, price, sheet };
-  window.DSBlocks = { TYPES, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, picIds, unpack, raster, engraveOf, dim };
+  window.DSBlocks = { TYPES, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, leadOf, picIds, unpack, raster, engraveOf, dim };
 
   // ───────── 買家的設計畫面：分頁由積木自動產生 ─────────
   if (!window.__dsMountKind) return;
@@ -6001,11 +6038,15 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
       stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => byNo(cfg.blocks.filter((b) => b.type !== "layer")).map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
+      acc: true,
+      tabs: () => cfg.blocks.filter((b) => b.type !== "layer" && !leadOf(cfg, b)).map((b) => {
+        const x = isPick(b) && pickOf(cfg, b, doc), n = isPick(b) ? 0 : itemsIn(doc, b).length;
+        return [b.id, b.name, x ? `${b.type === "color" ? `<span class="ds-acc-dot" style="background:${esc(x.hex)}"></span>` : ""}${esc(x.name)}` : b.type === "engrave" ? esc(doc.text[b.id]?.t || "") : n ? `已放 ${n} 項` : ""];
+      }),
       panel(t) {
 
         const b = block(t);
-        if (b.type === "color") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, U.dot(c.hex), c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
+        if (b.type === "color") return `<div class="row row-cols-2 g-2">${optsOf(cfg, b).map((c) => `<div class="col"><button type="button" class="ds-bk-opt ${doc.pick[b.id] === c.id ? "on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${doc.pick[b.id] === c.id}"><span class="ds-acc-c"><span class="ds-acc-dot" style="background:${esc(c.hex)}"></span>${esc(c.name)}</span>${c.price ? `<span class="small">${plus(c.price)}</span>` : ""}</button></div>`).join("")}</div>`;
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "option") return `<div class="vstack gap-2">${optsOf(cfg, b).map((c) => `<button type="button" class="ds-bk-opt ${doc.pick[b.id] === c.id ? "on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${doc.pick[b.id] === c.id}"><span>${esc(c.name)}</span><span class="small">${plus(c.price)}</span></button>`).join("")}</div>`;
         if (b.type === "engrave") {
@@ -6426,10 +6467,13 @@ function blockForm(p, b) {
   const L = S.lib, cfg = p.cfg, onOff = (list, key, item) => `<div class="pt-chips">${list.map(item).join("")}</div>`;
   const colorPick = () => `<div class="form-label mt-3">可選顏色（已選 ${b.colors.length}）</div><div class="pt-chips">${L.colors.filter((c) => c.active || b.colors.includes(c.id)).map((c) => chk("colors", b.colors.includes(c.id), `<span class="pt-dot me-1" style="background:${c.hex}"></span>${esc(c.name)}${c.price ? `（+${c.price}）` : ""}`, c.id)).join("")}</div><div class="form-text">顏色的名稱與加價於<a href="${E.libHref}">材料庫</a>統一管理。</div>`;
   const pos = fixedPos(b) ? `<p class="form-text">位置與尺寸依原稿（${r1(b.box.w)} × ${r1(b.box.h)} mm）；如須調整，請修改原稿後重新上傳，設定會保留。</p>` : b.box ? `<details class="mb-3" data-bdpos="1" ${S.bdPos === false ? "" : "open"}><summary class="fw-semibold">尺寸與位置（mm）</summary><div class="row g-2 mt-1">${num("w", "寬", r1(b.box.w), 'step="0.5" min="2"')}${num("h", "高", r1(b.box.h), 'step="0.5" min="2"')}${num("x", "距左", r1(b.box.x), 'step="0.5"')}${num("y", "距上", r1(b.box.y), 'step="0.5"')}</div>${b.type === "swap" ? `<div class="pt-chips mt-2">${chk("ratio", !b.stretch, "鎖定圖片比例")}</div>` : ""}<div class="form-text">亦可直接於左側圖上拖曳；右下角圓點可調整大小。${b.type === "swap" ? "所有選項的圖片使用同一尺寸；取消「鎖定圖片比例」後，寬與高可分別設定，圖片將隨之拉伸。" : ""}</div></details>` : "";
+  // 一起換色：兩隻袖子只讓買家選一次；隨時可改回單獨選色
+  const mates = cfg.blocks.filter((x) => x.type === "color" && x !== b && !B.leadOf(cfg, x));
+  const follow = () => mates.length ? `<label class="form-label" for="bk-with">換色方式</label><select class="form-select" id="bk-with" data-bk="with"><option value="">單獨選色</option>${mates.map((x) => `<option value="${esc(x.id)}" ${B.leadOf(cfg, b) === x ? "selected" : ""}>和「${esc(x.name)}」一起換色</option>`).join("")}</select>` : "";
   const rows = (img) => `<div class="vstack gap-2 mt-2">${b.opts.map((x, i) => `<div class="pt-bd-opt">${img ? `<div class="pt-bd-thumb">${x.img ? `<img src="${files.get(x.img.id)}" alt="">` : "無圖"}</div>` : ""}<input class="form-control" data-bk="opt:${i}:name" value="${esc(x.name)}" aria-label="選項名稱"><div class="input-group"><span class="input-group-text">加價</span><input class="form-control" type="number" min="0" data-bk="opt:${i}:price" value="${x.price}" aria-label="${esc(x.name)}加價"></div><div class="d-flex gap-1">${img ? upl(`optimg:${i}`, "換圖") : ""}<button class="btn btn-sm btn-outline-danger" data-bdact="optdel:${i}">刪除</button></div></div>`).join("") || `<div class="small text-muted">尚無選項。</div>`}</div>`;
   const parts = {
     layer: () => "",
-    color: () => b.src ? colorPick() : `<div class="form-label">變色範圍</div><div class="pt-chips"><label class="pt-chip-in"><input type="radio" name="bd-where" data-bk="whole" value="1" ${b.img ? "" : "checked"}><span>整張底圖</span></label></div>
+    color: () => b.src ? follow() + (B.leadOf(cfg, b) ? "" : colorPick()) : `<div class="form-label">變色範圍</div><div class="pt-chips"><label class="pt-chip-in"><input type="radio" name="bd-where" data-bk="whole" value="1" ${b.img ? "" : "checked"}><span>整張底圖</span></label></div>
       <div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-sm ${b.img ? "btn-outline-primary" : "btn-primary"}" data-bdact="auto">僅商品變色</button><button class="btn btn-sm btn-outline-primary" data-bdact="region">${b.pts ? "調整圈選範圍" : "圈選部位"}</button><button class="btn btn-sm btn-outline-primary" data-bdact="cut">手動去除背景</button>${upl("part", b.img ? "更換部位圖" : "上傳部位圖")}</div>
       <div class="form-text">${b.img ? "目前僅此部位變色。" : "目前整張底圖變色。"}「僅商品變色」：自動排除單純的背景；「圈選部位」：沿著邊緣點選，圈出要變色的範圍。淺色、灰階的部位效果最佳。</div>${colorPick()}`,
     swap: () => `<div class="form-label">選項與圖片</div>${rows(true)}<div class="mt-2">${upl("opts", "新增選項（可一次選擇多張圖片）", "btn-outline-primary", true)}</div><div class="form-text">建議使用背景透明、大小一致的圖片；選項名稱預設為檔名。</div>`,
@@ -6456,7 +6500,7 @@ const BD_ICON = Object.fromEntries(Object.entries({
 function blockList(p, cur, bad) {
   const items = p.cfg.blocks.map((b) => {
     const mark = `「${b.name}」`, todo = bad.find((x) => x.startsWith(mark))?.slice(mark.length), t = B.TYPES[b.type].name;
-    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : b.name !== t && t, b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
+    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : B.leadOf(p.cfg, b) ? `和「${B.leadOf(p.cfg, b).name}」一起換色` : b.name !== t && t, b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
   });
   return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, cur ? `<div id="bd-form">${blockForm(p, cur)}</div>` : "", { title: "積木", eye: false, edit: "編輯細項", note: "由上而下為買家的操作順序；排在下方的積木，畫面上疊在較上層。" }) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
 }
@@ -6465,10 +6509,10 @@ const bindBlocks = () => {
   const el = $("#bd-blocks");
   if (!el || el._bound) return;
   el._bound = true; bdBind?.abort(); bdBind = new AbortController();
-  const pick = (id) => { S.bdSel = S.bdSel === id ? null : id; bdRefresh(); };
+  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); S.bdSel = S.bdSel === id ? null : id; bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); }); };
   window.DSLayers.bind(el, {
     select: pick, edit: pick,
-    async remove(id) { const p = customOf(), l = p.cfg.blocks, i = l.findIndex((x) => x.id === id); if (!(await ask(`確定要刪除積木「${l[i].name}」嗎？刪除後無法復原。`, "刪除積木", true))) return; l.splice(i, 1); if (S.bdSel === id) S.bdSel = null; settle(p); bdRefresh(); },
+    async remove(id) { const p = customOf(), l = p.cfg.blocks, i = l.findIndex((x) => x.id === id); if (!(await ask(`確定要刪除積木「${l[i].name}」嗎？刪除後無法復原。`, "刪除積木", true))) return; l.splice(i, 1); for (const x of l) if (x.with === id) delete x.with; if (S.bdSel === id) S.bdSel = null; settle(p); bdRefresh(); },
     order(_k, ids) { const p = customOf(); p.cfg.blocks.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); settle(p); bdRefresh(); },
   }, { signal: bdBind.signal });
 };
@@ -6502,6 +6546,13 @@ async function importSvg(p) {
   const v = S.svg, c = p.cfg, D = window.DSSvg, H = r1((v.w * v.s.h) / v.s.w), first = v.rows.findIndex((x) => x.use !== "layer");
   if (first < 0) throw new Error("請至少將一個圖層設為「變色」、「圖文區」或「刻字」。");
   // 最底下連續的固定圖層合成底圖；其餘依原本的上下順序成為積木
+  // 以編號命名、彼此不重疊的部位，依編號由小到大排；有重疊就維持原稿的上下順序
+  const no = (x) => (v.ruled && x.use === "color" && /^\d+$/.test(v.s.layers[x.i]?.name || "") ? Number(v.s.layers[x.i].name) : 0), at = v.rows.map((x, i) => (no(x) ? i : -1)).filter((i) => i >= 0);
+  if (at.length > 1 && at.at(-1) - at[0] === at.length - 1) {
+    const area = async (ids) => { const q = await D.draw(v.s, ids); return q ? q.fill * q.box.w * q.box.h : 0; }, l = at.map((i) => v.rows[i]);
+    let sum = 0; for (const x of l) sum += await area([x.i]);
+    if (await area(l.map((x) => x.i)) > sum * 0.985) l.sort((x, y) => no(x) - no(y)).forEach((x, k) => (v.rows[at[k]] = x));
+  }
   const base = await D.draw(v.s, v.rows.slice(0, first).map((x) => x.i), false), img = await putImage(await D.blob(base.canvas), 1600);
   const next = { ...c, widthMm: v.w, heightMm: H }, groups = [];
   for (const x of v.rows.slice(first)) {
@@ -6547,7 +6598,7 @@ function builderBody(p) {
       <div id="bd-blocks">${blockList(p, cur, bad)}</div></div></div>`;
 }
 /** 重畫右側：捲動位置與輸入中的欄位不變；正在點按時等放開再畫，否則按鈕被換掉、第一下沒反應 */
-let bdPress = false, bdWait = false;
+let bdPress = false, bdWait = false, bdAfter = null;
 document.addEventListener("mousedown", () => (bdPress = true), true);
 addEventListener("mouseup", () => setTimeout(() => { bdPress = false; if (bdWait) bdDraw(); }), true);
 const bdDraw = () => {
@@ -6556,8 +6607,9 @@ const bdDraw = () => {
   const y = scrollY, el = document.activeElement, at = el?.id ? `#${CSS.escape(el.id)}` : el?.dataset?.bk ? `[data-bk="${el.dataset.bk}"]${["checkbox", "radio"].includes(el.type) ? `[value="${CSS.escape(el.value)}"]` : ""}` : "";
   E.draw(); window.scrollTo(0, y);
   if (at) $(at)?.focus({ preventScroll: true });
+  bdAfter?.(); bdAfter = null;
 };
-const bdRefresh = () => { if (bdWait) return; bdWait = true; setTimeout(() => { if (bdWait && !bdPress) bdDraw(); }); };
+const bdRefresh = (after) => { if (after) bdAfter = after; if (bdWait) return; bdWait = true; setTimeout(() => { if (bdWait && !bdPress) bdDraw(); }); };
 
 // ───────── 操作 ─────────
 const newBlock = (type, c) => B.newBlock(type, c, nid, S.lib);
@@ -6628,6 +6680,7 @@ document.addEventListener("change", async (e) => {
     if (other && b.type === "swap" && !b.stretch) b.box[other] = Math.max(2, r1((b.box[other] * v) / b.box[key]));
     b.box[key] = v;
   }
+  else if (key === "with") { b.with = el.value || undefined; if (b.with) for (const x of c.blocks) if (x.with === b.id) x.with = b.with; }
   else if (key === "whole") { b.img = null; b.pts = null; b.box = undefined; }
   else if (key === "snap") b.snap = el.value ? [] : null;
   else if (key === "shape") b.shape = el.value;
