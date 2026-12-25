@@ -93,7 +93,11 @@
     function later() { api.status("儲存中…"); clearTimeout(timer); timer = setTimeout(save, 450); }
     /** 不能下單時，說明原因並捲到說明處 */
     function explain() { api.status("設計尚未完成，請先依上方說明調整。"); if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" }); }
-    async function save() {
+    // 離開頁面前（例如後台「採用為範例圖」）先把還沒送出的改動存好
+    let saving = Promise.resolve();
+    window.DSFlush = async () => { if (timer) { clearTimeout(timer); save(); } await saving; };
+    const save = () => (saving = put());
+    async function put() {
       timer = null;
       try {
         const r = await fetch(`/api/designs/${boot.designId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc }) });
@@ -113,7 +117,7 @@
       b.disabled = true;
       try {
         if (o.beforeCart) { api.status("處理文字中…"); await o.beforeCart(); }
-        const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, qty: Number($(".ds-qty").value) || 1 }) });
+        const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, cart: boot.cartItem, qty: Number($(".ds-qty").value) || 1 }) });
         const j = await r.json();
         if (!r.ok) {
           const list = (j.issues || [{ level: "error", message: "無法加入購物車，請稍後再試。" }]);

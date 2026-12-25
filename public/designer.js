@@ -1442,7 +1442,7 @@ window.__dsMountPrint = () => {
         const pv = views.find((v) => v.id === vd.viewId);
         for (const l of vd.layers) if ((l.type === "text" || l.type === "qr") && !l.rasterAssetId) await rasterize(l, pv.printArea.printDpi);
       }
-      const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId, qty: Number($(".ds-qty").value) || 1 }) });
+      const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId, cart: boot.cartItem, qty: Number($(".ds-qty").value) || 1 }) });
       const j = await r.json();
       if (!r.ok) {
         lastIssues = j.issues || [{ level: "error", message: j.error || "無法加入購物車" }];
@@ -1453,7 +1453,7 @@ window.__dsMountPrint = () => {
     } catch (e) {
       $(".ds-saved").textContent = e.message;
       b.disabled = $(".ds-cart2").disabled = false;
-      b.textContent = $(".ds-cart2").textContent = "加入購物車";
+      b.textContent = $(".ds-cart2").textContent = document.getElementById("ds-editor")?.dataset.cart || "加入購物車";
       renderIssues();
       if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" });
     }

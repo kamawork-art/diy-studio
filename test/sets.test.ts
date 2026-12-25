@@ -100,3 +100,37 @@ test("換圖積木：尺寸可自訂，取消鎖定比例會拉伸並存得住",
   delete cfg.blocks[0].stretch;
   assert.equal(B.cleanCfg(cfg, { lib, id: () => "n", fonts: [] }).blocks[0].stretch, false, "舊商品維持鎖定比例");
 });
+
+test("二次編輯：接續草稿、購物車修改取代原項目、不能動別人的", { skip }, async () => {
+  const p = (await getProduct(db, { slug: "canvas-tote" }))!;
+  const jar = (guest: string) => async (path: string, o: { form?: Record<string, string>; json?: unknown; method?: string } = {}) =>
+    web.request(`http://localhost${path}`, { method: o.method ?? (o.form || o.json ? "POST" : "GET"), headers: { cookie: `ds_guest=${guest}`, "sec-fetch-site": "same-origin", "content-type": o.json ? "application/json" : "application/x-www-form-urlencoded" }, body: o.json ? JSON.stringify(o.json) : o.form ? new URLSearchParams(o.form) : undefined });
+  const me = jar("a".repeat(32)), other = jar("b".repeat(32));
+  await db.query("UPDATE ds_products SET active = true WHERE id = $1", [p.id]);
+  const variant = p.variants[0]!.id;
+  const start = async (form: Record<string, string>) => (await me("/p/canvas-tote/design", { form })).headers.get("location")!.split("/")[2]!;
+  const blank = await start({ variant });
+  assert.ok(!(await (await me("/p/canvas-tote")).text()).includes("繼續上次的設計"), "空白稿不算");
+  const doc = (color: string) => ({ schemaVersion: 1, mode: "print", productId: p.id, views: (p.config as any).views.map((v: any, i: number) => ({ viewId: v.id, printAreaId: v.printArea.id, layers: [], ...(i ? {} : { background: color }) })) });
+  assert.equal((await me(`/api/designs/${blank}`, { method: "PUT", json: { doc: doc("#ff0000"), variantId: variant } })).status, 200);
+  assert.ok((await (await me("/p/canvas-tote")).text()).includes("繼續上次的設計"));
+  assert.equal(await start({ resume: "1" }), blank, "接續同一份");
+  assert.notEqual(await start({ variant }), blank, "開始設計仍是新的一份");
+
+  assert.equal((await me(`/api/designs/${blank}/cart`, { json: { doc: doc("#ff0000"), variantId: variant, qty: 2 } })).status, 200);
+  const line = (await db.query("SELECT id, design_id FROM ds_cart_items WHERE owner = $1", ["a".repeat(32)])).rows[0]!;
+  assert.equal((await other(`/cart/${line.id}`, { form: { op: "edit" } })).headers.get("location"), "/cart", "別人不能修改");
+  const loc = (await me(`/cart/${line.id}`, { form: { op: "edit" } })).headers.get("location")!;
+  const html = await (await me(loc)).text();
+  assert.equal((await me(loc)).headers.get("cache-control"), "no-store", "按上一頁不會拿到舊草稿");
+  assert.match(html, /data-cart="更新購物車" data-qty="2"/);
+  const did = loc.split("/")[2]!.split("?")[0]!;
+  assert.notEqual(did, line.design_id, "改的是另一份，購物車的先不變");
+  assert.equal((await me(`/api/designs/${did}/cart`, { json: { doc: doc("#00ff00"), variantId: variant, qty: 5, cart: line.id } })).status, 200);
+  const rows = (await db.query("SELECT i.id, i.qty, d.doc FROM ds_cart_items i JOIN ds_designs d ON d.id = i.design_id WHERE i.owner = $1", ["a".repeat(32)])).rows;
+  assert.equal(rows.length, 1, "取代，不是多一項");
+  assert.deepEqual([rows[0]!.id, rows[0]!.qty, rows[0]!.doc.views[0].background], [line.id, 5, "#00ff00"]);
+  const theirs = (await other("/p/canvas-tote/design", { form: { variant } })).headers.get("location")!.split("/")[2]!;
+  await other(`/api/designs/${theirs}/cart`, { json: { doc: doc("#0000ff"), variantId: variant, cart: line.id } });
+  assert.equal((await db.query("SELECT qty FROM ds_cart_items WHERE id = $1", [line.id])).rows[0]!.qty, 5, "帶別人的代號也換不掉");
+});

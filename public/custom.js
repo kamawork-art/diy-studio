@@ -6,3 +6,13 @@
   window.DSDraw.init({ shapes: [], fonts: JSON.parse(el.textContent).fonts });
   window.__dsMountKind.custom();
 })();
+
+/* 後台試用：採用為範例圖前，先存好最後的改動 */
+document.querySelector("form[data-flush]")?.addEventListener("submit", async (e) => {
+  const f = e.currentTarget;
+  if (f._ready || !window.DSFlush) return;
+  e.preventDefault(); e.stopPropagation();
+  await window.DSFlush();
+  f._ready = true;
+  f.requestSubmit();
+});

@@ -1523,6 +1523,20 @@ document.addEventListener("click", (e) => {
   i.focus();
 });
 
+/* 開新分頁的表單：原頁面還在，按鈕要能再按（layout 會把送出的按鈕停用） */
+document.addEventListener("submit", (e) => {
+  const f = e.target;
+  if (f.target !== "_blank") return;
+  setTimeout(() => {
+    delete f.dataset.busy;
+    delete f.dataset.sent;
+    for (const b of f.querySelectorAll("button")) {
+      b.disabled = false;
+      if (b.dataset.label) b.textContent = b.dataset.label;
+    }
+  }, 800);
+});
+
 </script>
 <script>
 /* DIY 工作室：去背工具。點背景去掉（顏色相近的區域）、橡皮擦、還原筆刷。
@@ -2344,10 +2358,11 @@ window.DSLayers = (() => {
 /** 防呆：設計還不能下單時，「加入購物車」改成灰色並寫明原因；所有設計器共用。
     按鈕不用 disabled，按下去要能說明哪裡不對。回傳是否可下單 */
 window.DSGate = (root, issues) => {
+  const ed = document.getElementById("ds-editor"), cartText = () => ed?.dataset.cart || "加入購物車";
   const errs = (issues || []).filter((i) => i.level === "error"), why = errs.some((i) => i.code !== "empty") ? "須先修正" : errs.length ? "尚未完成" : "";
-  for (const b of root.querySelectorAll(".ds-cart, .ds-cart2")) { b.classList.toggle("ds-blocked", !!why); b.setAttribute("aria-disabled", String(!!why)); b.textContent = why || "加入購物車"; }
+  for (const b of root.querySelectorAll(".ds-cart, .ds-cart2")) { b.classList.toggle("ds-blocked", !!why); b.setAttribute("aria-disabled", String(!!why)); b.textContent = why || cartText(); }
   const q = root.querySelector(".ds-qty");
-  if (q && !q._ok) { q._ok = true; q.addEventListener("change", () => (q.value = Math.min(99, Math.max(1, Math.round(Number(q.value)) || 1)))); }
+  if (q && !q._ok) { q._ok = true; if (ed?.dataset.qty) q.value = ed.dataset.qty; q.addEventListener("change", () => (q.value = Math.min(99, Math.max(1, Math.round(Number(q.value)) || 1)))); }
   return !why;
 };
 
@@ -4078,7 +4093,7 @@ window.__dsMountPrint = () => {
         const pv = views.find((v) => v.id === vd.viewId);
         for (const l of vd.layers) if ((l.type === "text" || l.type === "qr") && !l.rasterAssetId) await rasterize(l, pv.printArea.printDpi);
       }
-      const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId, qty: Number($(".ds-qty").value) || 1 }) });
+      const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, variantId, cart: boot.cartItem, qty: Number($(".ds-qty").value) || 1 }) });
       const j = await r.json();
       if (!r.ok) {
         lastIssues = j.issues || [{ level: "error", message: j.error || "無法加入購物車" }];
@@ -4089,7 +4104,7 @@ window.__dsMountPrint = () => {
     } catch (e) {
       $(".ds-saved").textContent = e.message;
       b.disabled = $(".ds-cart2").disabled = false;
-      b.textContent = $(".ds-cart2").textContent = "加入購物車";
+      b.textContent = $(".ds-cart2").textContent = document.getElementById("ds-editor")?.dataset.cart || "加入購物車";
       renderIssues();
       if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" });
     }
@@ -4841,7 +4856,11 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
     function later() { api.status("儲存中…"); clearTimeout(timer); timer = setTimeout(save, 450); }
     /** 不能下單時，說明原因並捲到說明處 */
     function explain() { api.status("設計尚未完成，請先依上方說明調整。"); if ($(".ds-cart2").offsetParent) $(".ds-issues").scrollIntoView({ block: "center", behavior: "smooth" }); }
-    async function save() {
+    // 離開頁面前（例如後台「採用為範例圖」）先把還沒送出的改動存好
+    let saving = Promise.resolve();
+    window.DSFlush = async () => { if (timer) { clearTimeout(timer); save(); } await saving; };
+    const save = () => (saving = put());
+    async function put() {
       timer = null;
       try {
         const r = await fetch(`/api/designs/${boot.designId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc }) });
@@ -4861,7 +4880,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
       b.disabled = true;
       try {
         if (o.beforeCart) { api.status("處理文字中…"); await o.beforeCart(); }
-        const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, qty: Number($(".ds-qty").value) || 1 }) });
+        const r = await fetch(`/api/designs/${boot.designId}/cart`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc, cart: boot.cartItem, qty: Number($(".ds-qty").value) || 1 }) });
         const j = await r.json();
         if (!r.ok) {
           const list = (j.issues || [{ level: "error", message: "無法加入購物車，請稍後再試。" }]);

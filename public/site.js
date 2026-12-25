@@ -79,3 +79,17 @@ document.addEventListener("click", (e) => {
   b.setAttribute("aria-pressed", String(show));
   i.focus();
 });
+
+/* 開新分頁的表單：原頁面還在，按鈕要能再按（layout 會把送出的按鈕停用） */
+document.addEventListener("submit", (e) => {
+  const f = e.target;
+  if (f.target !== "_blank") return;
+  setTimeout(() => {
+    delete f.dataset.busy;
+    delete f.dataset.sent;
+    for (const b of f.querySelectorAll("button")) {
+      b.disabled = false;
+      if (b.dataset.label) b.textContent = b.dataset.label;
+    }
+  }, 800);
+});

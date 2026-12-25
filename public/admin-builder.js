@@ -51,6 +51,7 @@
     async tryIt() {
       clearTimeout(timer); await flush();
       const f = Object.assign(document.createElement("form"), { method: "post", action: `/p/${p.slug}/design`, target: "_blank" });
+      f.append(Object.assign(document.createElement("input"), { type: "hidden", name: "resume", value: "1" }));
       document.body.append(f); f.submit(); f.remove();
     },
   };
