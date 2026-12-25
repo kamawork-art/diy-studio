@@ -65,7 +65,7 @@ async function tintSubject(c, b) {
 const BD_TABS = [["blocks", "積木設定"], ["basic", "基本資料與上架"], ["share", "匯出"]];
 const chk = (key, on, label, val = "1") => `<label class="pt-chip-in"><input type="checkbox" data-bk="${key}" value="${esc(val)}" ${on ? "checked" : ""}><span>${label}</span></label>`;
 const num = (key, label, v, more = "") => `<div class="col-6 col-sm-3"><label class="form-label" for="bk-${key}">${label}</label><input class="form-control" type="number" id="bk-${key}" data-bk="${key}" value="${v}" ${more}></div>`;
-const upl = (key, text, cls = "btn-outline-primary", multi = false) => `<label class="btn btn-sm ${cls}">${text}<input type="file" hidden accept="image/png,image/webp,image/jpeg${key === "base" ? ",image/svg+xml,.svg" : ""}" data-bkfile="${key}" ${multi ? "multiple" : ""}></label>`;
+const upl = (key, text, cls = "btn-outline-primary", multi = false) => `<label class="btn btn-sm ${cls}">${text}<input type="file" hidden accept="image/png,image/webp,image/jpeg${key === "base" ? ",image/svg+xml,.svg,.ai,.pdf" : ""}" data-bkfile="${key}" ${multi ? "multiple" : ""}></label>`;
 /** 由 SVG 帶入的部位，位置必須和原稿一致，不能拖曳 */
 const fixedPos = (b) => !!b.src && ["color", "layer"].includes(b.type);
 const bdOver = (p) => {
@@ -88,7 +88,7 @@ const bdPaint = () => { bindBlocks(); requestAnimationFrame(stick); const p = cu
 function blockForm(p, b) {
   const L = S.lib, cfg = p.cfg, onOff = (list, key, item) => `<div class="pt-chips">${list.map(item).join("")}</div>`;
   const colorPick = () => `<div class="form-label mt-3">可選顏色（已選 ${b.colors.length}）</div><div class="pt-chips">${L.colors.filter((c) => c.active || b.colors.includes(c.id)).map((c) => chk("colors", b.colors.includes(c.id), `<span class="pt-dot me-1" style="background:${c.hex}"></span>${esc(c.name)}${c.price ? `（+${c.price}）` : ""}`, c.id)).join("")}</div><div class="form-text">顏色的名稱與加價於<a href="${E.libHref}">材料庫</a>統一管理。</div>`;
-  const pos = fixedPos(b) ? `<p class="form-text">位置與尺寸依 SVG 原稿（${r1(b.box.w)} × ${r1(b.box.h)} mm）；如須調整，請修改原稿後重新上傳，設定會保留。</p>` : b.box ? `<details class="mb-3" data-bdpos="1" ${S.bdPos === false ? "" : "open"}><summary class="fw-semibold">尺寸與位置（mm）</summary><div class="row g-2 mt-1">${num("w", "寬", r1(b.box.w), 'step="0.5" min="2"')}${num("h", "高", r1(b.box.h), 'step="0.5" min="2"')}${num("x", "距左", r1(b.box.x), 'step="0.5"')}${num("y", "距上", r1(b.box.y), 'step="0.5"')}</div>${b.type === "swap" ? `<div class="pt-chips mt-2">${chk("ratio", !b.stretch, "鎖定圖片比例")}</div>` : ""}<div class="form-text">亦可直接於左側圖上拖曳；右下角圓點可調整大小。${b.type === "swap" ? "所有選項的圖片使用同一尺寸；取消「鎖定圖片比例」後，寬與高可分別設定，圖片將隨之拉伸。" : ""}</div></details>` : "";
+  const pos = fixedPos(b) ? `<p class="form-text">位置與尺寸依原稿（${r1(b.box.w)} × ${r1(b.box.h)} mm）；如須調整，請修改原稿後重新上傳，設定會保留。</p>` : b.box ? `<details class="mb-3" data-bdpos="1" ${S.bdPos === false ? "" : "open"}><summary class="fw-semibold">尺寸與位置（mm）</summary><div class="row g-2 mt-1">${num("w", "寬", r1(b.box.w), 'step="0.5" min="2"')}${num("h", "高", r1(b.box.h), 'step="0.5" min="2"')}${num("x", "距左", r1(b.box.x), 'step="0.5"')}${num("y", "距上", r1(b.box.y), 'step="0.5"')}</div>${b.type === "swap" ? `<div class="pt-chips mt-2">${chk("ratio", !b.stretch, "鎖定圖片比例")}</div>` : ""}<div class="form-text">亦可直接於左側圖上拖曳；右下角圓點可調整大小。${b.type === "swap" ? "所有選項的圖片使用同一尺寸；取消「鎖定圖片比例」後，寬與高可分別設定，圖片將隨之拉伸。" : ""}</div></details>` : "";
   const rows = (img) => `<div class="vstack gap-2 mt-2">${b.opts.map((x, i) => `<div class="pt-bd-opt">${img ? `<div class="pt-bd-thumb">${x.img ? `<img src="${files.get(x.img.id)}" alt="">` : "無圖"}</div>` : ""}<input class="form-control" data-bk="opt:${i}:name" value="${esc(x.name)}" aria-label="選項名稱"><div class="input-group"><span class="input-group-text">加價</span><input class="form-control" type="number" min="0" data-bk="opt:${i}:price" value="${x.price}" aria-label="${esc(x.name)}加價"></div><div class="d-flex gap-1">${img ? upl(`optimg:${i}`, "換圖") : ""}<button class="btn btn-sm btn-outline-danger" data-bdact="optdel:${i}">刪除</button></div></div>`).join("") || `<div class="small text-muted">尚無選項。</div>`}</div>`;
   const parts = {
     layer: () => "",
@@ -139,21 +139,24 @@ const bindBlocks = () => {
 // ───────── 分層 SVG：逐層選用途，匯入後自動成為積木 ─────────
 const SVG_USE = [["color", "變色"], ["art", "圖文區"], ["engrave", "刻字"], ["layer", "固定不動"]];
 async function openSvg(p, file) {
-  if (file.size > 8 * 1024 * 1024) throw new Error("SVG 檔案須為 8 MB 以內。");
-  const s = window.DSSvg.parse(await file.text()), old = p.cfg.blocks.filter((b) => b.src), rows = [];
+  if (file.size > 30 * 1024 * 1024) throw new Error("檔案須為 30 MB 以內。");
   toast("讀取圖層中…");
+  await listLayers(p, await window.DSSvg.open(file, E.pdfjs || "/vendor/pdfjs/4.10.38"));
+}
+async function listLayers(p, s) {
+  const old = p.cfg.blocks.filter((b) => b.src), rows = [];
   for (const l of s.layers) {
     const pic = await window.DSSvg.draw(s, [l.i]);
     if (!pic) continue;
     const was = old.find((b) => b.src.includes(l.key));
-    rows.push({ ...l, name: (was && was.type !== "layer" ? was.name : l.name).slice(0, 12), use: was ? was.type : old.length ? "layer" : window.DSSvg.guess(l.name, pic), pic: window.DSSvg.thumb(pic.canvas) });
+    rows.push({ ...l, name: (was && was.type !== "layer" ? was.name : l.name).slice(0, 12), use: was ? was.type : l.use || (old.length ? "layer" : window.DSSvg.guess(l.name, pic)), pic: window.DSSvg.thumb(pic.canvas) });
   }
-  if (!rows.length) throw new Error("此 SVG 沒有可用的內容。");
-  S.svg = { pid: p.id, s, rows, w: r1(s.widthMm || p.cfg.widthMm), again: old.length > 0, others: p.cfg.blocks.length - old.length, whole: window.DSSvg.thumb((await window.DSSvg.draw(s, s.layers.map((l) => l.i), false)).canvas, 900) };
+  if (!rows.length) throw new Error("此檔案沒有可用的內容。");
+  S.svg = { pid: p.id, s, rows, w: Math.min(3000, Math.max(10, r1(s.widthMm || p.cfg.widthMm))), again: old.length > 0, others: p.cfg.blocks.length - old.length, whole: window.DSSvg.thumb((await window.DSSvg.draw(s, s.layers.map((l) => l.i), false)).canvas, 900) };
 }
-const svgBody = (v) => `<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><img class="pt-svg-all" src="${v.whole}" alt="SVG 全圖"><div class="d-flex flex-wrap gap-2 align-items-center mt-2"><label class="small" for="svg-w">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="svg-w" data-svgw="1" min="10" max="3000" value="${v.w}"><span class="small">mm</span></div></div></div>
-  <div class="pt-panel"><h2 class="ds-h2">指定圖層用途（${v.rows.length}）</h2><p class="ds-sub">由上而下為最上層至最下層。${v.again ? "已沿用上次的設定；顏色與價格皆會保留。" : "已依名稱與顏色預先選好，可自行更改。"}</p>${v.s.notes.map((n) => `<div class="kama-notice kama-notice-warn mb-2">${esc(n)}</div>`).join("")}
-    <div class="vstack gap-2">${v.rows.map((x, i) => `<div class="pt-svg-row"><img src="${x.pic}" alt=""><input class="form-control" data-svgn="${i}" maxlength="12" value="${esc(x.name)}" aria-label="「${esc(x.name)}」的名稱"><select class="form-select" data-svgu="${i}" aria-label="「${esc(x.name)}」的用途">${SVG_USE.map(([k, t]) => `<option value="${k}" ${x.use === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`).reverse().join("")}</div>
+const svgBody = (v) => `<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="pt-svg-stage"><div style="aspect-ratio:${v.s.w}/${v.s.h}"><img src="${v.whole}" alt="全圖">${v.rows.filter((x) => x.no).map((x) => `<span class="pt-svg-no" style="left:${x.at[0] * 100}%;top:${x.at[1] * 100}%">${x.no}</span>`).join("")}</div></div><div class="d-flex flex-wrap gap-2 align-items-center mt-2"><label class="small" for="svg-w">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="svg-w" data-svgw="1" min="10" max="3000" value="${v.w}"><span class="small">mm</span></div></div></div>
+  <div class="pt-panel"><h2 class="ds-h2">指定圖層用途（${v.rows.length}）</h2><p class="ds-sub">${v.s.split ? "此圖只有一個圖層，已沿著線條自動分成下列部位；編號對應左圖。" : "由上而下為最上層至最下層。"}${v.again ? "已沿用上次的設定；顏色與價格皆會保留。" : v.s.split ? "請為各部位命名，例如衣身、袖子、領子。" : "已依名稱與顏色預先選好，可自行更改。"}</p>${v.s.notes.map((n) => `<div class="kama-notice kama-notice-warn mb-2">${esc(n)}</div>`).join("")}
+    <div class="vstack gap-2">${v.rows.map((x, i) => `<div class="pt-svg-row"><span class="pt-svg-pic">${x.no ? `<span class="pt-svg-no">${x.no}</span>` : `<img src="${x.pic}" alt="">`}</span><input class="form-control" data-svgn="${i}" maxlength="12" value="${esc(x.name)}" aria-label="「${esc(x.name)}」的名稱"><select class="form-select" data-svgu="${i}" aria-label="「${esc(x.name)}」的用途">${SVG_USE.map(([k, t]) => `<option value="${k}" ${x.use === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`)[v.s.split ? "slice" : "reverse"]().join("")}</div>
     <p class="form-text">名稱相同的「變色」圖層會合併成一項，例如左袖與右袖都命名為「袖子」，買家只需選一次。「圖文區」與「刻字」只取圖層的位置與大小，圖層內的圖案不會顯示。</p>
     ${v.others ? `<p class="form-text">自行加入的 ${v.others} 塊積木會保留。</p>` : ""}<div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" data-bdact="svgok">匯入</button><button class="btn btn-outline-secondary" data-bdact="svgcancel">取消</button></div></div></div>`;
 async function importSvg(p) {
@@ -198,9 +201,9 @@ function builderBody(p) {
   if (seg === "share") return `${top}<div class="pt-panel mt-3"><h2 class="ds-h2">匯出商品檔</h2><p>商品檔包含底圖、積木設定與所用材料，可用於備份，或匯入其他網站。</p><button class="btn btn-primary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><p class="form-text mb-0">原型重新整理後，自行建立的商品即會消失；請先匯出，之後由「新增商品」匯入。</p></div>`;
   if (seg === "basic") return `${top}${todo}`;
   if (S.svg?.pid === p.id) return `${E.server ? "" : top}${svgBody(S.svg)}`;
-  if (!c.img) return `${E.server ? bar : top}<div class="pt-panel mt-3"><h2 class="ds-h2">第一步：上傳底圖</h2><p>請上傳商品照片，並填寫實際寬度；之後的位置與印製尺寸皆依此換算。線稿、插畫類商品可上傳分好圖層的 SVG，各部位將自動成為積木${E.server ? `（<a href="/sample-layers.svg" download>下載範例 SVG</a>）` : ""}。</p><div class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="bd-width">照片中商品的實際寬度（mm）</label><input class="form-control" type="number" id="bd-width" min="10" max="3000" value="${c.widthMm}"></div><div class="col-sm-7">${upl("base", "上傳底圖", "btn-primary btn-lg")}</div></div><p class="form-text mb-0">照片邊緣請盡量貼齊商品。請使用自己拍攝或已取得授權的圖片。</p></div>`;
+  if (!c.img) return `${E.server ? bar : top}<div class="pt-panel mt-3"><h2 class="ds-h2">第一步：上傳底圖</h2><p>請上傳商品照片，並填寫實際寬度；之後的位置與印製尺寸皆依此換算。線稿、插畫類商品可直接上傳 AI 或 SVG 檔，圖層將自動成為積木；只有一個圖層的線稿，會沿著線條自動分成各部位${E.server ? `（<a href="/sample-layers.svg" download>下載範例 SVG</a>）` : ""}。</p><div class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="bd-width">照片中商品的實際寬度（mm）</label><input class="form-control" type="number" id="bd-width" min="10" max="3000" value="${c.widthMm}"></div><div class="col-sm-7">${upl("base", "上傳底圖", "btn-primary btn-lg")}</div></div><p class="form-text mb-0">照片邊緣請盡量貼齊商品。請使用自己拍攝或已取得授權的圖片。</p></div>`;
   const cur = bdBlock();
-  return `${E.server ? bar : top}${todo}<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="ds-k-stage" id="bd-stage"></div><div class="d-flex flex-wrap gap-2 align-items-center mt-2">${upl("base", "更換底圖")}<label class="small" for="bd-w2">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="bd-w2" data-bk="width" min="10" max="3000" value="${r1(c.widthMm)}"><span class="small">mm</span></div></div></div>
+  return `${E.server ? bar : top}${todo}<div class="pt-two pt-bd mt-3"><div class="pt-bd-left"><div class="pt-panel"><div class="ds-k-stage" id="bd-stage"></div><div class="d-flex flex-wrap gap-2 align-items-center mt-2">${upl("base", "更換底圖")}<button class="btn btn-sm btn-outline-secondary" data-bdact="parts" title="線稿圖：沿著線條分成衣身、袖子等部位">分割部位</button><label class="small" for="bd-w2">實際寬度</label><input class="form-control form-control-sm" style="width:6.5rem" type="number" id="bd-w2" data-bk="width" min="10" max="3000" value="${r1(c.widthMm)}"><span class="small">mm</span></div></div></div>
     <div class="pt-panel"><div class="pt-bd-new" role="group" aria-label="加入積木">${Object.entries(B.TYPES).filter(([, t]) => !t.auto).map(([k, t]) => `<button class="pt-bd-add" data-bdact="add:${k}" title="${t.desc}">${BD_ICON[k]}<span>${t.name}</span></button>`).join("")}</div>
       <div id="bd-blocks">${blockList(p, cur, bad)}</div></div></div>`;
 }
@@ -232,6 +235,11 @@ document.addEventListener("click", async (e) => {
   const [a, v] = t.dataset.bdact.split(/:(.*)/s), b = bdBlock();
   if (a === "svgcancel") { S.svg = null; return bdRefresh(); }
   if (a === "svgok") { t.disabled = true; t.textContent = "匯入中…"; try { await importSvg(p); } catch (err) { toast(err.message); } return bdRefresh(); }
+  if (a === "parts") {
+    t.disabled = true;
+    try { const s = window.DSSvg.fromImage(await loadImg(files.get(c.img.id))); if (!s) throw new Error("找不到可分割的部位。此功能適用於線條清楚且封閉的線稿圖。"); await listLayers(p, s); } catch (err) { toast(err.message); }
+    return bdRefresh();
+  }
   if (a === "try") return E.tryIt(p);
   if (a === "export") return exportProduct(p);
   if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } c.blocks.push(n); S.bdSel = n.id; setTimeout(() => $("#bd-blocks .ds-layer.on")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
@@ -255,7 +263,7 @@ document.addEventListener("change", async (e) => {
     if (!list.length) return;
     try {
       const c = p.cfg, b = bdBlock();
-      if (key === "base" && (list[0].type === "image/svg+xml" || /\.svg$/i.test(list[0].name))) { const w = Number($("#bd-width")?.value); if (w && !c.img) c.widthMm = w; await openSvg(p, list[0]); return bdRefresh(); }
+      if (key === "base" && (list[0].type === "image/svg+xml" || /\.(svg|ai|pdf)$/i.test(list[0].name))) { const w = Number($("#bd-width")?.value); if (w && !c.img) c.widthMm = w; await openSvg(p, list[0]); return bdRefresh(); }
       if (key === "base") {
         const w = Number($("#bd-width")?.value) || c.widthMm, im = await putImage(list[0], 1400), old = { w: c.widthMm, h: c.heightMm };
         c.img = im; c.widthMm = w; c.heightMm = r1((w * im.h) / im.w);

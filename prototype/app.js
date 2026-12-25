@@ -636,7 +636,7 @@ S.lib = /*__LIB__*/ {}; // 共用材料庫：顏色與配件只建一次，各�
 const B = window.DSBlocks, U = window.DSUi;
 K.fontName = (id) => FONTS.find((f) => f.id === id)?.name;
 const { attachLib, builderBody, bdPaint, newCustom, openBuilder, libBody } = window.DSBuilderInit({
-  S, files, product, nid, toast, ask, tag, fonts: FONTS, libHref: "#admin-lib",
+  S, files, product, nid, toast, ask, tag, fonts: FONTS, libHref: "#admin-lib", pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build",
   save: (blob) => { const id = nid("f"); files.set(id, URL.createObjectURL(blob)); return id; },
   draw: () => R["admin-products"](), drawLib: () => R["admin-lib"](), isOpen: () => location.hash === "#admin-products" && !S.newProduct,
   uses: (kind, id) => S.products.filter((p) => p.mode === "custom" && p.cfg.blocks.some((b) => (b[kind] || []).includes(id))).map((p) => p.name),
