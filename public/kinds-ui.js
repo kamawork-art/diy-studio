@@ -51,6 +51,7 @@
         if (press) return void (wait = true);
         wait = false;
         const ts = o.tabs();
+        if (!ts.length) { $(".ds-toolbox").innerHTML = `<p class="ds-sub m-3">此處沒有可自訂的項目。</p>`; return; }
         if (o.acc ? tab !== "" && !ts.some((t) => t[0] === tab) : !ts.some((t) => t[0] === tab)) tab = ts[0][0];
         if (o.acc) return accordion(ts);
         $(".ds-k-tabs").innerHTML = ts.map(([id, name, done]) => `<button type="button" role="tab" class="ds-chip-link ${id === tab ? "on" : ""}" aria-selected="${id === tab}" data-tab="${esc(id)}">${esc(name)}${done ? ` <small>${esc(done)}</small>` : ""}</button>`).join("");

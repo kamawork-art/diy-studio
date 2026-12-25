@@ -4921,6 +4921,7 @@ if (document.getElementById("ds-boot")) window.__dsMountPrint();
         if (press) return void (wait = true);
         wait = false;
         const ts = o.tabs();
+        if (!ts.length) { $(".ds-toolbox").innerHTML = `<p class="ds-sub m-3">此處沒有可自訂的項目。</p>`; return; }
         if (o.acc ? tab !== "" && !ts.some((t) => t[0] === tab) : !ts.some((t) => t[0] === tab)) tab = ts[0][0];
         if (o.acc) return accordion(ts);
         $(".ds-k-tabs").innerHTML = ts.map(([id, name, done]) => `<button type="button" role="tab" class="ds-chip-link ${id === tab ? "on" : ""}" aria-selected="${id === tab}" data-tab="${esc(id)}">${esc(name)}${done ? ` <small>${esc(done)}</small>` : ""}</button>`).join("");
@@ -6892,8 +6893,8 @@ document.addEventListener("input", (e) => {
 function builderBody(p) {
   const c = p.cfg, seg = S.bdSeg || "blocks", bad = B.problems(c), hash = `#p-${p.id}`;
   const nav = `<nav class="kama-subtabs" aria-label="商品設定">${BD_TABS.map(([k, t]) => `<button type="button" class="kama-subtab ${seg === k ? "active" : ""}" data-bdseg="${k}" ${seg === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>`;
-  const top = E.server ? "" : `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="ds-h2 mb-0">${esc(p.name)} ${tag(p.active ? "success" : "secondary", p.active ? "上架" : "下架")}</h2><button class="btn btn-primary" data-bdact="try" ${bad.length ? "disabled" : ""}>預覽買家畫面</button></div>${nav}`;
-  const bar = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><span class="small text-muted" id="bd-status" role="status">${esc(S.bdStatus || "改動將自動儲存。")}</span><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-secondary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><button class="btn btn-sm btn-primary" data-bdact="try" ${bad.length ? "disabled" : ""}>預覽買家畫面</button></div></div>`;
+  const top = E.server ? "" : `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="ds-h2 mb-0">${esc(p.name)} ${tag(p.active ? "success" : "secondary", p.active ? "上架" : "下架")}</h2><button class="btn btn-primary" data-bdact="try">預覽買家畫面</button></div>${nav}`;
+  const bar = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><span class="small text-muted" id="bd-status" role="status">${esc(S.bdStatus || "改動將自動儲存。")}</span><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-secondary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><button class="btn btn-sm btn-primary" data-bdact="try">預覽買家畫面</button></div></div>`;
   const todo = bad.length ? `<div class="kama-notice kama-notice-warn mt-2"><b>上架前尚須完成：</b>${bad.map(esc).join(" ")}</div>` : "";
   if (seg === "share") return `${top}<div class="pt-panel mt-3"><h2 class="ds-h2">匯出商品檔</h2><p>商品檔包含底圖、積木設定與所用材料，可用於備份，或匯入其他網站。</p><button class="btn btn-primary" data-bdact="export" ${c.img ? "" : "disabled"}>匯出商品檔</button><p class="form-text mb-0">原型重新整理後，自行建立的商品即會消失；請先匯出，之後由「新增商品」匯入。</p></div>`;
   if (seg === "basic") return `${top}${todo}`;
@@ -6952,7 +6953,7 @@ document.addEventListener("click", async (e) => {
   if (a === "viewnew") { S.newView = { kind: "view", name: ["背面", "右側", "左側"].find((x) => !B.viewsOf(c).some((q) => B.vname(q) === x)) || "" }; S.bdEdit = "new"; return bdRefresh(); }
   if (a === "nkind") { if (S.newView.kind !== v) S.newView = { kind: v, name: "" }; return bdRefresh(); }
   if (a === "nname") { S.newView.name = v; return bdRefresh(); }
-  if (a === "try") return E.tryIt(p);
+  if (a === "try") { if (!p.cfg.img) return toast("請先上傳底圖，才能預覽買家畫面。"); if (B.problems(p.cfg).length) toast("設定尚未完成，可預覽，但暫時無法上架與下單。"); return E.tryIt(p); }
   if (a === "export") return exportProduct(p);
   if (a === "add") { const n = newBlock(v, c); if (v === "color" && !c.blocks.some((x) => x.type === "color")) try { await tintSubject(c, n); } catch { /* 找不出商品範圍時，維持整張底圖變色 */ } addBlock(c, n); S.bdSel = n.id; S.bdEdit = true; }
   if (a === "optadd") b.opts.push({ id: nid("o"), name: `選項${b.opts.length + 1}`, price: 0 });
