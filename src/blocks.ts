@@ -134,7 +134,7 @@ export async function printPieces(cfg: CustomConfig, d: CustomDoc, sizeOf: (id: 
     }
     if (b.type === "engrave" && d.text[b.id]) {
       const t = d.text[b.id]!;
-      out.push({ label: `${at}${b.name}（文字）`, widthMm: w, heightMm: h, layers: [{ ...(await text(t.ras, B.engraveOf(cfg, b, t).mm)), cx: w / 2, cy: h / 2, rot: 0 }] });
+      out.push({ label: `${at}${b.name}（${B.craftOf(b, t)?.name ?? "文字"}）`, widthMm: w, heightMm: h, layers: [{ ...(await text(t.ras, B.engraveOf(cfg, b, t).mm)), cx: w / 2, cy: h / 2, rot: 0 }] });
     }
     if (b.type === "place") {
       let k = 0;

@@ -97,7 +97,7 @@ function customWorkSheet(order: any, item: any, format: "html" | "csv"): { type:
 <div class="row g-4"><div class="col-md-5 pic">${customSvgs(cfg, doc)}</div><div class="col-md-7">
 <h2 class="h6">備料</h2><table class="table table-sm table-bordered"><thead><tr><th>項目</th><th>每件</th><th>共</th></tr></thead><tbody>${rows.map(([t, hex, q]) => `<tr><td><span class="dot" style="background:${esc(hex)}"></span>${esc(t)}</td><td>${q}</td><td>${q * item.qty}</td></tr>`).join("")}</tbody></table>
 <h2 class="h6 mt-3">位置與內容</h2><ul class="list-unstyled mb-0">${notes.map((t) => `<li style="white-space:pre-wrap">${esc(t)}</li>`).join("")}</ul></div></div>
-<p class="small text-muted mt-3">圖文區、刻字與自訂圖片另附印刷檔。列印請按 Ctrl＋P。</p></body></html>`,
+<p class="small text-muted mt-3">圖片區、文字與自訂圖片另附印刷檔。列印請按 Ctrl＋P。</p></body></html>`,
   };
 }
 

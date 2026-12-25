@@ -8,12 +8,24 @@
   const TYPES = {
     color: { name: "變色", desc: "買家替某個部位選顏色" },
     swap: { name: "換圖", desc: "您準備多張圖，買家選其中一張" },
-    art: { name: "圖文區", desc: "買家自行放入照片、文字與貼圖" },
+    art: { name: "圖片區", desc: "買家自行放入照片與貼圖，可移動與縮放" },
     place: { name: "擺放配件", desc: "買家把配件擺到商品上" },
-    engrave: { name: "刻字", desc: "固定位置輸入一行文字" },
+    engrave: { name: "文字", desc: "買家輸入一行文字，位置固定；可選印刷、刺繡、卡典西德、雷射雕刻" },
     option: { name: "選項", desc: "尺寸、香味等，不影響畫面" },
     layer: { name: "固定圖層", desc: "線條、陰影等，買家不能更改", auto: true }, // 只由分層 SVG 匯入產生
   };
+  /** 文字的加工方式。color：是否有顏色可選；look：畫面上的呈現 */
+  const CRAFTS = {
+    print: { name: "印刷", color: true, desc: "顏色平整，適合各種字型" },
+    embroidery: { name: "刺繡", color: true, desc: "以繡線縫製，有立體感" },
+    vinyl: { name: "卡典西德", color: true, desc: "單色貼膜切割後貼上或燙上" },
+    laser: { name: "雷射雕刻", color: false, desc: "於表面燒刻，沒有顏色" },
+  };
+  /** 這塊文字開放的加工方式：[{ id, price, name, color }]；舊商品沒有設定時為空，照一般文字處理 */
+  const craftsOf = (b) => (b.crafts || []).filter((c) => CRAFTS[c.id]).map((c) => ({ ...c, ...CRAFTS[c.id] }));
+  const craftOf = (b, v) => craftsOf(b).find((c) => c.id === v?.m) || craftsOf(b)[0];
+  /** 文字的顏色：雷射雕刻沒有顏色，只分深色或淺色的刻痕（看材質） */
+  const inkOf = (cfg, b, v) => { const c = craftOf(b, v); if (c && !c.color) return { hex: b.mark === "light" ? "#ffffff" : "#1c1917", alpha: b.mark === "light" ? 0.8 : 0.6 }; return { hex: find(cfg.lib.colors, v?.c)?.hex || colorsOf(cfg, b)[0]?.hex || "#292524", alpha: 1 }; };
   const isPick = (b) => ["color", "swap", "option"].includes(b.type);
   const live = (l) => (l || []).filter((x) => x.active !== false);
   const colorsOf = (cfg, b) => b.colors.map((id) => find(cfg.lib.colors, id)).filter(Boolean);
@@ -103,7 +115,12 @@
       if (b.type === "swap") { const x = pickOf(cfg, b, doc); if (x?.img) body += image(x.img, b.box, b.stretch ? `preserveAspectRatio="none"` : ""); }
       if (b.type === "engrave") {
         const v = doc.text[b.id], t = v?.t || "";
-        if (t) { const size = Math.min(b.box.h * 0.82, b.box.w / textW(t)); body += `<text x="${f1(b.box.x + b.box.w / 2)}" y="${f1(b.box.y + b.box.h / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f1(size)}" fill="${esc(find(cfg.lib.colors, v.c)?.hex || colorsOf(cfg, b)[0]?.hex || "#292524")}" font-family="${esc(fontOf(v.font || b.fonts[0]))}">${esc(t)}</text>`; }
+        if (t) {
+          const size = Math.min(b.box.h * 0.82, b.box.w / textW(t)), k = inkOf(cfg, b, v), sewn = craftOf(b, v)?.id === "embroidery", q = f1(Math.max(size / 14, 0.4));
+          // 刺繡：同色系的細斜紋，看得出是繡線
+          if (sewn) defs += `<pattern id="${id}" width="${q}" height="${q}" patternUnits="userSpaceOnUse" patternTransform="rotate(60)"><rect width="${q}" height="${q}" fill="${esc(k.hex)}"/><rect width="${q}" height="${f1(q * 0.3)}" fill="#000" fill-opacity=".28"/><rect y="${f1(q * 0.5)}" width="${q}" height="${f1(q * 0.25)}" fill="#fff" fill-opacity=".3"/></pattern>`;
+          const ink = `fill="${sewn ? `url(#${id})` : esc(k.hex)}"${k.alpha < 1 ? ` fill-opacity="${k.alpha}"` : ""}`;
+          body += `<text x="${f1(b.box.x + b.box.w / 2)}" y="${f1(b.box.y + b.box.h / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f1(size)}" ${ink} font-family="${esc(fontOf(v.font || b.fonts[0]))}">${esc(t)}</text>`; }
         else if (o.edit || o.admin) body += guide(b, o.admin ? b.name : b.ph || b.name);
       }
       if (b.type === "art" || b.type === "place") {
@@ -129,7 +146,7 @@
     for (const b of blocksOf(cfg)) {
       if (b.type === "layer" || leadOf(cfg, b)) continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) unit += x.price || 0; continue; }
-      if (b.type === "engrave") { const t = doc.text[b.id]?.t || ""; if (t) unit += b.price || 0; else if (b.required) err(`${label(cfg, b)}尚未輸入文字。`, "empty"); if ([...t].length > b.max) err(`${label(cfg, b)}最多 ${b.max} 個字。`); continue; }
+      if (b.type === "engrave") { const t = doc.text[b.id]?.t || ""; if (t) unit += (b.price || 0) + (craftOf(b, doc.text[b.id])?.price || 0); else if (b.required) err(`${label(cfg, b)}尚未輸入文字。`, "empty"); if ([...t].length > b.max) err(`${label(cfg, b)}最多 ${b.max} 個字。`); continue; }
       const list = itemsIn(doc, b);
       if (b.type === "art") {
         if (list.length) unit += b.price || 0;
@@ -151,7 +168,7 @@
       if (b.type === "layer" || leadOf(cfg, b)) continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc), names = [...new Set([b.name, ...blocksOf(cfg).filter((q) => leadOf(cfg, q) === b).map((q) => q.name)])]; if (x) rows.push([`${v.vkind === "part" ? `${vname(v)}・` : ""}${names.join("、")}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
       const at = `區域 ${f1(b.box.w)} × ${f1(b.box.h)} mm，距商品左 ${f1(b.box.x - o.x)}、上 ${f1(b.box.y - o.y)} mm`;
-      if (b.type === "engrave") { const t = doc.text[b.id]; notes.push(t?.t ? `${b.name}：${t.t}（字型 ${K.fontName?.(t.font || b.fonts[0]) || t.font || b.fonts[0]}、${find(cfg.lib.colors, t.c)?.name || colorsOf(cfg, b)[0]?.name || "原色"}；${at}）` : `${b.name}：未輸入`); continue; }
+      if (b.type === "engrave") { const t = doc.text[b.id]; notes.push(t?.t ? `${b.name}：${t.t}（字型 ${K.fontName?.(t.font || b.fonts[0]) || t.font || b.fonts[0]}${craftOf(b, t) ? `、${craftOf(b, t).name}` : ""}、${craftOf(b, t)?.color === false ? "無顏色" : find(cfg.lib.colors, t.c)?.name || colorsOf(cfg, b)[0]?.name || "原色"}；${at}）` : `${b.name}：未輸入`); continue; }
       const list = itemsIn(doc, b);
       notes.push(`${b.name}：${list.length ? at : "未使用"}`);
       list.forEach((i, k) => { const q = itemInfo(cfg, i); if (!q) return; notes.push(`　${k + 1}. ${q.name}：中心距左 ${f1(i.x - b.box.x)}、上 ${f1(i.y - b.box.y)} mm，旋轉 ${Math.round(i.rot || 0)}°`); if (b.type === "place") { const key = i.part || i.id; n.set(key, { q, c: (n.get(key)?.c || 0) + 1 }); } });
@@ -175,7 +192,9 @@
         if (isPick(b) && !leadOf(cfg, b) && !optsOf(cfg, b).length) out.push(`${t}尚未設定可選的項目。`);
         if (b.type === "swap" && live(b.opts).some((x) => !x.img)) out.push(`${t}有選項尚未上傳圖片。`);
         if (b.type === "engrave" && !b.fonts.length) out.push(`${t}尚未選擇字型。`);
-        if (b.type === "art" && !b.photo && !b.words && !b.stickers) out.push(`${t}照片、文字、貼圖至少須開放一項。`);
+        if (b.type === "engrave" && b.crafts && !craftsOf(b).length) out.push(`${t}尚未選擇加工方式。`);
+        if (b.type === "engrave" && craftsOf(b).some((c) => c.color) && !live(colorsOf(cfg, b)).length) out.push(`${t}尚未選擇顏色。`);
+        if (b.type === "art" && !b.photo && !b.words && !b.stickers) out.push(`${t}照片、貼圖至少須開放一項。`);
         if (b.type === "place" && !live(partsOf(cfg, b)).length && !b.photo) out.push(`${t}尚未選擇可用的配件。`);
         if (b.box && (b.box.x < -1 || b.box.y < -1 || b.box.x + b.box.w > cfg.widthMm + 1 || b.box.y + b.box.h > cfg.heightMm + 1)) out.push(`${t}超出底圖範圍。`);
       }
@@ -269,10 +288,10 @@
     const W = c.widthMm, H = c.heightMm, mid = (w, h) => ({ x: r1((W * (1 - w)) / 2), y: r1((H * (1 - h)) / 2), w: r1(W * w), h: r1(H * h) }), has = (l) => l.filter((x) => find(lib.colors, x));
     return { id: id("b"), type, name: TYPES[type].name, ...{
       color: { colors: has(["lc0", "lc4", "lc5", "lc13"]), img: null }, swap: { opts: [], box: mid(0.5, 0.5), stretch: false }, option: { opts: [{ id: id("o"), name: "選項一", price: 0 }] },
-      art: { box: mid(0.6, 0.5), shape: "rect", photo: true, words: true, stickers: true, price: 0, max: 12, required: false },
+      art: { box: mid(0.6, 0.5), shape: "rect", photo: true, words: false, stickers: true, price: 0, max: 12, required: false },
       place: { box: mid(0.7, 0.6), snap: null, parts: lib.parts.filter((x) => x.category !== "字母" && x.active).map((x) => x.id), max: 10, photo: false, required: true },
       layer: { box: { x: 0, y: 0, w: W, h: H }, img: null },
-      engrave: { box: mid(0.5, 0.12), max: 10, ph: "例如：Coco", fonts: ["sans", "round", "hand"], colors: has(["lc4"]), price: 0, required: false },
+      engrave: { box: mid(0.5, 0.12), max: 10, ph: "例如：Coco", fonts: ["sans", "round", "hand"], colors: has(["lc4"]), price: 0, required: false, crafts: [{ id: "print", price: 0 }], mark: "dark" },
     }[type] };
   }
   /** 材料一筆：只取認得的欄位 */
@@ -305,6 +324,10 @@
       for (const k of ["photo", "words", "stickers", "required", "stretch"]) if (k in n) n[k] = !!b[k];
       if ("price" in n) n.price = Math.round(lim(b.price, 0, 1e5));
       if ("max" in n) n.max = Math.round(lim(b.max, 1, b.type === "engrave" ? 40 : 60, 1));
+      if (n.type === "engrave") {
+        n.mark = b.mark === "light" ? "light" : "dark";
+        if (Array.isArray(b.crafts)) n.crafts = Object.keys(CRAFTS).flatMap((id) => { const c = b.crafts.find((q) => q?.id === id); return c ? [{ id, price: Math.round(lim(c.price, 0, 1e5)) }] : []; }); else delete n.crafts;
+      }
       if ("ph" in n) n.ph = words(b.ph, 20);
       if ("shape" in n) n.shape = ["rect", "rounded", "circle"].includes(b.shape) ? b.shape : "rect";
       if ("snap" in n) n.snap = Array.isArray(b.snap) ? b.snap.slice(0, 60).map((s) => ({ x: lim(s?.x, 0, 6000), y: lim(s?.y, 0, 6000) })) : null;
@@ -326,7 +349,7 @@
     const ras = (r) => (r && FID.test(r.id) ? { ras: { id: r.id, f: Math.round(lim(r.f, 20, 2000, 100)) } } : {});
     for (const b of all) {
       if (isPick(b)) { const id = own(raw?.pick, b.id); out.pick[b.id] = (b.type === "color" ? colorsOf(cfg, b) : b.opts).some((o) => o.id === id) ? id : optsOf(cfg, b)[0]?.id || ""; }
-      if (b.type === "engrave") { const v = own(raw?.text, b.id), t = words(v?.t, b.max); if (t.trim()) out.text[b.id] = { t, font: b.fonts.includes(v.font) ? v.font : b.fonts[0], ...(b.colors.includes(v.c) ? { c: v.c } : {}), ...ras(v.ras) }; }
+      if (b.type === "engrave") { const v = own(raw?.text, b.id), t = words(v?.t, b.max); if (t.trim()) out.text[b.id] = { t, font: b.fonts.includes(v.font) ? v.font : b.fonts[0], ...(b.colors.includes(v.c) ? { c: v.c } : {}), ...(craftOf(b, v) ? { m: craftOf(b, v).id } : {}), ...ras(v.ras) }; }
     }
     for (const i of (Array.isArray(raw?.items) ? raw.items : []).slice(0, 200)) {
       const b = i && all.find((q) => q.id === i.b && (q.type === "art" || q.type === "place"));
@@ -376,10 +399,10 @@
     return { blob: await new Promise((r) => c.toBlob(r, "image/png")), f };
   }
   /** 刻字的實際字高（mm）與顏色 */
-  const engraveOf = (cfg, b, v) => ({ mm: Math.min(b.box.h * 0.82, b.box.w / textW(v.t)), hex: find(cfg.lib.colors, v.c)?.hex || colorsOf(cfg, b)[0]?.hex || "#292524" });
+  const engraveOf = (cfg, b, v) => ({ mm: Math.min(b.box.h * 0.82, b.box.w / textW(v.t)), hex: craftOf(b, v)?.color === false ? "#000000" : inkOf(cfg, b, v).hex }); // 雷射雕刻的檔案一律用黑色
 
   K.EXT.modes.custom = { svg, empty, price, sheet };
-  window.DSBlocks = { TYPES, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, leadOf, viewsOf, viewOf, blocksOf, vname, artBox, unsized, imgsOf, picIds, unpack, raster, engraveOf, dim };
+  window.DSBlocks = { TYPES, CRAFTS, craftsOf, craftOf, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, leadOf, viewsOf, viewOf, blocksOf, vname, artBox, unsized, imgsOf, picIds, unpack, raster, engraveOf, dim };
 
   // ───────── 買家的設計畫面：分頁由積木自動產生 ─────────
   if (!window.__dsMountKind) return;
@@ -462,7 +485,7 @@
       // 只列這個視角用得到的；顏色跟著別的視角走的，列出被跟隨的那一塊。「選項」不屬於哪一面，每一面都列
       tabs: () => [...new Set([...views[view].blocks.filter((b) => b.type !== "layer").map((b) => leadOf(cfg, b) || b), ...all.filter((b) => b.type === "option")])].map((b) => {
         const x = isPick(b) && pickOf(cfg, b, doc), n = isPick(b) ? 0 : itemsIn(doc, b).length;
-        return [b.id, b.name, x ? `${b.type === "color" ? `<span class="ds-acc-dot" style="background:${esc(x.hex)}"></span>` : ""}${esc(x.name)}` : b.type === "engrave" ? esc(doc.text[b.id]?.t || "") : n ? `已放 ${n} 項` : ""];
+        return [b.id, b.name, x ? `${b.type === "color" ? `<span class="ds-acc-dot" style="background:${esc(x.hex)}"></span>` : ""}${esc(x.name)}` : b.type === "engrave" ? esc([doc.text[b.id]?.t, doc.text[b.id]?.t && craftOf(b, doc.text[b.id])?.name].filter(Boolean).join("・")) : n ? `已放 ${n} 項` : ""];
       }),
       panel(t) {
 
@@ -471,8 +494,9 @@
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
         if (b.type === "option") return `<div class="vstack gap-2">${optsOf(cfg, b).map((c) => `<button type="button" class="ds-bk-opt ${doc.pick[b.id] === c.id ? "on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${doc.pick[b.id] === c.id}"><span>${esc(c.name)}</span><span class="small">${plus(c.price)}</span></button>`).join("")}</div>`;
         if (b.type === "engrave") {
-          const v = doc.text[b.id] || {}, cs = U.open(colorsOf(cfg, b));
-          return `<label class="form-label" for="k-eng">${esc(b.name)}（最多 ${b.max} 字，${b.price ? `加 ${b.price} 元` : "不加價"}${b.required ? "，必填" : "，可留空"}）</label><input class="form-control" id="k-eng" maxlength="${b.max}" value="${esc(v.t)}" placeholder="${esc(b.ph)}">
+          const v = doc.text[b.id] || {}, ways = craftsOf(b), way = craftOf(b, v), cs = way?.color === false ? [] : U.open(colorsOf(cfg, b));
+          return `<label class="form-label" for="k-eng">${esc(b.name)}（最多 ${b.max} 字，${b.price ? `加 ${b.price} 元，` : ways.some((c) => c.price) ? "" : "不加價，"}${b.required ? "必填" : "可留空"}）</label><input class="form-control" id="k-eng" maxlength="${b.max}" value="${esc(v.t)}" placeholder="${esc(b.ph)}">
+            ${ways.length > 1 ? `<div class="form-label mt-3">加工方式</div><div class="vstack gap-2">${ways.map((c) => `<button type="button" class="ds-bk-opt ${c.id === way.id ? "on" : ""}" data-act="ecraft:${c.id}" aria-pressed="${c.id === way.id}"><span>${c.name}<small class="d-block text-muted fw-normal">${c.desc}</small></span>${c.price ? `<span class="small">${plus(c.price)}</span>` : ""}</button>`).join("")}</div>` : way ? `<p class="form-text mb-0">加工方式：${way.name}${way.price ? `（${plus(way.price)}）` : ""}。${way.color ? "" : "此加工方式沒有顏色可選。"}</p>` : ""}
             ${b.fonts.length > 1 ? `<div class="form-label mt-3">字型</div>${fonts(b.fonts, v.font || b.fonts[0], "efont", v.t)}` : ""}${cs.length > 1 ? `<div class="form-label mt-3">顏色</div>${sws(cs, v.c || cs[0].id, "ecol")}` : ""}`;
         }
         // 圖文區、擺放配件：同一個面板裡加入內容、排圖層、調整選取的那一層
@@ -500,6 +524,7 @@
       const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
       if (a.startsWith("cat:")) { cat = v; return sh.side(); }
       if (a.startsWith("add:")) { adding = b && sh.root.querySelector(`[data-act="${a}"]`)?.getAttribute("aria-expanded") === "true" ? "" : v; return sh.side(); }
+      if (a.startsWith("ecraft:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), m: v }; return sh.commit(); }
       if (a.startsWith("efont:") || a.startsWith("ecol:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), [a[1] === "f" ? "font" : "c"]: v }; return sh.commit(); }
       if (!s) return;
       if (a.startsWith("icol:")) s.c = find(cfg.lib.colors, v).hex;
