@@ -110,3 +110,14 @@ dialog.pt-bd-small{width:min(520px,calc(100vw - 32px))}
 .pt-align .btn{display:flex;align-items:center;justify-content:center;gap:.35rem;min-height:44px;white-space:nowrap}
 .pt-align svg{flex:none}
 @media(max-width:575.98px){.pt-align{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 快速名稱：點文字套用，點 × 移除 */
+.pt-names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.pt-name{display:flex;min-height:44px;border:1px solid var(--kama-line);border-radius:999px;background:var(--kama-surface);overflow:hidden}
+.pt-name button{border:0;background:none;color:inherit;min-width:0}
+.pt-name button:first-child{flex:1;padding:0 0 0 1rem;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-name .pt-name-x{flex:none;width:44px;font-size:1.15rem;line-height:1}
+.pt-name.on{background:var(--kama-primary);border-color:var(--kama-primary);color:var(--kama-on-primary);font-weight:600}
+.pt-name button:focus-visible{outline:3px solid var(--kama-primary);outline-offset:-4px;border-radius:999px}
+.pt-name.on button:focus-visible{outline-color:#fff}
+@media(max-width:575.98px){.pt-names{grid-template-columns:repeat(2,minmax(0,1fr))}}

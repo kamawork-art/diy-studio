@@ -158,6 +158,9 @@ export async function getSetting<T>(db: Db, key: string, dflt: T): Promise<T> {
   const r = await db.query("SELECT value FROM ds_settings WHERE key = $1", [key]);
   return r.rows[0] ? ({ ...dflt, ...r.rows[0].value } as T) : dflt;
 }
+/** 新增視角或配件時的快速名稱：打過的會記住，店家可刪除 */
+export type ViewNames = { view: string[]; part: string[] };
+export const viewNames = (db: Db) => getSetting<ViewNames>(db, "view_names", { view: ["背面", "右側", "左側"], part: ["吊牌", "包裝", "提袋"] });
 export async function setSetting(db: Db, key: string, value: unknown) {
   await db.query("INSERT INTO ds_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [key, JSON.stringify(value)]);
 }

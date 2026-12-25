@@ -24,7 +24,7 @@ import {
   type ShipMethod,
   type ShippingRules,
 } from "../shared/shop-core/src/index.js";
-import { cleanConfig, getProduct, listParts, listProducts, listStickers, setSetting, shippingRules, shopInfo, DEFAULT_SHOP, type ShopInfo } from "./shop.js";
+import { cleanConfig, getProduct, listParts, listProducts, listStickers, setSetting, shippingRules, shopInfo, viewNames, DEFAULT_SHOP, type ShopInfo } from "./shop.js";
 import { mountSets, newSetForm, setBar, setPanels } from "./routes-sets.js";
 import { cleanSets, DEFAULT_SET, listSets, setChips, setKindOf, SET_KINDS, type AssetSet } from "./sets.js";
 import { SAMPLE_STICKERS } from "./sample-stickers.js";
@@ -352,7 +352,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     const right = p
       ? `<div class="ds-panel-head"><h2 class="ds-h2 mb-0">${esc(p.name)}</h2><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="/p/${esc(p.slug)}" target="_blank" rel="noopener noreferrer">檢視商品頁</a><form method="post" action="/admin/products/${esc(p.id)}/delete"><button class="btn btn-sm btn-outline-danger" data-ask="確定要刪除商品「${esc(p.name)}」嗎？${p.active ? "此商品目前上架中，刪除後買家將無法購買。" : ""}刪除後無法復原；已成立的訂單不受影響。" data-ask-ok="刪除商品">刪除商品</button></form></div></div>
         ${subTabsHtml(PRODUCT_TABS(p), c.req.path, { active: PRODUCT_TABS(p).find((x) => x.key === tab)!.href, label: "產品設定" })}
-        ${productForm(p, vendors, tab, await listSets(app.db, setKindOf(p.mode)))}`
+        ${await productForm(p, vendors, tab, await listSets(app.db, setKindOf(p.mode)))}`
       : creating
         ? newProductForms(products)
         : `<div class="ds-empty">請由左側選擇產品，或由右上方新增。</div>`;
@@ -376,9 +376,9 @@ export function mountAdmin(web: Hono<any>, app: App) {
   }
 
   /** 積木設定：畫面由 public/builder.js 產生（原型用同一份），改動即時儲存 */
-  function builderPage(p: Awaited<ReturnType<typeof listProducts>>[number]) {
+  async function builderPage(p: Awaited<ReturnType<typeof listProducts>>[number]) {
     const { lib, ...cfg } = p.config as CustomConfig;
-    const boot = { product: { id: p.id, slug: p.slug, name: p.name, price: p.base_price, summary: p.summary, desc: p.description, active: p.active, mode: "custom", cfg }, lib, fonts: FONTS };
+    const boot = { product: { id: p.id, slug: p.slug, name: p.name, price: p.base_price, summary: p.summary, desc: p.description, active: p.active, mode: "custom", cfg }, lib, fonts: FONTS, names: await viewNames(app.db) };
     return `${builderAssets(["cutout", "draw", "layers", "kinds", "kinds-ui", "blocks", "svg-layers", "builder", "admin-builder"], boot)}`;
   }
   const builderAssets = (js: string[], boot: unknown) => `<div id="ds-builder"><div class="ds-empty">載入中…</div></div><div class="ds-toast" id="toast" role="status" hidden></div>
@@ -403,6 +403,17 @@ export function mountAdmin(web: Hono<any>, app: App) {
     await saveLibItem(app.db.query, kind, item);
     await app.audit.record({ actor, action: old ? "修改材料" : "新增材料", entity: { type: "lib", id: item.id, label: item.name }, before: old && { name: old.name, price: old.price, active: old.active }, after: { name: item.name, price: item.price, active: item.active } });
     return c.json({ item });
+  });
+
+  /** 視角與配件的快速名稱：新增一個或刪除一個 */
+  web.post("/admin/view-names", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const kind = body?.kind === "part" ? "part" : "view", name = str(body?.name, 10);
+    if (!name) return c.json({ error: "請填寫名稱。" }, 400);
+    const names = await viewNames(app.db), rest = names[kind].filter((x) => x !== name);
+    names[kind] = body?.remove ? rest : names[kind].includes(name) ? names[kind] : [...rest, name].slice(-20);
+    await setSetting(app.db, "view_names", names);
+    return c.json({ names });
   });
 
   /** 產生器上傳的圖（底圖、部位圖、選項圖、配件圖） */
@@ -469,7 +480,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
     return back("ok", "已更新範例圖");
   });
 
-  function productForm(p: Awaited<ReturnType<typeof listProducts>>[number], vendors: any[], tab: "basic" | "design" | "variants", sets: AssetSet[]) {
+  async function productForm(p: Awaited<ReturnType<typeof listProducts>>[number], vendors: any[], tab: "basic" | "design" | "variants", sets: AssetSet[]) {
     if (tab === "basic")
       return `<form method="post" action="/admin/products/${esc(p.id)}" enctype="multipart/form-data" class="vstack gap-3"><input type="hidden" name="section" value="basic">
       <div class="ds-panel"><div class="row g-3">
