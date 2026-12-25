@@ -438,3 +438,10 @@ span.ds-line-img { display: block; overflow: hidden; }
   .ds-ed:has(.ds-acc-i.on) :is(.ds-ed-bar, .ds-views) { display: none; }
   .ds-ed:has(.ds-acc-i.on) .ds-k-stage svg.ds-k-svg { max-height: max(150px, calc(62dvh - 290px)); }
 }
+
+/* 手機彈出視窗：標題列已有名稱，內容不重複；分頁與按鈕列收緊 */
+@media (max-width: 991.98px) {
+  .ds-split-open > .ds-split-main { gap: .5rem; }
+  .ds-split-open .ds-panel-head { justify-content: flex-end; margin: .5rem 0 0; }
+  .ds-split-open .ds-panel-head + .kama-subtabs { margin: 0; }
+}

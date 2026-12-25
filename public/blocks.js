@@ -192,7 +192,8 @@
       const at = many ? vname(cfg) : "";
       if (!cfg.img) out.push(`${at}尚未上傳底圖。`);
       else if (unsized(cfg) && !cfg.auto) out.push(`${at}尚未填寫商品實際寬度。`);
-      if (cfg.blocks.filter((b) => b.type === "color" && !b.img).length > 1) out.push(`${at}僅能有一個「變色」套用於整張底圖。`);
+      const whole = cfg.blocks.filter((b) => b.type === "color" && !b.img);
+      for (const b of whole.slice(1)) out.push(`${at}「${b.name}」和「${whole[0].name}」都套用於整張底圖，請刪除其中一個。`);
       for (const b of cfg.blocks) {
         const t = `${at}「${b.name}」`;
         if (isPick(b) && !leadOf(cfg, b) && !optsOf(cfg, b).length) out.push(`${t}尚未設定可選的項目。`);
