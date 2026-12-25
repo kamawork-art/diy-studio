@@ -10,7 +10,7 @@
   /** 外殼。o：{ boot, doc, tabs(), panel(tab), stage(el), acts, hint, onAct, onPick, afterPanel } */
   window.DSShell = (o) => {
     const { boot, doc } = o;
-    const root = document.getElementById("ds-editor");
+    const root = document.getElementById("ds-editor"), small = () => matchMedia("(max-width: 991.98px)").matches;
     window.__dsAbort?.abort();
     const ac = (window.__dsAbort = new AbortController());
     const sig = { signal: ac.signal };
@@ -52,7 +52,7 @@
         wait = false;
         const ts = o.tabs();
         if (!ts.length) { $(".ds-toolbox").innerHTML = `<p class="ds-sub m-3">此處沒有可自訂的項目。</p>`; return; }
-        if (o.acc ? tab !== "" && !ts.some((t) => t[0] === tab) : !ts.some((t) => t[0] === tab)) tab = ts[0][0];
+        if (o.acc ? tab !== "" && !ts.some((t) => t[0] === tab) : !ts.some((t) => t[0] === tab)) tab = o.acc && small() ? "" : ts[0][0];
         if (o.acc) return accordion(ts);
         $(".ds-k-tabs").innerHTML = ts.map(([id, name, done]) => `<button type="button" role="tab" class="ds-chip-link ${id === tab ? "on" : ""}" aria-selected="${id === tab}" data-tab="${esc(id)}">${esc(name)}${done ? ` <small>${esc(done)}</small>` : ""}</button>`).join("");
         $(".ds-k-body").innerHTML = o.panel(tab);
@@ -69,8 +69,11 @@
     };
     /** 摺疊選單（o.acc）：點開一項，其他自動收合；標題右側顯示目前的選擇。tabs() 第三格是該選擇的 HTML */
     function accordion(ts) {
+      const old = $(".ds-k-body"), keep = old?.dataset.of === tab ? old.scrollTop : 0, left = $(".ds-toolbox").scrollLeft;
       const focus = document.activeElement?.closest?.(".ds-acc-h")?.dataset.tab;
-      $(".ds-toolbox").innerHTML = ts.map(([id, name, now], i) => `<div class="ds-acc-i ${id === tab ? "on" : ""}"><button type="button" class="ds-acc-h" data-tab="${esc(id)}" aria-expanded="${id === tab}" ${id === tab ? `aria-controls="ds-acc-${i}"` : ""}><span class="ds-acc-n">${esc(name)}</span><span class="ds-acc-v">${now || ""}</span><svg class="ds-acc-a" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>${id === tab ? `<div class="ds-k-body" id="ds-acc-${i}">${o.panel(tab)}</div>` : ""}</div>`).join("");
+      $(".ds-toolbox").innerHTML = ts.map(([id, name, now], i) => `<div class="ds-acc-i ${id === tab ? "on" : ""}"><button type="button" class="ds-acc-h" data-tab="${esc(id)}" aria-expanded="${id === tab}" ${id === tab ? `aria-controls="ds-acc-${i}"` : ""}><span class="ds-acc-n">${esc(name)}</span><span class="ds-acc-v">${now || ""}</span><svg class="ds-acc-a" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>${id === tab ? `<div class="ds-k-body" id="ds-acc-${i}" data-of="${esc(id)}"><div class="ds-acc-sh"><b>${esc(name)}</b><button type="button" class="ds-sheet-x" data-tab="${esc(id)}" aria-label="關閉「${esc(name)}」">×</button></div>${o.panel(tab)}</div>` : ""}</div>`).join("");
+      $(".ds-toolbox").scrollLeft = left; if (tab && small() && old?.dataset.of !== tab) { const on = $(".ds-acc-i.on"), bar = $(".ds-toolbox"); bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 12; }
+      if (keep) $(".ds-k-body").scrollTop = keep;
       if (focus) $(`.ds-acc-h[data-tab="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
       if (tab) o.afterPanel?.($(".ds-k-body"), tab);
     }
@@ -78,7 +81,9 @@
     function toggle(id) {
       const at = () => $(`.ds-acc-h[data-tab="${CSS.escape(id)}"]`)?.getBoundingClientRect().top || 0, was = at();
       api.setTab(tab === id ? "" : id);
-      window.scrollBy(0, at() - was);
+      if (!small()) return window.scrollBy(0, at() - was);
+      // 手機：設定從底部彈出，圖移到上方才看得到變化
+      if (tab) window.scrollBy(0, $(".ds-ed-stage").getBoundingClientRect().top - (document.querySelector(".kama-topbar")?.offsetHeight || 0));
     }
     function buttons() {
       $("[data-sh=undo]").disabled = !undo.length;
@@ -95,6 +100,7 @@
     root.addEventListener("click", async (e) => {
       const sh = e.target.closest("[data-sh]")?.dataset.sh, t = e.target.closest("[data-tab]"), a = e.target.closest("[data-act]"), p = e.target.closest("[data-pick]"), vw = e.target.closest("[data-view]");
       if (vw) return o.onView?.(vw.dataset.view);
+
       if (sh === "undo") return step(undo, redo);
       if (sh === "redo") return step(redo, undo);
       if (sh === "clear") {
@@ -106,6 +112,7 @@
       if (p && !p.disabled) return o.onPick?.(p.dataset.pick, p);
       if (a && !a.disabled) return o.onAct?.(a.dataset.act, a);
     }, sig);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && o.acc && small() && tab && !document.querySelector("dialog[open]")) api.setTab(""); }, sig);
     let ready = true;
     function issues(list) {
       ready = window.DSGate(root, list);

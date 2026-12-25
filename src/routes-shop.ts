@@ -26,7 +26,7 @@ import {
   type ShipMethod,
 } from "../shared/shop-core/src/index.js";
 import { catalogFrom, designAssetIds, getProduct, listParts, listProducts, listStickers, priceDesign, shippingRules, shopInfo, type AnyDesign, type Product } from "./shop.js";
-import { blocksOf, checkCustomAssets, cleanCustomDoc, customSvg, emptyCustomDoc, missingRaster, snapshotConfig, type CustomConfig, type CustomDoc } from "./blocks.js";
+import { addonLine, blocksOf, checkCustomAssets, cleanCustomDoc, customSvg, emptyCustomDoc, missingRaster, snapshotConfig, type CustomConfig, type CustomDoc } from "./blocks.js";
 import { cleanPrintConfig, FONTS, type PrintConfig, type BeadsConfig } from "./product.js";
 import { DEFAULT_SET, pickParts, pickStickers } from "./sets.js";
 import { VERSION } from "./web.js";
@@ -367,7 +367,7 @@ export function mountShop(web: Hono<any>, app: App) {
           (l) => `<div class="ds-line ds-line-cart">
           ${l.doc.mode === "custom" ? `<span class="ds-line-img">${customSvg(l.product.config as CustomConfig, l.doc)}</span>` : `<img class="ds-line-img" src="/api/designs/${esc(l.designId)}/preview.png" alt="" loading="lazy">`}
           <div class="flex-grow-1"><div class="fw-semibold">${esc(l.product.name)}</div>
-            <div class="small text-muted">${l.variant ? esc(l.variant.name) + "・" : ""}${money(l.priced.unitPrice)} × ${l.qty}</div>
+            <div class="small text-muted">${l.variant ? esc(l.variant.name) + "・" : ""}${money(l.priced.unitPrice)} × ${l.qty}</div>${addonLine(l.product.mode, l.product.config, l.doc)}
             ${l.priced.issues.filter((i) => i.level === "error").map((i) => `<div class="small text-danger">${esc(i.message)}</div>`).join("")}
           </div>
           <form method="post" action="/cart/${esc(l.id)}" class="d-flex gap-2 align-items-center">
@@ -716,7 +716,7 @@ export function mountShop(web: Hono<any>, app: App) {
         <div class="ds-list">${items.rows
           .map(
             (i) => `<div class="ds-line"><div class="flex-grow-1"><div class="fw-semibold">${esc(i.product_snapshot.name)}</div>
-            <div class="small text-muted">${i.variant_name ? esc(i.variant_name) + "・" : ""}${money(i.unit_price)} × ${i.qty}</div></div></div>`,
+            <div class="small text-muted">${i.variant_name ? esc(i.variant_name) + "・" : ""}${money(i.unit_price)} × ${i.qty}</div>${addonLine(i.product_snapshot.mode, i.product_snapshot.config, i.design_snapshot)}</div></div>`,
           )
           .join("")}</div>
         <hr><div class="d-flex justify-content-between"><span>商品</span><span>${money(o.subtotal)}</span></div>

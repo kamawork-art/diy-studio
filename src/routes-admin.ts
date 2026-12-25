@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Hono, Context } from "hono";
-import { B, blocksOf, cleanCustomConfig, cleanCustomDoc, customProblems, customSvg, FONT_IDS, loadLib, saveLibItem, storedConfig, type CustomConfig, type Lib, type LibItem } from "./blocks.js";
+import { addonLine, B, blocksOf, cleanCustomConfig, cleanCustomDoc, customProblems, customSvg, FONT_IDS, loadLib, saveLibItem, storedConfig, type CustomConfig, type Lib, type LibItem } from "./blocks.js";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { adminConfigured, adminMissing, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordHints, passwordOk, guestId, SETTINGS_TABS, startAdmin, VERSION } from "./web.js";
+import { adminConfigured, adminMissing, adminPage, badge, clientIp, endAdmin, esc, fmtTime, L, money, pageHead, passwordHints, passwordOk, guestId, SETTINGS_TABS, split, startAdmin, VERSION } from "./web.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
@@ -59,7 +59,6 @@ async function saveImage(app: App, file: unknown, kind: "blank" | "cover" | "par
 }
 
 /** 左邊列表、右邊內容（使用者偏好：兩欄，不用回上一頁找選單） */
-const split = (left: string, right: string) => `<div class="ds-split"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${right}</section></div>`;
 
 /** 目前在哪個素材庫：網址沒寫就看選中的素材，再不然是預設素材庫 */
 const libOf = (sets: { id: string }[], q: string | undefined, cur: { sets: string[] } | null) => (q === "new" ? "new" : sets.some((x) => x.id === q) ? q! : cur ? (cur.sets.includes(DEFAULT_SET) ? DEFAULT_SET : (cur.sets[0] ?? DEFAULT_SET)) : DEFAULT_SET);
@@ -193,7 +192,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
           : `<div class="ds-empty">沒有符合條件的訂單。${status || q || vendor ? `<a href="/admin/orders">清除篩選</a>` : ""}</div>`
       }</div>`;
     const right = id ? await orderDetail(c, id, vendors.rows) : `<div class="ds-empty">請由左側選擇訂單。</div>`;
-    return adminPage(c, { title: "訂單", crumbs: [{ label: "訂單" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("訂單", { sub: `${status && isStatus(status) ? `「${STATUS_LABEL[status]}」` : vendor === "none" ? "尚未指定廠商" : "全部"}，共 ${list.rows.length} 筆。` }) + chips + split(left, right) });
+    return adminPage(c, { title: "訂單", crumbs: [{ label: "訂單" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("訂單", { sub: `${status && isStatus(status) ? `「${STATUS_LABEL[status]}」` : vendor === "none" ? "尚未指定廠商" : "全部"}，共 ${list.rows.length} 筆。` }) + chips + split(left, right, id ? { open: { title: "訂單內容", close: qs({ id: undefined }) } } : { idle: true }) });
   });
 
   async function orderDetail(c: Context, id: string, vendors: any[]) {
@@ -223,7 +222,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
           const hasSheet = i.product_snapshot.mode !== "print";
           const files = (spec?.files ?? []) as { label: string; id: string }[];
           return `<div class="ds-line align-items-start">${itemPic(o.id, i)}
-          <div class="flex-grow-1"><div class="fw-semibold">${esc(i.product_snapshot.name)} × ${i.qty}</div><div class="small text-muted">${i.variant_name ? esc(i.variant_name) + "・" : ""}${money(i.unit_price)}</div>
+          <div class="flex-grow-1"><div class="fw-semibold">${esc(i.product_snapshot.name)} × ${i.qty}</div><div class="small text-muted">${i.variant_name ? esc(i.variant_name) + "・" : ""}${money(i.unit_price)}</div>${addonLine(i.product_snapshot.mode, i.product_snapshot.config, i.design_snapshot)}
           <div class="d-flex flex-wrap gap-2 mt-2">
             ${files.map((f) => `<a class="btn btn-sm btn-outline-primary" href="/files/${esc(f.id)}?download=${esc(o.order_no)}">下載 ${esc(f.label)}</a>`).join("")}
             <form method="post" action="/admin/orders/${esc(o.id)}/items/${esc(i.id)}/print"><button class="btn btn-sm btn-outline-secondary" data-busy="產生中…">${files.length ? "重新產生印刷檔" : "產生印刷檔"}</button></form>
@@ -356,7 +355,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
       : creating
         ? newProductForms(products)
         : `<div class="ds-empty">請由左側選擇產品，或由右上方新增。</div>`;
-    return adminPage(c, { title: p ? `產品：${p.name}` : "產品", crumbs: p ? [{ label: "產品", href: "/admin/products" }, { label: p.name }] : [{ label: "產品" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("產品", { sub: `共 ${products.length} 個，上架中 ${products.filter((x) => x.active).length} 個。`, actions }) + split(left, right) });
+    return adminPage(c, { title: p ? `產品：${p.name}` : "產品", crumbs: p ? [{ label: "產品", href: "/admin/products" }, { label: p.name }] : [{ label: "產品" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("產品", { sub: `共 ${products.length} 個，上架中 ${products.filter((x) => x.active).length} 個。`, actions }) + split(left, right, p || (creating && products.length) ? { open: { title: p ? p.name : "新增產品", close: "/admin/products" } } : { idle: !creating }) });
   }
 
   /** 產品頁左欄上方：商品與材料庫切換 */
@@ -750,7 +749,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
           <div class="col-md-3"><label class="form-label" for="lt-len">長度（mm）</label><input class="form-control" id="lt-len" type="number" step="0.1" name="length_mm" value="7"></div><div class="col-md-3"><label class="form-label" for="lt-price">價格（元）</label><input class="form-control" id="lt-price" type="number" name="price" value="10"></div></div>
           <div class="form-text mt-0">已存在的字母將略過。</div><div><button class="btn btn-outline-primary">批次建立</button></div></form>`}`
       : `${await setPanels(app, "bead", set, every, swatch)}`;
-    return adminPage(c, { title: "串珠零件", crumbs: [{ label: "串珠零件" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("串珠零件", { sub: `串珠商品的珠子、繩子與扣頭；共 ${every.length} 項。`, actions: `<a class="btn ${showForm ? "btn-outline-primary" : "btn-primary"}" href="/admin/beads?new=1${libQ(set ? lib : DEFAULT_SET)}">新增零件</a>` }) + setBar("bead", sets, lib, every) + (set ? split(left, right) : right) });
+    return adminPage(c, { title: "串珠零件", crumbs: [{ label: "串珠零件" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("串珠零件", { sub: `串珠商品的珠子、繩子與扣頭；共 ${every.length} 項。`, actions: `<a class="btn ${showForm ? "btn-outline-primary" : "btn-primary"}" href="/admin/beads?new=1${libQ(set ? lib : DEFAULT_SET)}">新增零件</a>${set ? ` <a class="btn btn-outline-secondary d-lg-none" href="/admin/beads?manage=1${libQ(lib)}">管理素材庫</a>` : ""}` }) + setBar("bead", sets, lib, every) + (set ? split(left, right, showForm || c.req.query("manage") ? { open: { title: cur ? cur.name : showForm ? "新增零件" : `管理「${set.name}」`, close: `/admin/beads${lib === DEFAULT_SET ? "" : `?lib=${encodeURIComponent(lib)}`}` } } : { idle: true }) : right) });
   });
 
   web.post("/admin/beads/letters", async (c) => {
@@ -844,7 +843,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
         <div><button class="btn btn-primary" data-busy="上傳中…">上傳貼圖</button></div></form>
         ${every.length ? "" : `<form method="post" action="/admin/stickers/sample" class="mt-3"><button class="btn btn-outline-primary">建立範例貼圖</button></form>`}
         ${await setPanels(app, "sticker", set, every, thumb)}`;
-    return adminPage(c, { title: "貼圖", crumbs: [{ label: "貼圖" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("貼圖", { sub: `買家設計圖片類商品時可選用；共 ${every.length} 張。`, actions: cur ? `<a class="btn btn-outline-primary" href="/admin/stickers${lib === DEFAULT_SET ? "" : `?lib=${esc(lib)}`}">上傳貼圖</a>` : "" }) + setBar("sticker", sets, lib, every) + (set ? split(left, right) : right) });
+    return adminPage(c, { title: "貼圖", crumbs: [{ label: "貼圖" }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: pageHead("貼圖", { sub: `買家設計圖片類商品時可選用；共 ${every.length} 張。`, actions: set ? `<a class="btn btn-primary ${cur ? "" : "d-lg-none"}" href="/admin/stickers?new=1${libQ(lib)}">上傳貼圖</a>` : "" }) + setBar("sticker", sets, lib, every) + (set ? split(left, right, cur || c.req.query("new") ? { open: { title: cur ? cur.name : "上傳貼圖", close: `/admin/stickers${lib === DEFAULT_SET ? "" : `?lib=${encodeURIComponent(lib)}`}` } } : { idle: true }) : right) });
   });
 
   web.post("/admin/stickers/sample", async (c) => {
@@ -928,7 +927,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
           <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" ${cur ? (cur.active ? "checked" : "") : "checked"}> 合作中</label></div>
         </div><div class="ds-savebar"><button class="btn btn-primary">${cur ? "儲存廠商" : "新增廠商"}</button>${cur ? ` <a class="btn btn-outline-secondary" href="/vendor/${esc(cur.id)}">檢視此廠商的後台</a>` : ""}</div></form>`
         : `<div class="ds-empty">請由左側選擇廠商，或由右上方新增。各廠商可設定各自的檔案格式。</div>`;
-    return adminPage(c, { title: "廠商", path: "/admin/settings", crumbs: [{ label: "設定", href: "/admin/settings" }, { label: "廠商" }], flash: c.req.query("ok") ?? null, body: pageHead("設定") + subTabsHtml(SETTINGS_TABS, "/admin/vendors", { label: "設定", active: "/admin/vendors" }) + `<div class="ds-panel-head"><p class="ds-sub mb-0">共 ${vendors.length} 家；上架產品時可指定可製作的廠商。</p><a class="btn ${cur || c.req.query("new") ? "btn-outline-primary" : "btn-primary"}" href="/admin/vendors?new=1">新增廠商</a></div>` + split(left, right) });
+    return adminPage(c, { title: "廠商", path: "/admin/settings", crumbs: [{ label: "設定", href: "/admin/settings" }, { label: "廠商" }], flash: c.req.query("ok") ?? null, body: pageHead("設定") + subTabsHtml(SETTINGS_TABS, "/admin/vendors", { label: "設定", active: "/admin/vendors" }) + `<div class="ds-panel-head"><p class="ds-sub mb-0">共 ${vendors.length} 家；上架產品時可指定可製作的廠商。</p><a class="btn ${cur || c.req.query("new") ? "btn-outline-primary" : "btn-primary"}" href="/admin/vendors?new=1">新增廠商</a></div>` + split(left, right, cur || c.req.query("new") ? { open: { title: cur ? cur.name : "新增廠商", close: "/admin/vendors" } } : { idle: true }) });
   });
 
   web.post("/admin/vendors/:id", async (c) => {

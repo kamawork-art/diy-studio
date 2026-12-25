@@ -5,7 +5,7 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.18.0";
+export const VERSION = "0.19.0";
 
 export const L = createLayout({
   name: "DIY 工作室",
@@ -90,6 +90,13 @@ export function adminPage(c: Context, o: Omit<PageOptions, "area" | "tabs">, sta
     },
     status,
   );
+}
+
+/** 左清單、右內容。手機沒有左右之分：有選取或新增時（open），右側改成彈出視窗；沒有時（idle）只顯示清單。
+    新增與編輯一律走這裡，不要讓內容排在長長的清單下面 */
+export function split(left: string, right: string, o: { open?: { title: string; close: string }; idle?: boolean } = {}): string {
+  const head = o.open ? `<div class="ds-sheet-h"><div class="ds-sheet-t">${esc(o.open.title)}</div><a class="ds-sheet-x" href="${esc(o.open.close)}" aria-label="關閉，回到清單">×</a></div>` : "";
+  return `<div class="ds-split ${o.open ? "ds-split-open" : o.idle ? "ds-split-idle" : ""}"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${head}${right}</section></div>`;
 }
 
 /** 一組卡片在電腦上一排放幾個（風格規範一之二之二）：5 個以內一排放完；更多就挑最後一排空格最少的欄數 */

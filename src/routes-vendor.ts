@@ -1,9 +1,10 @@
 import type { Hono, Context } from "hono";
 import type { App } from "./app.js";
-import { badge, esc, fmtTime, L, pageHead } from "./web.js";
+import { badge, esc, fmtTime, L, pageHead, split } from "./web.js";
 import { passwordActor } from "./vendor/kama-audit/index.js";
 import { SHIP_LABEL, STATUS_LABEL, STATUS_TONE, VENDOR_MOVES, type OrderStatus, type ShipMethod } from "../shared/shop-core/src/index.js";
 import { assemblyFor, generatePrintFiles } from "./fulfil.js";
+import { addonLine } from "./blocks.js";
 import { itemPic, itemFonts, restock, sheetName } from "./routes-admin.js";
 
 /**
@@ -77,7 +78,7 @@ export function mountVendor(web: Hono<any>, app: App) {
           .map((i) => {
             const files = (i.print_spec?.files ?? []) as { label: string; id: string }[];
             return `<div class="ds-line align-items-start">${itemPic(o.id, i)}<div class="flex-grow-1">
-            <div class="ds-line-t">${esc(i.product_snapshot.name)} × ${i.qty}</div><div class="small text-muted">${esc(i.variant_name ?? "")}</div>
+            <div class="ds-line-t">${esc(i.product_snapshot.name)} × ${i.qty}</div><div class="small text-muted">${esc(i.variant_name ?? "")}</div>${addonLine(i.product_snapshot.mode, i.product_snapshot.config, i.design_snapshot)}
             <div class="d-flex flex-wrap gap-2 mt-2">${files.map((f) => `<a class="btn btn-sm btn-outline-primary" href="/files/${esc(f.id)}?download=${esc(o.order_no)}">下載 ${esc(f.label)}</a>`).join("")}
             <form method="post" action="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/print"><button class="btn btn-sm btn-outline-secondary" data-busy="產生中…">${files.length ? "重新產生印刷檔" : "產生印刷檔"}</button></form>
             ${i.product_snapshot.mode !== "print" ? `<a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly" target="_blank" rel="noopener noreferrer">檢視${sheetName(i)}</a><a class="btn btn-sm btn-outline-secondary" href="/vendor/${esc(v.id)}/orders/${esc(o.id)}/items/${esc(i.id)}/assembly?format=csv">下載組裝單 CSV</a>` : ""}
@@ -94,7 +95,7 @@ export function mountVendor(web: Hono<any>, app: App) {
             : ""
         }`;
     }
-    return vendorPage(c, v, { title: `${v.name}｜廠商後台`, crumbs: [{ label: v.name }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: `${pageHead(done ? "已出貨" : "待處理訂單", { sub: `${v.name}，共 ${list.rows.length} 筆。` })}<div class="ds-split"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${right}</section></div>` });
+    return vendorPage(c, v, { title: `${v.name}｜廠商後台`, crumbs: [{ label: v.name }], flash: c.req.query("ok") ?? null, error: c.req.query("e") ?? null, body: `${pageHead(done ? "已出貨" : "待處理訂單", { sub: `${v.name}，共 ${list.rows.length} 筆。` })}${split(left, right, o ? { open: { title: o.order_no, close: `/vendor/${v.id}${done ? "?done=1" : ""}` } } : { idle: true })}` });
   });
 
   web.post("/vendor/:vid/orders/:oid/items/:item/print", async (c) => {

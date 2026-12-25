@@ -93,3 +93,15 @@ document.addEventListener("submit", (e) => {
     }
   }, 800);
 });
+
+/* 手機的彈出視窗（.ds-split-open）：儲存後的提示移進視窗才看得到；Esc 關閉 */
+document.addEventListener("DOMContentLoaded", () => {
+  const box = document.querySelector(".ds-split-open > .ds-split-main");
+  if (!box || getComputedStyle(box).position !== "fixed") return;
+  for (const f of document.querySelectorAll(".kama-flash")) box.querySelector(".ds-sheet-h").after(f);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+  const x = document.querySelector(".ds-split-open .ds-sheet-x");
+  if (x?.offsetParent) x.click();
+});

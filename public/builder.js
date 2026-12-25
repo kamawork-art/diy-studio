@@ -84,10 +84,12 @@ const bdOver = (c, solo) => {
   return guide + c.blocks.filter((b) => b.box && !(b.type === "layer" && inGroup(b))).sort((a, b) => (solo ? (a.id === S.bdSel) - (b.id === S.bdSel) : 0) || area(b) - area(a)).map((b) => { const { x, y, w, h } = b.box, on = b.id === S.bdSel, tone = toneOf(b)[0]; return `<g data-bbox="${b.id}" style="${solo && !on ? "pointer-events:none;opacity:.35" : fixedPos(b) ? "" : "cursor:move"}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${tone}" fill-opacity="${on ? 0.12 : 0}" stroke="${tone}" stroke-width="${pen * (on ? 1.6 : 0.7)}" ${on ? "" : `stroke-dasharray="${pen * 2} ${pen * 2}"`}/>${on && !fixedPos(b) ? `<circle data-bsize="1" cx="${x + w}" cy="${y + h}" r="${pen * 3.4}" fill="${tone}" stroke="#fff" stroke-width="${pen}" style="cursor:nwse-resize"/>` : ""}</g>${on && b.snap ? b.snap.map((s, i) => `<g data-bsnap="${i}" style="cursor:pointer"><circle cx="${s.x}" cy="${s.y}" r="${pen * 4}" fill="${tone}" stroke="#fff" stroke-width="${pen}"/><text x="${s.x}" y="${s.y}" fill="#fff" font-size="${pen * 5}" text-anchor="middle" dominant-baseline="central">${i + 1}</text></g>`).join("") : ""}`; }).join("");
 };
 /** 固定在上方的高度：電腦只有頁首；手機的預覽圖也固定，積木分類接在它下面 */
+/** 手機上積木設定開在彈出視窗裡：捲動的是視窗，不是整頁 */
+const sheet = () => { const el = $(".ds-split-open > .ds-split-main"); return el && getComputedStyle(el).position === "fixed" ? el : null; };
 const stick = () => {
   const box = $(".pt-bd"), left = $(".pt-bd-left"), pal = $(".pt-bd-new");
   if (!pal) return;
-  const bar = [...document.querySelectorAll("header, .kama-topbar, .pt-top")].reduce((n, x) => { const c = getComputedStyle(x); return ["sticky", "fixed"].includes(c.position) && x.offsetHeight < 160 ? Math.max(n, x.offsetHeight) : n; }, 0);
+  const bar = sheet() ? sheet().querySelector(".ds-sheet-h").offsetHeight : [...document.querySelectorAll("header, .kama-topbar, .pt-top")].reduce((n, x) => { const c = getComputedStyle(x); return ["sticky", "fixed"].includes(c.position) && x.offsetHeight < 160 ? Math.max(n, x.offsetHeight) : n; }, 0);
   const one = left.offsetWidth > box.offsetWidth * 0.8, top = bar + (one ? left.offsetHeight : 0);
   box.style.setProperty("--bd-bar", `${bar}px`); box.style.setProperty("--bd-top", `${top}px`); box.style.setProperty("--bd-under", `${top + pal.offsetHeight + 8}px`);
 };
@@ -287,12 +289,15 @@ function newViewForm() {
   return `<div class="form-label">類型</div><div class="row row-cols-2 g-2 mb-3">${card("view", "視角", "同一件商品的另一面。同名部位自動一起換色。")}${card("part", "配件", "另一個物件，例如吊牌、包裝。顏色單獨選擇。")}</div>
     <label class="form-label" for="nv-name">名稱</label><input class="form-control" id="nv-name" maxlength="10" value="${esc(n.name)}" placeholder="例如：${FIRST_NAME[n.kind]}">
     ${names.length ? `<div class="pt-names mt-2" role="group" aria-label="快速名稱">${names.map((x) => `<span class="pt-name ${n.name === x ? "on" : ""}"><button type="button" data-bdact="nname:${esc(x)}" aria-pressed="${n.name === x}">${esc(x)}</button><button type="button" class="pt-name-x" data-bdact="ndel:${esc(x)}" aria-label="移除快速名稱「${esc(x)}」" title="移除">×</button></span>`).join("")}</div><div class="form-text">輸入新名稱後會自動記住，下次可直接點選。</div>` : ""}
-    <div class="form-label mt-3">原稿</div>${upl("newview", "上傳原稿", "btn-primary btn-lg")}<div class="form-text">可使用 SVG、AI 或圖片。${n.kind === "view" ? "請用和正面相同的比例繪製，實際寬度即可自動換算。" : ""}圖層命名規則相同：名稱含「不動」為固定，其餘皆可變色。</div>`;
+    ${n.kind === "part" ? `<div class="mt-3"></div>${saleForm(n)}` : ""}<div class="form-label mt-3">原稿</div>${upl("newview", "上傳原稿", "btn-primary btn-lg")}<div class="form-text">可使用 SVG、AI 或圖片。${n.kind === "view" ? "請用和正面相同的比例繪製，實際寬度即可自動換算。" : ""}圖層命名規則相同：名稱含「不動」為固定，其餘皆可變色。</div>`;
 }
+/** 配件的提供方式：買家自行加購，或每件商品都附。v 是現有的配件，或新增中的 S.newView */
+const saleForm = (v) => `<div class="form-label">提供方式${tip("加購：買家勾選才製作、才加價。隨附：每件商品都有，費用請計入底價。")}</div><div class="pt-chips pt-chips-2 mb-3">${[["1", "買家自行加購"], ["0", "每件隨附"]].map(([k, t]) => `<label class="pt-chip-in"><input type="radio" name="bd-addon" data-bk="addon" value="${k}" ${(v.addon !== false) === (k === "1") ? "checked" : ""}><span>${t}</span></label>`).join("")}</div>
+    ${v.addon === false ? "" : `<label class="form-label" for="bd-addprice">加購價</label><div class="input-group mb-3"><input class="form-control" type="number" id="bd-addprice" data-bk="addprice" min="0" step="1" value="${v.price || 0}"><span class="input-group-text">元</span></div>`}`;
 /** 底圖那一列的「編輯細項」：名稱、實際寬度、更換底圖 */
 function viewForm(p) {
   const c = cv(), a = B.artBox(c), src = c.blocks.some((b) => b.src), many = B.viewsOf(c).length > 1, main = B.viewsOf(c)[0], todo = B.unsized(c);
-  return `${many ? `<label class="form-label" for="bd-vname">${c.vkind === "part" ? "配件名稱" : "視角名稱"}</label><input class="form-control mb-3" id="bd-vname" data-bk="vname" maxlength="10" value="${esc(B.vname(c))}">` : ""}
+  return `${many ? `<label class="form-label" for="bd-vname">${c.vkind === "part" ? "配件名稱" : "視角名稱"}</label><input class="form-control mb-3" id="bd-vname" data-bk="vname" maxlength="10" value="${esc(B.vname(c))}">${c.vkind === "part" ? saleForm(c) : ""}` : ""}
     <label class="form-label" for="bd-w2">商品實際寬度</label>${tip(src ? "量商品最寬處，例如左袖口到右袖口；四周留白不計。" : "這張圖左右邊緣之間的實際尺寸。")}<div class="input-group"><input class="form-control" type="number" id="bd-w2" data-bk="width" min="5" max="3000" step="any" value="${todo ? "" : r1(a.w)}" placeholder="例如：850"><span class="input-group-text">mm</span></div>
     <div class="form-text">${src ? "請填寫商品最寬處的尺寸，例如左袖口到右袖口；四周留白不計。向量圖沒有固定大小，圖片區、文字與印刷檔皆依此換算。" : "請填寫這張圖左右邊緣之間的實際尺寸；圖片區、文字與印刷檔皆依此換算。"}${c.auto ? ` 目前依「${esc(B.vname(main))}」的比例自動換算；自行填寫後即改為獨立設定。` : ""}</div>
     ${todo ? "" : `<p class="mt-2 mb-0">高度 ${r1(a.h)} mm</p>`}
@@ -322,7 +327,7 @@ async function removeBlock(id) {
   settle(p); bdRefresh(seeStage);
 }
 /** 清單變短後，若圖被捲到畫面外，捲回看得到的位置 */
-const seeStage = () => { const top = $("#bd-stage")?.getBoundingClientRect().top; if (top < 72) window.scrollBy(0, top - 96); };
+const seeStage = () => { const top = $("#bd-stage")?.getBoundingClientRect().top; if (top < 72) (sheet() || window).scrollBy(0, top - 96); };
 // 快速鍵：選取積木後按 Delete（或 Backspace）刪除；正在輸入文字時不作用
 document.addEventListener("keydown", (e) => {
   const el = document.activeElement;
@@ -336,7 +341,7 @@ const bindBlocks = () => {
   const el = $("#bd-blocks");
   if (!el || el._bound) return;
   el._bound = true; bdBind?.abort(); bdBind = new AbortController();
-  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); const c = cv(), one = c.blocks.find((b) => b.id === id); if (!one) { S.bdGroup = groupOpen() === id ? "" : id; S.bdSel = null; } else { S.bdGroup = groupOf(c, one); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
+  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); const c = cv(), one = c.blocks.find((b) => b.id === id); if (!one) { S.bdGroup = groupOpen() === id ? "" : id; S.bdSel = null; } else { S.bdGroup = groupOf(c, one); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) (sheet() || window).scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
   window.DSLayers.bind(el, {
     select: pick, edit(id) { const g = id === GROUP; S.bdSel = g ? null : id; S.bdTab = ""; if (g) S.bdGroup = GROUP; S.bdEdit = g ? "view" : true; bdRefresh(); },
     remove: (id) => (cv().blocks.some((b) => b.id === id) ? removeBlock(id) : removeGroup(id)),
@@ -515,7 +520,7 @@ document.addEventListener("change", async (e) => {
         const n = S.newView, name = n.name.trim() || FIRST_NAME[n.kind], root = p.cfg;
         if (B.viewsOf(root).some((q) => B.vname(q) === name)) return toast(`已有「${name}」，請改用其他名稱。`);
         root.vname ||= "正面"; keepName(n.kind, name);
-        made = { vid: nid("v"), vname: name, vkind: n.kind, img: null, widthMm: 200, heightMm: 200, blocks: [] };
+        made = { vid: nid("v"), vname: name, vkind: n.kind, ...(n.kind === "part" ? { addon: n.addon !== false, price: n.price || 0 } : {}), img: null, widthMm: 200, heightMm: 200, blocks: [] };
         (root.more ||= []).push(made); B.viewsOf(root);
         Object.assign(S, { bdView: made.vid, bdSel: null, bdEdit: false }); key = "base";
       }
@@ -538,7 +543,11 @@ document.addEventListener("change", async (e) => {
   const key = el.dataset?.bk;
   if (!key) return;
   const c = cv(), b = bdBlock(), n = Math.max(0, Number(el.value) || 0);
-  if (key === "width") { if (!n) return bdRefresh(); setWidth(c, n); }
+  if (key === "addon" || key === "addprice") {
+    const adding = S.bdEdit === "new", v = adding ? S.newView : c;
+    if (key === "addon") v.addon = el.value === "1"; else v.price = Math.min(1e5, Math.round(n));
+    if (adding) return bdRefresh();
+  } else if (key === "width") { if (!n) return bdRefresh(); setWidth(c, n); }
   else if (key === "vname") { const name = el.value.trim(); if (name && B.viewsOf(c).some((q) => q !== c && B.vname(q) === name)) toast(`已有「${name}」，請改用其他名稱。`); else if (name) c.vname = name; }
   else if (["colors", "fonts", "parts"].includes(key)) b[key] = el.checked ? [...b[key], el.value] : b[key].filter((x) => x !== el.value);
   else if (["required", "photo", "words", "stickers"].includes(key)) b[key] = el.checked;
@@ -633,14 +642,15 @@ function libBody() {
     ${color ? "" : `<div class="form-label mt-3">圖片</div>${f.img || S.libImg ? `<div class="pt-bd-thumb mb-2"><img src="${files.get((S.libImg || f.img).id)}" alt=""></div>` : ""}<label class="btn btn-outline-primary">上傳配件圖片<input type="file" hidden id="lb-img" accept="image/png,image/webp,image/jpeg"></label><div class="form-text">建議使用背景透明的圖片。未上傳時，使用下列內建圖形。</div>${f.img || S.libImg || f.glyph ? "" : `<div class="row g-2 mt-1"><div class="col-6"><label class="form-label" for="lb-shape">內建圖形</label><select class="form-select" id="lb-shape">${(SHAPES_K.some(([k]) => k === f.shape) ? SHAPES_K : [[f.shape, "原有圖形"], ...SHAPES_K]).map(([k, t]) => `<option value="${k}" ${k === f.shape ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="col-6 col-md-3"><label class="form-label" for="lb-color">顏色</label><input type="color" class="form-control form-control-color w-100" id="lb-color" value="${f.color || "#cccccc"}"></div></div>`}`}
     <label class="form-check mt-3"><input type="checkbox" class="form-check-input" id="lb-active" ${f.active ? "checked" : ""}> 開放選擇</label>
     <div class="ds-savebar mt-3"><button class="btn btn-primary" data-libsave="1">${cur ? "儲存" : color ? "新增顏色" : "新增配件"}</button>${cur ? ` <button class="btn btn-outline-primary" data-libnew="1">${color ? "新增顏色" : "新增配件"}</button>` : ""}</div></div>`;
-  return { left, right };
+  return { left, right, title: cur ? cur.name : color ? "新增顏色" : "新增配件" };
 }
 document.addEventListener("click", async (e) => {
-  const d = e.target.closest("[data-lib],[data-libkind],[data-libsave],[data-libnew]")?.dataset;
+  const d = e.target.closest("[data-lib],[data-libkind],[data-libsave],[data-libnew],[data-libclose]")?.dataset;
   if (!d) return;
-  if (d.libkind) Object.assign(S, { libKind: d.libkind, libCur: null, libImg: null });
-  if (d.lib) Object.assign(S, { libCur: d.lib, libImg: null });
-  if (d.libnew) Object.assign(S, { libCur: null, libImg: null });
+  if (d.libkind) Object.assign(S, { libKind: d.libkind, libCur: null, libImg: null, libOpen: false });
+  if (d.libclose) S.libOpen = false;
+  if (d.lib) Object.assign(S, { libCur: d.lib, libImg: null, libOpen: true });
+  if (d.libnew) Object.assign(S, { libCur: null, libImg: null, libOpen: true });
   if (d.libsave) {
     const kind = S.libKind || "colors", name = $("#lb-name").value.trim(); if (!name) return toast("請填寫名稱。");
     const old = S.lib[kind].find((q) => q.id === S.libCur);
