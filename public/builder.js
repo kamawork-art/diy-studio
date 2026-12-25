@@ -72,7 +72,7 @@ const bdOver = (p) => {
   const pen = p.cfg.widthMm / 160;
   // 大的、固定的墊在底下，小的範圍才點得到
   const area = (b) => (b.type === "layer" ? 1e9 : 0) + b.box.w * b.box.h;
-  return p.cfg.blocks.filter((b) => b.box).sort((a, b) => area(b) - area(a)).map((b) => { const { x, y, w, h } = b.box, on = b.id === S.bdSel; return `<g data-bbox="${b.id}" style="cursor:move"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? "#2563eb" : "#000"}" fill-opacity="${on && b.type !== "color" ? 0.08 : 0}" stroke="${on ? "#2563eb" : "#78716c"}" stroke-width="${pen * (on ? 1.2 : 0.5)}" ${on ? "" : `stroke-dasharray="${pen * 2} ${pen * 2}"`}/>${on && !fixedPos(b) ? `<circle data-bsize="1" cx="${x + w}" cy="${y + h}" r="${pen * 3.4}" fill="#2563eb" stroke="#fff" stroke-width="${pen}" style="cursor:nwse-resize"/>` : ""}</g>${on && b.snap ? b.snap.map((s, i) => `<g data-bsnap="${i}" style="cursor:pointer"><circle cx="${s.x}" cy="${s.y}" r="${pen * 4}" fill="#2563eb" stroke="#fff" stroke-width="${pen}"/><text x="${s.x}" y="${s.y}" fill="#fff" font-size="${pen * 5}" text-anchor="middle" dominant-baseline="central">${i + 1}</text></g>`).join("") : ""}`; }).join("");
+  return p.cfg.blocks.filter((b) => b.box && !(b.type === "layer" && inGroup(b))).sort((a, b) => area(b) - area(a)).map((b) => { const { x, y, w, h } = b.box, on = b.id === S.bdSel; return `<g data-bbox="${b.id}" style="cursor:move"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${on ? "#2563eb" : "#000"}" fill-opacity="${on && b.type !== "color" ? 0.08 : 0}" stroke="${on ? "#2563eb" : "#78716c"}" stroke-width="${pen * (on ? 1.2 : 0.5)}" ${on ? "" : `stroke-dasharray="${pen * 2} ${pen * 2}"`}/>${on && !fixedPos(b) ? `<circle data-bsize="1" cx="${x + w}" cy="${y + h}" r="${pen * 3.4}" fill="#2563eb" stroke="#fff" stroke-width="${pen}" style="cursor:nwse-resize"/>` : ""}</g>${on && b.snap ? b.snap.map((s, i) => `<g data-bsnap="${i}" style="cursor:pointer"><circle cx="${s.x}" cy="${s.y}" r="${pen * 4}" fill="#2563eb" stroke="#fff" stroke-width="${pen}"/><text x="${s.x}" y="${s.y}" fill="#fff" font-size="${pen * 5}" text-anchor="middle" dominant-baseline="central">${i + 1}</text></g>`).join("") : ""}`; }).join("");
 };
 /** 固定在上方的高度：電腦只有頁首；手機的預覽圖也固定，積木分類接在它下面 */
 const stick = () => {
@@ -118,13 +118,29 @@ const BD_ICON = Object.fromEntries(Object.entries({
   layer: '<path d="m12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5"/>',
   engrave: '<path d="M5 19 12 4l7 15M8 13.500h8"/>', option: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
 }).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`]));
-/** 積木清單：和買家設計器的圖層同一套（點選就地展開設定、拖曳排序） */
+/** 由同一張原稿匯入的部位是一個群組，以產品名稱顯示；線條等固定圖層屬於群組本身，不另外列出 */
+const inGroup = (b) => !!b?.src, GROUP = "part-group";
+const groupOpen = () => (bdBlock() ? inGroup(bdBlock()) : S.bdGroup !== false);
+/** 積木清單：和買家設計器的圖層同一套（點選就地展開設定、拖曳排序）；一次只展開一項 */
 function blockList(p, cur, bad) {
-  const items = p.cfg.blocks.map((b) => {
-    const mark = `「${b.name}」`, todo = bad.find((x) => x.startsWith(mark))?.slice(mark.length), t = B.TYPES[b.type].name;
-    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : B.leadOf(p.cfg, b) ? `和「${B.leadOf(p.cfg, b).name}」一起換色` : b.name !== t && t, b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
+  const all = p.cfg.blocks, form = cur ? `<div id="bd-form">${blockForm(p, cur)}</div>` : "", o = { title: "積木", eye: false, edit: "編輯細項", note: "由上而下為買家的操作順序；排在下方的積木，畫面上疊在較上層。選取後按 Delete 鍵可刪除。" };
+  const row = (b) => {
+    const mark = `「${b.name}」`, todo = bad.find((x) => x.startsWith(mark))?.slice(mark.length), t = B.TYPES[b.type].name, lead = B.leadOf(p.cfg, b);
+    return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : lead ? `和「${lead.name}」一起換色` : b.name !== t && t, !inGroup(b) && b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
+  };
+  const parts = all.filter((b) => inGroup(b) && b.type !== "layer"), fixed = all.some((b) => inGroup(b) && b.type === "layer"), first = all.find(inGroup);
+  const items = all.filter((b) => b === first || !inGroup(b)).map((b) => b !== first ? row(b) : {
+    id: GROUP, name: p.name, pic: BD_ICON.layer, sub: `${parts.length} 個部位${fixed ? "，線條固定不動" : ""}`, fold: true, open: groupOpen(), detail: window.DSLayers.html([{ key: "parts", items: parts.map(row) }], cur?.id, form, { ...o, bare: true }),
   });
-  return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, cur ? `<div id="bd-form">${blockForm(p, cur)}</div>` : "", { title: "積木", eye: false, edit: "編輯細項", note: "由上而下為買家的操作順序；排在下方的積木，畫面上疊在較上層。選取後按 Delete 鍵可刪除。" }) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
+  return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, form, o) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
+}
+/** 刪除整個群組：原稿的部位與線條一起移除，回到上傳底圖；自行加入的積木保留 */
+async function removeGroup() {
+  const p = customOf(), c = p.cfg, n = c.blocks.filter((b) => inGroup(b) && b.type !== "layer").length;
+  if (!(await ask(`確定要刪除群組「${p.name}」嗎？其中 ${n} 個部位與線條將一併刪除，須重新上傳原稿；自行加入的積木會保留。刪除後無法復原。`, "刪除群組", true))) return;
+  Object.assign(c, { blocks: c.blocks.filter((b) => !inGroup(b)), img: null });
+  S.bdSel = null; S.bdGroup = true;
+  settle(p, true); bdRefresh();
 }
 /** 刪除一塊積木：一律先詢問 */
 async function removeBlock(id) {
@@ -132,7 +148,7 @@ async function removeBlock(id) {
   if (!b || !(await ask(`確定要刪除積木「${b.name}」嗎？刪除後無法復原。`, "刪除積木", true))) return;
   l.splice(l.indexOf(b), 1);
   for (const x of l) if (x.with === id) delete x.with;
-  if (S.bdSel === id) S.bdSel = null;
+  if (S.bdSel === id) { S.bdSel = null; S.bdGroup = inGroup(b); }
   settle(p); bdRefresh(seeStage);
 }
 /** 清單變短後，若圖被捲到畫面外，捲回看得到的位置 */
@@ -150,11 +166,17 @@ const bindBlocks = () => {
   const el = $("#bd-blocks");
   if (!el || el._bound) return;
   el._bound = true; bdBind?.abort(); bdBind = new AbortController();
-  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); S.bdSel = S.bdSel === id ? null : id; bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
+  const pick = (id) => { const at = () => el.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top, was = at(); if (id === GROUP) { S.bdGroup = !groupOpen(); S.bdSel = null; } else { S.bdGroup = inGroup(customOf().cfg.blocks.find((b) => b.id === id)); S.bdSel = S.bdSel === id ? null : id; } bdRefresh(() => { const now = $("#bd-blocks")?.querySelector(`[data-layer="${CSS.escape(id)}"]`)?.getBoundingClientRect().top; if (now !== undefined && was !== undefined) window.scrollBy(0, now - was); if (!S.bdSel) seeStage(); }); };
   window.DSLayers.bind(el, {
     select: pick, edit: pick,
-    remove: removeBlock,
-    order(_k, ids) { const p = customOf(); p.cfg.blocks.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); settle(p); bdRefresh(); },
+    remove: (id) => (id === GROUP ? removeGroup() : removeBlock(id)),
+    order(k, ids) {
+      const p = customOf(), l = p.cfg.blocks, of = (id) => l.find((b) => b.id === id);
+      // 群組內：只交換部位的先後，線條的上下位置不變；外層：整個群組一起移動
+      if (k === "parts") { const next = ids.map(of); p.cfg.blocks = l.map((b) => (ids.includes(b.id) ? next.shift() : b)); }
+      else p.cfg.blocks = ids.flatMap((id) => (id === GROUP ? l.filter(inGroup) : [of(id)]));
+      settle(p); bdRefresh();
+    },
   }, { signal: bdBind.signal });
 };
 
@@ -211,7 +233,7 @@ async function importSvg(p) {
   const k = v.w / c.widthMm, mine = c.blocks.filter((b) => !b.src);
   if (c.img) for (const b of mine) { if (b.box) for (const q in b.box) b.box[q] = r1(b.box[q] * k); if (b.snap) b.snap = b.snap.map((s) => ({ x: r1(s.x * k), y: r1(s.y * k) })); }
   Object.assign(c, { img, widthMm: v.w, heightMm: H, blocks: [...blocks, ...mine] });
-  S.svg = null; S.bdSel = blocks.find((b) => b.type !== "layer").id;
+  S.svg = null; S.bdSel = null; S.bdGroup = true;
   settle(p, true);
   toast(`已匯入 ${blocks.filter((b) => b.type !== "layer").length} 塊積木。`);
 }

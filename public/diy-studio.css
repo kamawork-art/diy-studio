@@ -362,3 +362,13 @@ span.ds-line-img { display: block; overflow: hidden; }
 .ds-acc-c { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 #bd-blocks .ds-layer-e { display: inline-flex; align-items: center; gap: .25rem; }
 @media (prefers-reduced-motion: reduce) { .ds-acc-a { transition: none; } }
+
+/* 群組列：展開後，部位縮排在群組裡 */
+.ds-layer-f { flex: none; width: 20px; display: grid; place-items: center; transition: transform .15s; }
+.ds-layer-t[aria-expanded="false"] .ds-layer-f { transform: rotate(-90deg); }
+.ds-layer-g > .ds-layer-t .ds-layer-n { font-weight: 700; }
+#bd-blocks .ds-layer-g > .ds-layer-t { padding-left: .5rem; gap: .4rem; }
+#bd-blocks .ds-layer-g > .ds-layer-d { padding: 0 0 0 .75rem; background: var(--kama-primary-subtle); }
+.ds-layer-g > .ds-layer-d > .ds-layers { border-width: 0 0 0 1px; border-radius: 0; }
+#bd-blocks .ds-layer-d { flex-basis: calc(100% - 4px); }
+.ds-layer-g .ds-layer:not(.on) .ds-layer-n { font-weight: 400; }

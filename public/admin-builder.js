@@ -4,7 +4,7 @@
   const root = document.getElementById("ds-builder"), src = document.getElementById("ds-builder-boot");
   if (!root || !src) return;
   const boot = JSON.parse(src.textContent), p = boot.product || null;
-  const S = { lib: boot.lib, products: p ? [p] : [], vendors: [], adminProduct: p?.id, bdSeg: "blocks", bdSel: p?.cfg.blocks[0]?.id || null, bdStatus: "改動將自動儲存。" };
+  const S = { lib: boot.lib, products: p ? [p] : [], vendors: [], adminProduct: p?.id, bdSeg: "blocks", bdSel: p?.cfg.blocks.some((b) => b.src) ? null : p?.cfg.blocks[0]?.id || null, bdStatus: "改動將自動儲存。" };
   const TONE = { success: "✓", warning: "!", danger: "×", secondary: "–" };
   const tag = (tone, t) => `<span class="ds-badge ds-badge-${tone}"><span class="ds-badge-ic" aria-hidden="true">${TONE[tone] || "•"}</span>${t}</span>`;
   const toastEl = document.getElementById("toast");
