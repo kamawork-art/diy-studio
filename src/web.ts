@@ -5,7 +5,7 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.13.0";
+export const VERSION = "0.13.1";
 
 export const L = createLayout({
   name: "DIY 工作室",
