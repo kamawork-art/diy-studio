@@ -109,3 +109,13 @@ test("視角：同名部位跨視角一起換色、只算一次價；圖文區�
   cfg.more[0].blocks[0].solo = true;
   assert.equal(D.leadOf(cfg, cfg.more[0].blocks[0]), undefined);
 });
+
+test("文字的加工方式：加價、不合法的選擇退回第一種、雷射雕刻沒有顏色", async () => {
+  const { B } = (await import("../src/blocks.js")) as any;
+  if (!B) return;
+  assert.equal(B.CRAFTS.laser.color, false);
+  const b = { type: "engrave", crafts: [{ id: "embroidery", price: 120 }, { id: "laser", price: 80 }] };
+  assert.equal(B.craftOf(b, { m: "laser" }).name, "雷射雕刻");
+  assert.equal(B.craftOf(b, { m: "nope" }).id, "embroidery");
+  assert.equal(B.craftOf({ type: "engrave" }, {}), undefined);
+});

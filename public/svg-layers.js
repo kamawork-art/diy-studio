@@ -217,8 +217,8 @@ window.DSSvg = (() => {
   const FIXED = /不動|不动|固定|fixed|lock/i;
   function guess(name, pic, ruled) {
     if (FIXED.test(name)) return "layer";
-    if (/刻字|姓名|engrav/i.test(name)) return "engrave";
-    if (/圖文|印刷|印製|照片|print|artwork|photo/i.test(name)) return "art";
+    if (/刻字|文字|姓名|刺繡|雷射|雷雕|engrav|text/i.test(name)) return "engrave";
+    if (/圖文|圖片|印刷|印製|照片|print|artwork|photo/i.test(name)) return "art";
     if (/線|描邊|陰影|反光|高光|車縫|背景|line|stroke|outline|shadow|highlight|background|^bg$/i.test(name)) return "layer";
     if (/變色|colou?r/i.test(name)) return "color";
     if (ruled) return "color";
