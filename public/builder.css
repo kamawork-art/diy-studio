@@ -16,7 +16,6 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 .pt-dot{display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.2);vertical-align:middle;flex:none}
 .pt-bd{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}
 .pt-bd-left{position:sticky;top:80px}
-.pt-bd-add{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:.6rem .75rem;border:1px solid var(--kama-line);border-radius:10px;background:var(--kama-surface);color:inherit;min-height:44px}
 .pt-bd-add:hover{border-color:var(--kama-primary)}
 .pt-bd-opt{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .pt-bd-opt>input,.pt-bd-opt>.input-group{flex:1 1 8rem;width:auto}
@@ -26,16 +25,18 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 .pt-bd-ic svg{width:100%;height:100%}
 .pt-bd-cover{width:140px;height:140px;background:#f4efe6;border-radius:8px;display:grid;place-items:center;flex:none;overflow:hidden}
 .pt-bd-cover svg{width:140px;height:140px}
-@media(max-width:900px){.pt-bd{grid-template-columns:minmax(0,1fr)}.pt-bd-left{top:0;z-index:5}.pt-bd-left .ds-k-svg{max-height:32dvh}}
+@media(max-width:900px){.pt-bd{grid-template-columns:minmax(0,1fr)}.pt-bd-left{top:var(--bd-bar,0px);z-index:5;background:var(--kama-bg,#fbf8f1)}.pt-bd-left .ds-k-svg{max-height:32dvh}}
 .pt-svg{width:72px;height:72px;flex:none;background:#f4efe6;border-radius:8px;display:block}
 .pt-svg svg{width:100%;height:100%;display:block}
 .pt-line .pt-sheet img{width:200px;height:200px}
 @media(max-width:900px){.pt-two,.pt-split{grid-template-columns:minmax(0,1fr)}.pt-split>aside{position:static;max-height:none}}
 .ds-toast{position:fixed;left:50%;bottom:calc(5rem + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1080;background:#292524;color:#fff;border-radius:999px;padding:.6rem 1.1rem;max-width:calc(100vw - 32px)}
 .ds-toast[hidden]{display:none}
-.pt-bd-new>summary{display:inline-flex;list-style:none}
-.pt-bd-new>summary::-webkit-details-marker{display:none}
-.pt-bd-add b{display:flex;align-items:center;gap:.4rem}
 #bd-blocks .ds-layer-n{padding:.25rem 0}
 #bd-blocks .ds-layer-d{padding:1rem;background:var(--kama-surface);border-top:1px solid var(--kama-line);margin-left:4px}
 #bd-blocks .ds-layer-t{padding-left:.75rem}
+/* 可加入的積木：一直打開，捲動時固定在上方 */
+.pt-bd-new{position:sticky;top:var(--bd-top,64px);z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:-1rem -1rem 0;padding:1rem 1rem .75rem;background:var(--kama-surface);border-bottom:1px solid var(--kama-line);border-radius:12px 12px 0 0}
+.pt-bd-add{display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.25rem;border:1px solid var(--kama-line);border-radius:8px;background:var(--kama-surface);color:inherit;font-weight:600;white-space:nowrap}
+#bd-blocks .ds-layer{scroll-margin-top:var(--bd-under,180px)}
+@media(max-width:900px){.pt-bd-new{grid-template-columns:repeat(6,minmax(0,1fr));gap:.25rem;padding-block:.5rem}.pt-bd-add{flex-direction:column;gap:0;font-size:.75rem;padding:.2rem 0;min-height:48px}}
