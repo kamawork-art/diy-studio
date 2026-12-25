@@ -12,7 +12,7 @@ export interface Pic { id: string; w: number; h: number; gain: number }
 export interface LibItem { id: string; name: string; price: number; active: boolean; hex?: string; category?: string; mm?: number; color?: string; shape?: string; glyph?: string; img?: Pic }
 export interface Lib { colors: LibItem[]; parts: LibItem[] }
 export interface Box { x: number; y: number; w: number; h: number }
-export interface Block { id: string; type: "color" | "swap" | "option" | "art" | "place" | "engrave"; name: string; box?: Box; img?: Pic | null; opts?: { id: string; name: string; price: number; active?: boolean; img?: Pic | null }[]; colors?: string[]; parts?: string[]; shape?: string; [k: string]: unknown }
+export interface Block { id: string; type: "layer" | "color" | "swap" | "option" | "art" | "place" | "engrave"; name: string; box?: Box; img?: Pic | null; opts?: { id: string; name: string; price: number; active?: boolean; img?: Pic | null }[]; colors?: string[]; parts?: string[]; shape?: string; [k: string]: unknown }
 export interface CustomConfig { widthMm: number; heightMm: number; img: Pic | null; blocks: Block[]; lib: Lib; sample: CustomDoc | null }
 export interface Ras { id: string; f: number }
 export interface CustomItem { id: string; b: string; x: number; y: number; rot: number; hide?: boolean; part?: string; t?: string; font?: string; c?: string; mm?: number; ras?: Ras; img?: string; w?: number; h?: number; stk?: string }

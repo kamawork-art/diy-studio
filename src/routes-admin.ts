@@ -379,7 +379,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
   function builderPage(p: Awaited<ReturnType<typeof listProducts>>[number]) {
     const { lib, ...cfg } = p.config as CustomConfig;
     const boot = { product: { id: p.id, slug: p.slug, name: p.name, price: p.base_price, summary: p.summary, desc: p.description, active: p.active, mode: "custom", cfg }, lib, fonts: FONTS };
-    return `${builderAssets(["cutout", "draw", "layers", "kinds", "kinds-ui", "blocks", "builder", "admin-builder"], boot)}`;
+    return `${builderAssets(["cutout", "draw", "layers", "kinds", "kinds-ui", "blocks", "svg-layers", "builder", "admin-builder"], boot)}`;
   }
   const builderAssets = (js: string[], boot: unknown) => `<div id="ds-builder"><div class="ds-empty">載入中…</div></div><div class="ds-toast" id="toast" role="status" hidden></div>
     <link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}"><link rel="stylesheet" href="/builder.css?v=${VERSION}">

@@ -114,7 +114,7 @@ export function mountShop(web: Hono<any>, app: App) {
     const views = p.mode === "print" ? (p.config as PrintConfig).views : [];
     const howTo =
       p.mode === "custom"
-        ? `可自行設計：${(p.config as CustomConfig).blocks.map((b) => b.name).join("、")}。`
+        ? `可自行設計：${(p.config as CustomConfig).blocks.filter((b) => b.type !== "layer").map((b) => b.name).join("、")}。`
         : p.mode === "print"
         ? "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。"
         : "可逐顆選擇珠子並排列順序，加入字母珠、選擇手圍，亦可放上照片製作吊牌。";

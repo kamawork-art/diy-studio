@@ -12,6 +12,7 @@
     place: { name: "擺放配件", desc: "買家把配件擺到商品上" },
     engrave: { name: "刻字", desc: "固定位置輸入一行文字" },
     option: { name: "選項", desc: "尺寸、香味等，不影響畫面" },
+    layer: { name: "固定圖層", desc: "線條、陰影等，買家不能更改", auto: true }, // 只由分層 SVG 匯入產生
   };
   const isPick = (b) => ["color", "swap", "option"].includes(b.type);
   const live = (l) => (l || []).filter((x) => x.active !== false);
@@ -61,6 +62,7 @@
     cfg.blocks.forEach((b, n) => {
       const id = `${u}b${n}`;
       if (b.type === "color" && b.img) { const c = pickOf(cfg, b, doc); if (c) defs += tint(id, c.hex, b.img.gain || 1); body += image(b.img, b.box, `preserveAspectRatio="none" ${c ? `filter="url(#${id})"` : ""}`); }
+      if (b.type === "layer" && b.img) body += image(b.img, b.box, `preserveAspectRatio="none"`);
       if (b.type === "swap") { const x = pickOf(cfg, b, doc); if (x?.img) body += image(x.img, b.box, b.stretch ? `preserveAspectRatio="none"` : ""); }
       if (b.type === "engrave") {
         const v = doc.text[b.id], t = v?.t || "";
@@ -88,6 +90,7 @@
     doc = K.shown(doc);
     const issues = [], err = (message, code) => issues.push({ level: "error", message, code });
     for (const b of cfg.blocks) {
+      if (b.type === "layer") continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) unit += x.price || 0; continue; }
       if (b.type === "engrave") { const t = doc.text[b.id]?.t || ""; if (t) unit += b.price || 0; else if (b.required) err(`「${b.name}」尚未輸入文字。`, "empty"); if ([...t].length > b.max) err(`「${b.name}」最多 ${b.max} 個字。`); continue; }
       const list = itemsIn(doc, b);
@@ -105,6 +108,7 @@
     doc = K.shown(doc);
     const rows = [], notes = [`商品實際尺寸 ${f1(cfg.widthMm)} × ${f1(cfg.heightMm)} mm；以下位置由該區左上角起算。`], n = new Map();
     for (const b of cfg.blocks) {
+      if (b.type === "layer") continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) rows.push([`${b.name}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
       const at = `區域 ${f1(b.box.w)} × ${f1(b.box.h)} mm，距商品左 ${f1(b.box.x)}、上 ${f1(b.box.y)} mm`;
       if (b.type === "engrave") { const v = doc.text[b.id]; notes.push(v?.t ? `${b.name}：${v.t}（字型 ${K.fontName?.(v.font || b.fonts[0]) || v.font || b.fonts[0]}、${find(cfg.lib.colors, v.c)?.name || colorsOf(cfg, b)[0]?.name || "原色"}；${at}）` : `${b.name}：未輸入`); continue; }
@@ -120,7 +124,7 @@
   function problems(cfg) {
     const out = [];
     if (!cfg.img) out.push("尚未上傳底圖。");
-    if (!cfg.blocks.length) out.push("尚未加入任何積木。");
+    if (!cfg.blocks.some((b) => b.type !== "layer")) out.push("尚未加入任何積木。");
     if (cfg.blocks.filter((b) => b.type === "color" && !b.img).length > 1) out.push("僅能有一個「變色」套用於整張底圖。");
     for (const b of cfg.blocks) {
       const t = `「${b.name}」`;
@@ -220,6 +224,7 @@
       color: { colors: has(["lc0", "lc4", "lc5", "lc13"]), img: null }, swap: { opts: [], box: mid(0.5, 0.5), stretch: false }, option: { opts: [{ id: id("o"), name: "選項一", price: 0 }] },
       art: { box: mid(0.6, 0.5), shape: "rect", photo: true, words: true, stickers: true, price: 0, max: 12, required: false },
       place: { box: mid(0.7, 0.6), snap: null, parts: lib.parts.filter((x) => x.category !== "字母" && x.active).map((x) => x.id), max: 10, photo: false, required: true },
+      layer: { box: { x: 0, y: 0, w: W, h: H }, img: null },
       engrave: { box: mid(0.5, 0.12), max: 10, ph: "例如：Coco", fonts: ["sans", "round", "hand"], colors: has(["lc4"]), price: 0, required: false },
     }[type] };
   }
@@ -233,7 +238,7 @@
     const color = x.color || ((id) => (find(lib.colors, id) ? id : null)), part = x.part || ((id) => (find(lib.parts, id) ? id : null));
     const uniq = (l, f, n = 200) => [...new Set((Array.isArray(l) ? l : []).slice(0, n).map(f).filter(Boolean))];
     const blocks = [];
-    for (const b of (Array.isArray(raw?.blocks) ? raw.blocks : []).slice(0, 30)) {
+    for (const b of (Array.isArray(raw?.blocks) ? raw.blocks : []).slice(0, 60)) {
       if (!b || !Object.hasOwn(TYPES, b.type)) continue;
       const n = { ...newBlock(b.type, { widthMm: W, heightMm: H }, x.id, lib), id: idOf(b.id), name: words(b.name, 12).trim() || TYPES[b.type].name };
       if (b.box) n.box = { x: lim(b.box.x, 0, 6000), y: lim(b.box.y, 0, 6000), w: lim(b.box.w, 1, 6000, 10), h: lim(b.box.h, 1, 6000, 10) };
@@ -242,6 +247,9 @@
       if (n.fonts) n.fonts = uniq(b.fonts, (f) => (x.fonts.includes(f) ? f : null));
       if (n.opts) n.opts = (Array.isArray(b.opts) ? b.opts : []).slice(0, 40).map((o) => ({ id: idOf(o?.id), name: words(o?.name, 16).trim() || "選項", price: Math.round(lim(o?.price, 0, 1e5)), ...(o?.active === false ? { active: false } : {}), ...(b.type === "swap" ? { img: img(o?.img) } : {}) }));
       if (b.type === "color") { n.img = img(b.img); n.fromBase = !!b.fromBase; n.pts = n.img && Array.isArray(b.pts) ? b.pts.slice(0, 300).map((q) => [0, 1].map((i) => lim(q?.[i], 0, 1))) : null; if (!n.img) delete n.box; else n.box ||= { x: 0, y: 0, w: W, h: H }; }
+      if (b.type === "layer") { n.img = img(b.img); if (!n.img) continue; }
+      // 由分層 SVG 匯入：記住來自哪些圖層，重新匯入時才能沿用設定
+      if (Array.isArray(b.src) && b.src.length) n.src = b.src.slice(0, 40).map((x) => words(x, 48));
       for (const k of ["photo", "words", "stickers", "required", "stretch"]) if (k in n) n[k] = !!b[k];
       if ("price" in n) n.price = Math.round(lim(b.price, 0, 1e5));
       if ("max" in n) n.max = Math.round(lim(b.max, 1, b.type === "engrave" ? 40 : 60, 1));
@@ -385,7 +393,7 @@
       acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return cfg.blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
       stage(el) { hand.draw(el, svg(cfg, doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
       under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      tabs: () => cfg.blocks.map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
+      tabs: () => cfg.blocks.filter((b) => b.type !== "layer").map((b) => [b.id, b.name, isPick(b) || (b.type === "engrave" ? doc.text[b.id]?.t : itemsIn(doc, b).length) ? "✓" : ""]),
       panel(t) {
 
         const b = block(t);
