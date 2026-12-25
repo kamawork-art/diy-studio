@@ -164,15 +164,15 @@ const BD_ICON = Object.fromEntries(Object.entries({
   engrave: '<path d="M5 19 12 4l7 15M8 13.500h8"/>', option: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
 }).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`]));
 /** 群組：由同一張原稿匯入的部位為一組，以產品名稱顯示（線條等固定圖層屬於群組本身，不另外列出）；
-    其餘積木，同一種連續有兩塊以上時自動成組。回傳外層由上而下的順序：[{ id, blocks }]，單獨的積木 id 為空 */
+    其餘積木，相鄰的同一種為一組；只有一塊也成組，清單的操作才會一致。回傳外層由上而下的順序：[{ id, blocks }] */
 const inGroup = (b) => !!b?.src, GROUP = "part-group";
 function groupsOf(cfg) {
   const out = [], n = {};
   for (const b of cfg.blocks) {
     const last = out.at(-1);
     if (inGroup(b)) { const g = out.find((x) => x.id === GROUP); if (g) g.blocks.push(b); else out.push({ id: GROUP, blocks: [b] }); }
-    else if (last && last.id !== GROUP && last.blocks[0].type === b.type) { last.blocks.push(b); last.id ||= `group:${b.type}:${(n[b.type] = (n[b.type] || 0) + 1)}`; }
-    else out.push({ id: "", blocks: [b] });
+    else if (last && last.id !== GROUP && last.blocks[0].type === b.type) last.blocks.push(b);
+    else out.push({ id: `group:${b.type}:${(n[b.type] = (n[b.type] || 0) + 1)}`, blocks: [b] });
   }
   // 底圖一定有一列，更換底圖與實際寬度都在這裡設定
   if (cfg.img && !out.some((g) => g.id === GROUP)) out.unshift({ id: GROUP, blocks: [] });
@@ -191,9 +191,8 @@ function blockList(p, cur, bad) {
     return { id: b.id, name: b.name, pic: BD_ICON[b.type], sub: [todo ? `待完成：${todo}` : lead ? `和${far ? B.vname(B.viewOf(c, lead)) : ""}「${lead.name}」一起換色` : b.name !== t && !sub && t, !inGroup(b) && b.box && `${r1(b.box.w)} × ${r1(b.box.h)} mm`].filter(Boolean).join("・"), edit: true };
   };
   const items = groupsOf(c).map((g) => {
-    if (!g.id) return { ...row(g.blocks[0]), tone: toneOf(g.blocks[0]) };
     const list = g.blocks.filter((b) => b.type !== "layer"), own = g.id === GROUP, type = g.blocks[0]?.type, size = B.artBox(c);
-    return { id: g.id, name: own ? groupName(p) : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? (B.unsized(c) ? "待完成：填寫商品實際寬度" : [list.length ? `${list.length} 個部位` : "底圖", `寬 ${r1(size.w)} mm`].join("・")) : `${list.length} 個`, tone: own ? viewTone() : toneOf(g.blocks[0]), edit: own, fold: true, empty: !list.length, open: groupOpen() === g.id, detail: window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
+    return { id: g.id, name: own ? groupName(p) : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? (B.unsized(c) ? "待完成：商品寬度" : [list.length ? `${list.length} 個部位` : "底圖", `寬 ${r1(size.w)} mm`].join("・")) : `${list.length} 個${bad.some((x) => list.some((b) => x.startsWith(`${at}「${b.name}」`))) ? "・待完成" : ""}`, tone: own ? viewTone() : toneOf(g.blocks[0]), edit: own, fold: true, empty: !list.length, open: groupOpen() === g.id, detail: window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
   });
   return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, "", o) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
 }
@@ -202,6 +201,7 @@ async function removeGroup(id) {
   const p = customOf(), c = cv(), l = groupsOf(c).find((g) => g.id === id)?.blocks, own = id === GROUP;
   if (!l) return;
   if (own && c.vid) return removeView();
+  if (!own && l.length === 1) return removeBlock(l[0].id);
   const n = l.filter((b) => b.type !== "layer").length, name = own ? groupName(p) : B.TYPES[l[0].type].name;
   if (!(await ask(`確定要刪除群組「${name}」嗎？${own ? `底圖${n ? `與其中 ${n} 個部位` : ""}將一併刪除，須重新上傳；自行加入的積木會保留。` : `其中 ${n} 個積木將一併刪除。`}刪除後無法復原。`, "刪除群組", true))) return;
   c.blocks = c.blocks.filter((b) => !l.includes(b));
