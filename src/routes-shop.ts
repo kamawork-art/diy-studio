@@ -114,7 +114,7 @@ export function mountShop(web: Hono<any>, app: App) {
     const views = p.mode === "print" ? (p.config as PrintConfig).views : [];
     const howTo =
       p.mode === "custom"
-        ? `可自行設計：${(p.config as CustomConfig).blocks.map((b) => b.name).join("、")}。`
+        ? `可自行設計：${(p.config as CustomConfig).blocks.filter((b) => b.type !== "layer").map((b) => b.name).join("、")}。`
         : p.mode === "print"
         ? "可上傳圖片或加入文字，於袋面拖曳、縮放、旋轉；正面與背面可分別設計。"
         : "可逐顆選擇珠子並排列順序，加入字母珠、選擇手圍，亦可放上照片製作吊牌。";
@@ -213,7 +213,7 @@ export function mountShop(web: Hono<any>, app: App) {
       title: `設計：${p.name}`,
       path: "/",
       crumbs: [{ label: p.name, href: `/p/${p.slug}` }, { label: "設計" }],
-      body: `${pageHead(`設計：${p.name}`, { sub: item ? "修改完成後，請按「更新購物車」取代原本的設計。" : undefined, actions: trial ? `<form method="post" action="/admin/products/${esc(p.id)}/sample" data-flush="1"><input type="hidden" name="design" value="${esc(row.id)}"><button class="btn btn-outline-primary">採用為範例圖</button></form>` : undefined })}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"${item ? ` data-cart="更新購物車" data-qty="${item.qty}"` : ""}><noscript>設計器須啟用 JavaScript。</noscript></div>
+      body: `${pageHead(`設計：${p.name}`, { sub: item ? "修改完成後，請按「更新購物車」取代原本的設計。" : trial ? "這是買家看到的畫面，僅供預覽；商品內容請至積木設定修改。" : undefined, actions: trial ? `<a class="btn btn-outline-secondary" href="/admin/products/${esc(p.id)}?tab=design">返回積木設定</a> <form method="post" class="d-inline-block" action="/admin/products/${esc(p.id)}/sample" data-flush="1"><input type="hidden" name="design" value="${esc(row.id)}"><button class="btn btn-outline-primary">採用為範例圖</button></form>` : undefined })}<div id="ds-editor" class="ds-editor" data-mode="${p.mode}"${item ? ` data-cart="更新購物車" data-qty="${item.qty}"` : ""}><noscript>設計器須啟用 JavaScript。</noscript></div>
         <script type="application/json" id="ds-boot">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>
         ${p.mode === "custom" ? `${fontLink([p])}${["cutout", "draw", "layers", "kinds", "kinds-ui", "blocks"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : p.mode === "print" ? `<link rel="stylesheet" href="/fonts/fonts.css?v=${VERSION}">${["cutout", "qr", "draw", "layers"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}` : ["cutout", "layers", "kinds", "kinds-more", "kinds-ui"].map((f) => `<script src="/${f}.js?v=${VERSION}" defer></script>`).join("")}
         <script src="${script}?v=${VERSION}" defer></script>`,

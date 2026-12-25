@@ -57,3 +57,30 @@ test("積木商品：關閉的圖層不計價、不列入製作單，也不算�
   assert.deepEqual([r.price, r.issues.map((i: any) => i.code)], [150, ["empty"]]);
   assert.ok(!mode.sheet(cfg, doc).rows.some((x: any) => x[0] === "掛勾"));
 });
+test("分層 SVG 的固定圖層：買家不用選、不計價、不列入製作單，但會畫出來", () => {
+  const cfg = make(), img = { id: "line1", w: 100, h: 200, gain: 1 };
+  const before = mode.price(cfg, mode.empty(cfg), 100), rows = mode.sheet(cfg, mode.empty(cfg));
+  cfg.blocks.push({ id: "b9", type: "layer", name: "線條", box: { x: 0, y: 0, w: 100, h: 200 }, img, src: ["線條"] });
+  const doc = mode.empty(cfg);
+  assert.ok(!("b9" in doc.pick));
+  assert.deepEqual(mode.price(cfg, doc, 100), before);
+  assert.deepEqual(mode.sheet(cfg, doc), rows);
+  assert.match(mode.svg(cfg, doc, {}), /line1/);
+  const B = win.DSBlocks, x = { lib: cfg.lib, id: () => "n1", fonts: ["sans"] };
+  const clean = B.cleanCfg(cfg, x), layer = clean.blocks.at(-1);
+  assert.deepEqual([layer.type, layer.img.id, layer.src], ["layer", "line1", ["線條"]]);
+  assert.equal(B.cleanCfg({ ...cfg, blocks: [{ id: "z", type: "layer", name: "空" }] }, x).blocks.length, 0, "沒有圖片的固定圖層不留");
+  assert.ok(B.problems({ ...clean, lib: cfg.lib, blocks: [layer] }).some((t: string) => t.includes("尚未加入任何積木")), "只有固定圖層不能上架");
+});
+test("一起換色：跟隨的部位用同一色、只算一次價；對象不存在或互相跟隨時不生效", () => {
+  const cfg = make(), im = { id: "f2", w: 10, h: 10 }, box = { x: 0, y: 0, w: 10, h: 10 };
+  cfg.blocks = [{ id: "b1", type: "color", name: "左袖", colors: ["c1", "c2"], img: im, box }, { id: "b2", type: "color", name: "右袖", colors: ["c1", "c2"], img: im, box, with: "b1" }];
+  const doc = mode.empty(cfg);
+  Object.assign(doc.pick, { b1: "c2", b2: "c1" });
+  assert.equal(mode.price(cfg, doc, 100).price, 130);
+  assert.deepEqual(mode.sheet(cfg, doc).rows.map((r: any) => r[0]), ["左袖、右袖：金"]);
+  const clean = (l: any[]) => win.DSBlocks.cleanCfg({ ...cfg, blocks: l }, { lib: cfg.lib, id: (p: string) => `${p}-new1`, fonts: ["sans"] }).blocks.map((b: any) => b.with);
+  assert.deepEqual(clean(cfg.blocks), [undefined, "b1"]);
+  assert.deepEqual(clean([{ ...cfg.blocks[0], with: "b2" }, cfg.blocks[1]]), [undefined, undefined]);
+  assert.deepEqual(clean([cfg.blocks[1]]), [undefined]);
+});

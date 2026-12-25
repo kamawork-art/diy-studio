@@ -40,3 +40,13 @@ button.pt-line:hover,a.pt-line:hover{border-color:var(--kama-primary-border)}
 .pt-bd-add{display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.25rem;border:1px solid var(--kama-line);border-radius:8px;background:var(--kama-surface);color:inherit;font-weight:600;white-space:nowrap}
 #bd-blocks .ds-layer{scroll-margin-top:var(--bd-under,180px)}
 @media(max-width:900px){.pt-bd-new{grid-template-columns:repeat(6,minmax(0,1fr));gap:.25rem;padding-block:.5rem}.pt-bd-add{flex-direction:column;gap:0;font-size:.75rem;padding:.2rem 0;min-height:48px}}
+/* 分層圖檔匯入 */
+.pt-svg-stage{background:#ddd5c6;border-radius:8px;display:grid;place-items:center;padding:.5rem}
+.pt-svg-stage>div{position:relative;width:100%;max-height:60vh;max-width:100%}
+.pt-svg-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pt-svg-no{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--kama-primary);color:var(--kama-on-primary,#fff);font-weight:700;font-size:.875rem}
+.pt-svg-stage .pt-svg-no{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;font-size:.75rem}
+.pt-svg-row{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,9rem);gap:.5rem;align-items:center}
+.pt-svg-pic{width:56px;height:44px;display:grid;place-items:center}
+.pt-svg-pic img{width:56px;height:44px;object-fit:contain;background:#ddd5c6;border-radius:8px}
+@media(max-width:900px){.pt-svg-stage>div{max-height:28dvh}.pt-svg-row{grid-template-columns:40px minmax(0,1fr) minmax(0,8rem)}.pt-svg-pic,.pt-svg-pic img{width:40px}}

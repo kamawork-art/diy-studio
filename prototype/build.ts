@@ -48,7 +48,7 @@ const parts: Record<string, string> = {
   "/*__KINDSMORE__*/": read("public/kinds-more.js"),
   "/*__KINDSUI__*/": read("public/kinds-ui.js"),
   "/*__BLOCKS__*/": read("public/blocks.js"),
-  "/*__BUILDER__*/": read("public/builder.js"),
+  "/*__BUILDER__*/": `${read("public/svg-layers.js")}\n${read("public/builder.js")}`,
   "/*__BEADS__*/": read("public/beads.js"),
   "/*__APP__*/": read("prototype/app.js").replace("/*__LIB__*/ {}", () => JSON.stringify(DEFAULT_LIB)).replace("/*__CUSTOM__*/ []", () => JSON.stringify(samples)).replace("/*__STICKERS__*/ []", () => JSON.stringify(stickers)).replace("/*__CATALOG__*/ []", () => JSON.stringify(catalog)).replace("/*__FONTS__*/ []", () => JSON.stringify(FONTS)).replace("/*__SHAPES__*/ []", () => JSON.stringify(SHAPES)).replace("/*__TEMPLATES__*/ []", () => JSON.stringify(TEMPLATES)).replace("/*__KIND_DATA__*/ {}", () => JSON.stringify({ kinds: [...KINDS.map((k) => ({ ...k, engine: k.id })), ...KINDS_MORE, { id: "custom", engine: "custom", name: "複合設計", desc: "同時變色、刻字、放照片與配件" }], products: [...KIND_PRODUCTS.map((p) => ({ ...p, kind: p.mode })), ...MORE_PRODUCTS, ...B_PRODUCTS], parts: [...EXTRA_PARTS, ...FITTINGS, ...FITTINGS_B] })).replace("/*__AI_STYLES__*/ []", () => JSON.stringify(AI_STYLES.map(({ id, name }) => ({ id, name })))),
 };

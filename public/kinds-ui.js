@@ -22,7 +22,7 @@
         <div class="ds-ed-hint small text-muted">${o.hint || ""}</div>
       </div>
       <div class="ds-ed-side">
-        <div class="ds-panel ds-toolbox"><div class="kama-chips ds-k-tabs" role="tablist"></div><div class="ds-k-body"></div></div>
+        <div class="ds-panel ds-toolbox${o.acc ? " ds-acc" : ""}"><div class="kama-chips ds-k-tabs" role="tablist"></div><div class="ds-k-body"></div></div>
         <div class="ds-panel ds-buy"><div class="d-flex justify-content-between align-items-center"><span>單價</span><span class="ds-price ds-unit">—</span></div>
           <div class="ds-issues small mt-2" aria-live="polite"></div>
           <label class="form-label mt-2" for="ds-qty">數量</label><div class="d-flex gap-2"><input class="form-control ds-qty" id="ds-qty" type="number" min="1" max="99" value="1"><button class="btn btn-primary flex-grow-1 ds-cart ds-buy-inline" type="button">加入購物車</button></div>
@@ -31,7 +31,7 @@
       <div class="ds-buybar"><div><div class="small text-muted">單價</div><div class="ds-price ds-unit2">—</div></div><button class="btn btn-primary ds-cart2" type="button">加入購物車</button></div>`;
     root.classList.add("ds-has-buybar");
     const $ = (s) => root.querySelector(s);
-    let last = JSON.stringify(doc), undo = [], redo = [], timer = null, tab = "", press = false, wait = false;
+    let last = JSON.stringify(doc), undo = [], redo = [], timer = null, tab = null, press = false, wait = false;
     // 打完字直接點按鈕時，輸入框會先送出變更；等這次點擊結束再重畫選項，否則按鈕被換掉、第一下沒反應
     root.addEventListener("mousedown", () => (press = true), { capture: true, ...sig });
     root.addEventListener("click", () => (press = false), { capture: true, ...sig });
@@ -46,7 +46,8 @@
         if (press) return void (wait = true);
         wait = false;
         const ts = o.tabs();
-        if (!ts.some((t) => t[0] === tab)) tab = ts[0][0];
+        if (o.acc ? tab !== "" && !ts.some((t) => t[0] === tab) : !ts.some((t) => t[0] === tab)) tab = ts[0][0];
+        if (o.acc) return accordion(ts);
         $(".ds-k-tabs").innerHTML = ts.map(([id, name, done]) => `<button type="button" role="tab" class="ds-chip-link ${id === tab ? "on" : ""}" aria-selected="${id === tab}" data-tab="${esc(id)}">${esc(name)}${done ? ` <small>${esc(done)}</small>` : ""}</button>`).join("");
         $(".ds-k-body").innerHTML = o.panel(tab);
         o.afterPanel?.($(".ds-k-body"), tab);
@@ -60,6 +61,19 @@
       },
       replace(next) { for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, clone(next)); o.onReplace?.(); },
     };
+    /** 摺疊選單（o.acc）：點開一項，其他自動收合；標題右側顯示目前的選擇。tabs() 第三格是該選擇的 HTML */
+    function accordion(ts) {
+      const focus = document.activeElement?.closest?.(".ds-acc-h")?.dataset.tab;
+      $(".ds-toolbox").innerHTML = ts.map(([id, name, now], i) => `<div class="ds-acc-i ${id === tab ? "on" : ""}"><button type="button" class="ds-acc-h" data-tab="${esc(id)}" aria-expanded="${id === tab}" ${id === tab ? `aria-controls="ds-acc-${i}"` : ""}><span class="ds-acc-n">${esc(name)}</span><span class="ds-acc-v">${now || ""}</span><svg class="ds-acc-a" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>${id === tab ? `<div class="ds-k-body" id="ds-acc-${i}">${o.panel(tab)}</div>` : ""}</div>`).join("");
+      if (focus) $(`.ds-acc-h[data-tab="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+      if (tab) o.afterPanel?.($(".ds-k-body"), tab);
+    }
+    /** 上方的項目收合後，點到的標題留在原來的位置，不會跳走 */
+    function toggle(id) {
+      const at = () => $(`.ds-acc-h[data-tab="${CSS.escape(id)}"]`)?.getBoundingClientRect().top || 0, was = at();
+      api.setTab(tab === id ? "" : id);
+      window.scrollBy(0, at() - was);
+    }
     function buttons() {
       $("[data-sh=undo]").disabled = !undo.length;
       $("[data-sh=redo]").disabled = !redo.length;
@@ -81,7 +95,7 @@
         api.replace({ ...K.empty({ mode: doc.mode, cfg: boot.config }), ...(o.keep ? o.keep(doc) : {}) });
         return api.commit();
       }
-      if (t) return api.setTab(t.dataset.tab);
+      if (t) return o.acc ? toggle(t.dataset.tab) : api.setTab(t.dataset.tab);
       if (p && !p.disabled) return o.onPick?.(p.dataset.pick, p);
       if (a && !a.disabled) return o.onAct?.(a.dataset.act, a);
     }, sig);
