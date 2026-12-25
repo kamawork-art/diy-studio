@@ -241,7 +241,7 @@ function blockList(p, cur, bad) {
   };
   const items = groupsOf(c).map((g) => {
     const list = g.blocks.filter((b) => b.type !== "layer"), own = g.id === GROUP, type = g.blocks[0]?.type, size = B.artBox(c);
-    return { id: g.id, name: own ? groupName(p) : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? (B.unsized(c) ? "待完成：商品寬度" : [list.length ? `${list.length} 個部位` : "底圖", `寬 ${r1(size.w)} mm`].join("・")) : `${list.length} 個${bad.some((x) => list.some((b) => x.startsWith(`${at}「${b.name}」`))) ? "・待完成" : ""}`, tone: own ? viewTone() : toneOf(g.blocks[0]), edit: own, fold: true, empty: !list.length, open: groupOpen() === g.id, detail: window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
+    return { id: g.id, name: own ? groupName(p) : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? (B.unsized(c) ? "待完成：商品寬度" : [list.length ? `${list.length} 個部位` : "底圖", `寬 ${r1(size.w)} mm`].join("・")) : `${list.length} 個${bad.some((x) => list.some((b) => x.startsWith(`${at}「${b.name}」`))) ? "・待完成" : ""}`, tone: own ? viewTone() : toneOf(g.blocks[0]), edit: own, fold: true, empty: !list.length, open: groupOpen() === g.id, del: own && !c.vid ? "移除底圖" : "", detail: !list.length ? "" : window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
   });
   return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, "", o) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
 }

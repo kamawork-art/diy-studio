@@ -2423,7 +2423,7 @@ window.DSLayers = (() => {
       ${o.eye === false ? "" : `<button type="button" class="ds-layer-b" data-ly="eye" aria-pressed="${!l.hidden}" aria-label="${l.hidden ? "顯示" : "隱藏"}「${esc(l.name)}」" title="${l.hidden ? "顯示" : "隱藏"}">${l.hidden ? OFF : EYE}</button>`}
       <button type="button" class="ds-layer-t" data-ly="sel" ${l.fold ? `aria-expanded="${!!l.open}"` : `aria-pressed="${on}"`} title="${esc(l.name)}">${l.fold && !l.empty ? `<span class="ds-layer-f">${ic('<path d="m6 9 6 6 6-6"/>')}</span>` : ""}<span class="ds-layer-pic">${l.pic}</span><span class="ds-layer-n">${esc(l.name)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</span></button>
       ${l.edit ? `<button type="button" class="ds-layer-e" data-ly="edit" ${o.pop ? 'aria-haspopup="dialog"' : `aria-expanded="${on && !!detail}"`} aria-label="${o.edit || "編輯"}「${esc(l.name)}」">${o.edit || "編輯"}</button>` : ""}
-      <button type="button" class="ds-layer-b" data-ly="del" aria-label="刪除「${esc(l.name)}」" title="刪除">${DEL}</button>
+      <button type="button" class="ds-layer-b" data-ly="del" aria-label="${l.del || `刪除「${esc(l.name)}」`}" title="${l.del || "刪除"}">${DEL}</button>
       ${n > 1 ? `<button type="button" class="ds-layer-b ds-layer-grip" data-ly="grip" aria-label="調整「${esc(l.name)}」的順序；可拖曳，或按上下方向鍵" title="拖曳調整順序">${GRIP}</button>` : o.bare || list.some((g) => g.items.length > 1) ? '<span class="ds-layer-b" aria-hidden="true"></span>' : ""}${more ? `<div class="ds-layer-d">${more}</div>` : ""}</div>`; };
     if (o.bare) return list.map((g) => `<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("");
     return head + list.map((g) => `${g.title ? `<div class="form-label mt-2 mb-1">${esc(g.title)}</div>` : ""}<div class="ds-layers" data-lygroup="${esc(g.key)}">${g.items.map((l) => row(l, g.items.length)).join("")}</div>`).join("") + `<div class="form-text">${o.note || "拖曳可排序；關閉眼睛則不製作、不計價。"}</div>`;
@@ -6816,7 +6816,7 @@ function blockList(p, cur, bad) {
   };
   const items = groupsOf(c).map((g) => {
     const list = g.blocks.filter((b) => b.type !== "layer"), own = g.id === GROUP, type = g.blocks[0]?.type, size = B.artBox(c);
-    return { id: g.id, name: own ? groupName(p) : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? (B.unsized(c) ? "待完成：商品寬度" : [list.length ? `${list.length} 個部位` : "底圖", `寬 ${r1(size.w)} mm`].join("・")) : `${list.length} 個${bad.some((x) => list.some((b) => x.startsWith(`${at}「${b.name}」`))) ? "・待完成" : ""}`, tone: own ? viewTone() : toneOf(g.blocks[0]), edit: own, fold: true, empty: !list.length, open: groupOpen() === g.id, detail: window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
+    return { id: g.id, name: own ? groupName(p) : B.TYPES[type].name, pic: BD_ICON[own ? "layer" : type], sub: own ? (B.unsized(c) ? "待完成：商品寬度" : [list.length ? `${list.length} 個部位` : "底圖", `寬 ${r1(size.w)} mm`].join("・")) : `${list.length} 個${bad.some((x) => list.some((b) => x.startsWith(`${at}「${b.name}」`))) ? "・待完成" : ""}`, tone: own ? viewTone() : toneOf(g.blocks[0]), edit: own, fold: true, empty: !list.length, open: groupOpen() === g.id, del: own && !c.vid ? "移除底圖" : "", detail: !list.length ? "" : window.DSLayers.html([{ key: g.id, items: list.map((b) => row(b, !own)) }], cur?.id, "", { ...o, bare: true }) };
   });
   return items.length ? window.DSLayers.html([{ key: "blocks", items }], cur?.id, "", o) : `<p class="ds-sub mt-3 mb-0">尚無積木，請點選上方任一種加入。</p>`;
 }
