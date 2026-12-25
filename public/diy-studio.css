@@ -401,3 +401,40 @@ span.ds-line-img { display: block; overflow: hidden; }
 .ds-bk-opt::after { content: ""; flex: none; width: 20px; height: 20px; border: 2px solid #a8a29e; border-radius: 50%; background: #fff center/14px no-repeat; }
 .ds-bk-opt.on::after { border-color: var(--kama-primary); background-color: var(--kama-primary); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.500 4.500L19 7.500'/%3E%3C/svg%3E"); }
 .ds-bk-opt > :first-child { flex: 1; }
+
+/* 可複選的項目用方框 */
+.ds-bk-multi::after { border-radius: 4px; }
+
+/* 手機：清單只留清單，新增與編輯開成彈出視窗（src/web.ts 的 split()） */
+.ds-sheet-h { display: none; }
+@media (max-width: 991.98px) {
+  .ds-split-idle > .ds-split-main { display: none; }
+  .ds-split-open > .ds-split-main { position: fixed; inset: max(.75rem, env(safe-area-inset-top)) 0 0; z-index: 1060; overflow-y: auto; overscroll-behavior: contain; padding: 0 .75rem calc(1rem + env(safe-area-inset-bottom)); border-radius: var(--kama-radius) var(--kama-radius) 0 0; background: var(--ds-warm); box-shadow: 0 0 0 100vmax rgba(28, 25, 23, .55); }
+  .ds-split-open > .ds-split-main > * { flex-shrink: 0; }
+  .ds-split-open .ds-sheet-h { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: .5rem; margin: 0 -.75rem; padding: .25rem .25rem .25rem 1rem; background: var(--kama-surface); border-bottom: 1px solid var(--kama-line); }
+  .ds-sheet-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .ds-sheet-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--kama-ink); font-size: 1.6rem; line-height: 1; text-decoration: none; }
+  body:has(.ds-split-open) { overflow: hidden; }
+}
+
+/* 手機的買家設計頁：項目排成一列固定在價格列上方，點選後由底部彈出，圖留在上方 */
+.ds-acc-sh { display: none; }
+@media (max-width: 991.98px) {
+  .ds-has-buybar:has(.ds-acc) { --ds-bar: calc(132px + env(safe-area-inset-bottom)); padding-bottom: 13rem; }
+  .ds-toolbox.ds-acc { position: fixed; left: 0; right: 0; bottom: var(--ds-bar); z-index: 21; display: flex; flex-flow: row wrap; gap: .5rem; max-height: 9.75rem; padding: .5rem .75rem; overflow-y: auto; border: 0; border-top: 1px solid var(--kama-line); border-radius: 0; background: var(--kama-surface); box-shadow: none; }
+  .ds-toolbox.ds-acc:has(.ds-acc-i.on) { flex-wrap: nowrap; height: 60px; overflow: auto hidden; }
+  .ds-acc .ds-acc-i { flex: none; border: 0; }
+  .ds-acc .ds-acc-h { min-height: 44px; padding: 0 .75rem; border: 1px solid var(--kama-line); border-radius: var(--kama-radius-sm); white-space: nowrap; }
+  .ds-acc .ds-acc-v { flex: 0 1 auto; max-width: 5.5rem; }
+  .ds-acc .ds-acc-v:empty { display: none; }
+  .ds-acc .ds-acc-i > .ds-acc-h .ds-acc-a { transform: rotate(180deg); }
+  body:not(:has(.kama-tabs)) .ds-buybar { bottom: 0; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
+  body:not(:has(.kama-tabs)) .ds-has-buybar:has(.ds-acc) { --ds-bar: calc(68px + env(safe-area-inset-bottom)); }
+  .ds-ed:has(.ds-acc) .ds-k-acts .ds-mini:disabled { display: none; }
+  .ds-acc .ds-k-body { position: fixed; left: 0; right: 0; bottom: calc(var(--ds-bar) + 60px); z-index: 22; max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0 1rem 1rem; border-radius: var(--kama-radius) var(--kama-radius) 0 0; background: var(--kama-surface); box-shadow: 0 -6px 24px rgba(28, 25, 23, .22); }
+  .ds-acc .ds-acc-i.on > .ds-acc-h .ds-acc-a { transform: none; }
+  .ds-acc-sh { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem .5rem; padding-left: 1rem; background: var(--kama-primary); color: var(--kama-on-primary); }
+  .ds-acc-sh .ds-sheet-x { color: inherit; }
+  .ds-ed:has(.ds-acc-i.on) :is(.ds-ed-bar, .ds-views) { display: none; }
+  .ds-ed:has(.ds-acc-i.on) .ds-k-stage svg.ds-k-svg { max-height: max(150px, calc(62dvh - 290px)); }
+}

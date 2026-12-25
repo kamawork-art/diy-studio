@@ -14,12 +14,12 @@ export interface Lib { colors: LibItem[]; parts: LibItem[] }
 export interface Box { x: number; y: number; w: number; h: number }
 export interface Block { id: string; type: "layer" | "color" | "swap" | "option" | "art" | "place" | "engrave"; name: string; box?: Box; img?: Pic | null; opts?: { id: string; name: string; price: number; active?: boolean; img?: Pic | null }[]; colors?: string[]; parts?: string[]; shape?: string; [k: string]: unknown }
 /** 一個視角或配件：自己的圖、尺寸與積木 */
-export interface CustomView { widthMm: number; heightMm: number; img: Pic | null; blocks: Block[]; vid?: string; vname?: string; vkind?: "view" | "part"; sized?: boolean; auto?: boolean; vw?: number }
+export interface CustomView { widthMm: number; heightMm: number; img: Pic | null; blocks: Block[]; vid?: string; vname?: string; vkind?: "view" | "part"; sized?: boolean; auto?: boolean; vw?: number; addon?: boolean; price?: number }
 /** 商品設定本身就是第一個視角；其餘視角在 more */
 export interface CustomConfig extends CustomView { more?: CustomView[]; lib: Lib; sample: CustomDoc | null }
 export interface Ras { id: string; f: number }
 export interface CustomItem { id: string; b: string; x: number; y: number; rot: number; hide?: boolean; part?: string; t?: string; font?: string; c?: string; mm?: number; ras?: Ras; img?: string; w?: number; h?: number; stk?: string }
-export interface CustomDoc { mode: "custom"; pick: Record<string, string>; text: Record<string, { t: string; font: string; c?: string; ras?: Ras }>; items: CustomItem[] }
+export interface CustomDoc { mode: "custom"; pick: Record<string, string>; text: Record<string, { t: string; font: string; c?: string; ras?: Ras }>; items: CustomItem[]; add?: string[] }
 export interface CustomIssue { level: "error" | "warning"; message: string; code?: string }
 
 const read = (f: string) => {
@@ -36,6 +36,10 @@ K.fontName = (id: string) => FONTS.find((f) => f.id === id)?.name;
 export const B = win.DSBlocks;
 const mode = K.EXT.modes.custom;
 export const viewsOf = (cfg: CustomConfig): CustomView[] => B.viewsOf(cfg);
+/** 實際要製作的視角與配件：買家沒加購的配件不算 */
+export const chosenViews = (cfg: CustomConfig, d: CustomDoc | null): CustomView[] => B.chosen(cfg, d);
+/** 已加購的配件名稱，顯示在購物車與訂單 */
+export const addonNames = (cfg: CustomConfig, d: CustomDoc | null): string[] => chosenViews(cfg, d).filter((v) => B.isAdd(v)).map((v) => B.vname(v));
 export const blocksOf = (cfg: CustomConfig): Block[] => B.blocksOf(cfg);
 export const FONT_IDS = FONTS.map((f) => f.id);
 
@@ -86,11 +90,13 @@ export const customSheet = (cfg: CustomConfig, doc: CustomDoc): { rows: [string,
 export const customSvg = (cfg: CustomConfig, doc: CustomDoc | null, label = "設計示意圖"): string => mode.svg(cfg, doc ?? emptyCustomDoc(cfg), { attrs: `role="img" aria-label="${esc(label)}"` });
 /** 每個視角各一張，附名稱；只有一個視角時不加名稱 */
 export const customSvgs = (cfg: CustomConfig, doc: CustomDoc | null, label = "完成示意圖"): string => {
-  const vs = viewsOf(cfg);
-  if (vs.length < 2) return customSvg(cfg, doc, label);
+  const vs = chosenViews(cfg, doc);
+  if (viewsOf(cfg).length < 2) return customSvg(cfg, doc, label);
   return vs.map((v) => `<figure style="margin:0 0 1rem"><figcaption style="font-weight:700">${esc(B.vname(v))}</figcaption>${mode.svg(v, doc ?? emptyCustomDoc(cfg), { attrs: `role="img" aria-label="${esc(`${label}：${B.vname(v)}`)}"` })}</figure>`).join("");
 };
 
+/** 已加購的配件：購物車、訂單共用 */
+export const addonLine = (mode: string, cfg: unknown, doc: unknown) => { const l = mode === "custom" ? addonNames(cfg as CustomConfig, doc as CustomDoc) : []; return l.length ? `<div class="small text-muted">加購：${esc(l.join("、"))}</div>` : ""; };
 const visible = (cfg: CustomConfig, d: CustomDoc) => d.items.filter((i) => !i.hide && blocksOf(cfg).some((b) => b.id === i.b));
 /** 還沒畫成圖的文字（印刷檔與刻字檔要用） */
 export const missingRaster = (cfg: CustomConfig, d: CustomDoc) => visible(cfg, d).some((i) => i.t !== undefined && !i.ras) || Object.values(d.text).some((v) => !v.ras);
@@ -121,10 +127,10 @@ export async function printPieces(cfg: CustomConfig, d: CustomDoc, sizeOf: (id: 
     const s = r ? await sizeOf(r.id) : null;
     return r && s ? { assetId: r.id, w: (s.width / r.f) * mm, h: (s.height / r.f) * mm } : { assetId: r?.id ?? "", w: mm, h: mm };
   };
-  const vs = viewsOf(cfg);
-  for (const v of vs) for (const b of v.blocks) {
+  const many = viewsOf(cfg).length > 1;
+  for (const v of chosenViews(cfg, d)) for (const b of v.blocks) {
     if (!b.box) continue;
-    const at = vs.length > 1 ? `${B.vname(v)}・` : "";
+    const at = many ? `${B.vname(v)}・` : "";
     const { x, y, w, h } = b.box;
     const list = visible(cfg, d).filter((i) => i.b === b.id);
     if (b.type === "art" && list.length) {

@@ -88,7 +88,7 @@ test("視角：同名部位跨視角一起換色、只算一次價；圖文區�
   const im = { id: "f2", w: 10, h: 10 }, box = { x: 10, y: 5, w: 80, h: 80 }, part = (id: string, name: string, more = {}) => ({ id, type: "color", name, colors: ["c1", "c2"], img: im, box, src: [name], ...more });
   const art = (id: string, price: number) => ({ id, type: "art", name: "圖文區", box: { x: 30, y: 25, w: 20, h: 20 }, shape: "rect", photo: true, words: true, stickers: true, price, max: 5 });
   const view = (vid: string, vname: string, blocks: any[], more = {}) => ({ vid, vname, vkind: "view", sized: true, widthMm: 100, heightMm: 100, img: im, blocks, ...more });
-  const cfg: any = { ...make(), sized: true, vname: "正面", blocks: [part("b1", "衣身"), art("b2", 100)], more: [view("v1", "背面", [part("b3", "衣身"), art("b4", 150)]), view("v2", "吊牌", [part("b5", "衣身")], { vkind: "part" })] };
+  const cfg: any = { ...make(), sized: true, vname: "正面", blocks: [part("b1", "衣身"), art("b2", 100)], more: [view("v1", "背面", [part("b3", "衣身"), art("b4", 150)]), view("v2", "吊牌", [part("b5", "衣身")], { vkind: "part", addon: false })] };
   const D = win.DSBlocks, doc = mode.empty(cfg);
   assert.deepEqual(Object.keys(doc.pick), ["b1", "b3", "b5"]);
   Object.assign(doc.pick, { b1: "c2", b3: "c1" });
@@ -118,4 +118,19 @@ test("文字的加工方式：加價、不合法的選擇退回第一種、雷�
   assert.equal(B.craftOf(b, { m: "laser" }).name, "雷射雕刻");
   assert.equal(B.craftOf(b, { m: "nope" }).id, "embroidery");
   assert.equal(B.craftOf({ type: "engrave" }, {}), undefined);
+});
+
+test("配件可加購：沒勾選不計價、不檢查、不列備料；勾選才計價；不認得的代號略過", () => {
+  const im = { id: "f2", w: 10, h: 10 }, D = win.DSBlocks;
+  const text = { id: "t1", type: "engrave", name: "名字", box: { x: 0, y: 0, w: 50, h: 20 }, max: 5, ph: "", fonts: ["sans"], colors: ["c1"], price: 10, required: true };
+  const cfg: any = { ...make(), sized: true, blocks: [], more: [{ vid: "v9", vname: "吊牌", vkind: "part", price: 30, sized: true, widthMm: 50, heightMm: 50, img: im, blocks: [text] }] };
+  const off = mode.empty(cfg), on = D.cleanDoc(cfg, { ...off, add: ["v9", "hack"], text: { t1: { t: "Coco", font: "sans" } } }, ["sans"]);
+  assert.deepEqual(mode.price(cfg, off, 100), { price: 100, issues: [] });
+  assert.ok(mode.sheet(cfg, off).notes.some((n: string) => n.startsWith("未加購：吊牌")));
+  assert.deepEqual(on.add, ["v9"]);
+  assert.equal(mode.price(cfg, on, 100).price, 140);
+  assert.deepEqual(mode.sheet(cfg, on).rows.map((r: any) => r[0]), ["加購配件：吊牌"]);
+  assert.equal(mode.price(cfg, { ...on, text: {} }, 100).issues[0].code, "empty");
+  const again = D.cleanCfg(JSON.parse(JSON.stringify(cfg)), { lib: cfg.lib, id: (p: string) => `${p}-n`, fonts: ["sans"] });
+  assert.deepEqual([again.more[0].addon, again.more[0].price], [true, 30]);
 });

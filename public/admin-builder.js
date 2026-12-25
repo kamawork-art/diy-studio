@@ -45,7 +45,7 @@
     async save(blob) { const fd = new FormData(); fd.append("file", blob, "image"); return (await send("/admin/images", "POST", fd)).id; },
     isOpen: () => !!p,
     draw: () => { root.innerHTML = api.builderBody(p); api.bdPaint(); },
-    drawLib: () => { const { left, right } = api.libBody(); root.innerHTML = `<div class="ds-split"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${right}</section></div>`; },
+    drawLib: () => { const { left, right, title } = api.libBody(); root.innerHTML = `<div class="ds-split ${S.libOpen ? "ds-split-open" : "ds-split-idle"}"><aside class="ds-split-list"><button type="button" class="btn btn-primary w-100 mb-2 d-lg-none" data-libnew="1">新增${S.libKind === "parts" ? "配件" : "顏色"}</button>${left}</aside><section class="ds-split-main"><div class="ds-sheet-h"><div class="ds-sheet-t">${title.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</div><button type="button" class="ds-sheet-x" data-libclose="1" aria-label="關閉，回到清單">×</button></div>${right}</section></div>`; },
     changed() { dirty = true; status("儲存中…"); clearTimeout(timer); timer = setTimeout(flush, 600); },
     async libChanged(kind, item, isNew) { return (await send("/admin/lib", "POST", { kind, item: isNew ? { ...item, id: undefined } : item })).item; },
     uses: (kind, id) => (boot.customs || []).filter((x) => x.blocks.some((b) => (b[kind] || []).includes(id))).map((x) => x.name),

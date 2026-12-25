@@ -42,6 +42,10 @@
     return [root, ...(root.more || [])];
   }
   const blocksOf = (cfg) => viewsOf(cfg).flatMap((v) => v.blocks);
+  /** 可加購的配件：買家勾選（doc.add 存配件代號）才製作、才計價。chosen 是這份設計實際要製作的視角與配件 */
+  const isAdd = (v) => v.vkind === "part" && v.addon !== false;
+  const has = (doc, v) => !isAdd(v) || !!doc?.add?.includes(v.vid);
+  const chosen = (cfg, doc) => viewsOf(cfg).filter((v) => has(doc, v));
   const viewOf = (cfg, b) => viewsOf(cfg).find((v) => v.blocks.includes(b)) || cfg;
   const vname = (v) => v.vname || "正面";
   /** 訊息裡的積木名稱；有好幾個視角時註明是哪一面 */
@@ -142,8 +146,9 @@
 
   function price(cfg, doc, unit) {
     doc = K.shown(doc);
-    const issues = [], err = (message, code) => issues.push({ level: "error", message, code });
-    for (const b of blocksOf(cfg)) {
+    const issues = [], err = (message, code) => issues.push({ level: "error", message, code }), vs = chosen(cfg, doc);
+    for (const v of vs) if (isAdd(v)) unit += v.price || 0;
+    for (const b of vs.flatMap((v) => v.blocks)) {
       if (b.type === "layer" || leadOf(cfg, b)) continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc); if (x) unit += x.price || 0; continue; }
       if (b.type === "engrave") { const t = doc.text[b.id]?.t || ""; if (t) unit += (b.price || 0) + (craftOf(b, doc.text[b.id])?.price || 0); else if (b.required) err(`${label(cfg, b)}尚未輸入文字。`, "empty"); if ([...t].length > b.max) err(`${label(cfg, b)}最多 ${b.max} 個字。`); continue; }
@@ -160,10 +165,11 @@
 
   function sheet(cfg, doc) {
     doc = K.shown(doc);
-    const rows = [], notes = [], n = new Map(), vs = viewsOf(cfg);
+    const rows = [], notes = [], n = new Map(), all = viewsOf(cfg), vs = chosen(cfg, doc);
+    for (const v of all) if (isAdd(v)) { if (vs.includes(v)) rows.push([`加購配件：${vname(v)}`, "#ffffff", 1]); else notes.push(`未加購：${vname(v)}（不需製作）`); }
     for (const v of vs) {
     const o = artBox(v);
-    notes.push(`${vs.length > 1 ? `【${vname(v)}】` : ""}商品實際尺寸 ${f1(o.w)} × ${f1(o.h)} mm；以下位置由該區左上角起算。`);
+    notes.push(`${all.length > 1 ? `【${vname(v)}】` : ""}商品實際尺寸 ${f1(o.w)} × ${f1(o.h)} mm；以下位置由該區左上角起算。`);
     for (const b of v.blocks) {
       if (b.type === "layer" || leadOf(cfg, b)) continue;
       if (isPick(b)) { const x = pickOf(cfg, b, doc), names = [...new Set([b.name, ...blocksOf(cfg).filter((q) => leadOf(cfg, q) === b).map((q) => q.name)])]; if (x) rows.push([`${v.vkind === "part" ? `${vname(v)}・` : ""}${names.join("、")}：${x.name}`, x.hex || "#ffffff", 1]); continue; }
@@ -299,7 +305,7 @@
   const sameImg = (im) => (im && FID.test(im.id) ? { id: im.id, w: Math.round(lim(im.w, 1, 1e4)), h: Math.round(lim(im.h, 1, 1e4)), gain: lim(im.gain, 1, 4.5, 1) } : null);
   /** 商品設定不可信任：只取認得的欄位，並限制型別與範圍。x 用來換代號（匯入時）；不給就沿用原代號 */
   function cleanCfg(raw, x) {
-    const seen = new Set(), root = cleanView(raw, x, seen), more = (Array.isArray(raw?.more) ? raw.more : []).slice(0, 9).filter((v) => v && typeof v === "object").map((v, i) => { const n = cleanView(v, x, seen); n.vid = FID.test(v.vid) ? v.vid : x.id("v"); n.vname ||= `視角 ${i + 2}`; n.vkind = v.vkind === "part" ? "part" : "view"; if (v.auto && n.vkind === "view") n.auto = true; return n; }).filter((v) => v.img);
+    const seen = new Set(), root = cleanView(raw, x, seen), more = (Array.isArray(raw?.more) ? raw.more : []).slice(0, 9).filter((v) => v && typeof v === "object").map((v, i) => { const n = cleanView(v, x, seen); n.vid = FID.test(v.vid) ? v.vid : x.id("v"); n.vname ||= `視角 ${i + 2}`; n.vkind = v.vkind === "part" ? "part" : "view"; if (v.auto && n.vkind === "view") n.auto = true; if (n.vkind === "part") { n.addon = v.addon !== false; n.price = n.addon ? Math.round(lim(v.price, 0, 1e5)) : 0; } return n; }).filter((v) => v.img);
     if (more.length) root.more = more;
     return root;
   }
@@ -363,11 +369,13 @@
       else fitIn(cfg, b, n);
       seen.add(n.id); out.items.push(n);
     }
+    const add = viewsOf(cfg).filter((v) => isAdd(v) && Array.isArray(raw?.add) && raw.add.includes(v.vid)).map((v) => v.vid);
+    if (add.length) out.add = add;
     return out;
   }
   /** 選到的項目後來被停用：不能下單，要重新選 */
   function retired(cfg, doc) {
-    const out = [], all = blocksOf(cfg);
+    const out = [], all = chosen(cfg, doc).flatMap((v) => v.blocks);
     for (const b of all) { if (isPick(b) && !leadOf(cfg, b) && pickOf(cfg, b, doc)?.active === false) out.push(b.name); if (b.type === "place" && itemsIn(K.shown(doc), b).some((i) => i.part && find(cfg.lib.parts, i.part)?.active === false)) out.push(b.name); }
     return out;
   }
@@ -385,7 +393,7 @@
     const cfg = cleanCfg(j.cfg, { lib: all, id, newId, fonts, img, color: (c) => cs.get(c), part: (p) => ps.get(p) });
     Object.defineProperty(cfg, "lib", { value: all, enumerable: false, configurable: true });
     const s = j.sample, move = (o, f) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ids.has(k)).map(([k, v]) => [ids.get(k), f(v)]));
-    const sample = s ? cleanDoc(cfg, { pick: move(s.pick, (v) => cs.get(v) || ids.get(v)), text: move(s.text, (v) => ({ t: v?.t, font: v?.font, c: cs.get(v?.c) })), items: (Array.isArray(s.items) ? s.items : []).map((i) => ({ ...i, ras: undefined, b: ids.get(i?.b), part: i?.part && ps.get(i.part), img: i?.img && pics.get(i.img) })) }, fonts) : null;
+    const sample = s ? cleanDoc(cfg, { add: s.add, pick: move(s.pick, (v) => cs.get(v) || ids.get(v)), text: move(s.text, (v) => ({ t: v?.t, font: v?.font, c: cs.get(v?.c) })), items: (Array.isArray(s.items) ? s.items : []).map((i) => ({ ...i, ras: undefined, b: ids.get(i?.b), part: i?.part && ps.get(i.part), img: i?.img && pics.get(i.img) })) }, fonts) : null;
     return { name: words(j.name, 40).trim() || "匯入的商品", price: Math.round(lim(j.price, 0, 1e6)), summary: words(j.summary, 60), desc: words(j.desc, 400), cfg, sample, added };
   }
   /** 文字畫成圖（伺服器沒有中文字型，印刷檔用這張）：字高 f 像素，圖的中心就是文字中心 */
@@ -402,7 +410,7 @@
   const engraveOf = (cfg, b, v) => ({ mm: Math.min(b.box.h * 0.82, b.box.w / textW(v.t)), hex: craftOf(b, v)?.color === false ? "#000000" : inkOf(cfg, b, v).hex }); // 雷射雕刻的檔案一律用黑色
 
   K.EXT.modes.custom = { svg, empty, price, sheet };
-  window.DSBlocks = { TYPES, CRAFTS, craftsOf, craftOf, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, leadOf, viewsOf, viewOf, blocksOf, vname, artBox, unsized, imgsOf, picIds, unpack, raster, engraveOf, dim };
+  window.DSBlocks = { TYPES, CRAFTS, craftsOf, craftOf, isPick, live, colorsOf, partsOf, optsOf, pickOf, itemsIn, problems, printArt, pickRegion, partIcon, textW, image, newBlock, cleanCfg, cleanLib, cleanDoc, retired, leadOf, viewsOf, viewOf, blocksOf, isAdd, has, chosen, vname, artBox, unsized, imgsOf, picIds, unpack, raster, engraveOf, dim };
 
   // ───────── 買家的設計畫面：分頁由積木自動產生 ─────────
   if (!window.__dsMountKind) return;
@@ -448,7 +456,7 @@
     const fixed = (i) => !!block(i.b).snap?.length;
     const hand = U.direct({
       cur: () => (cur()?.hide ? null : cur()),
-      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && !s.part) adding = ""; if (s && sh.tab !== s.b) sh.setTab(s.b); else if (was !== sel && ["art", "place"].includes(block(sh.tab)?.type)) sh.side(); },
+      select(id) { const s = doc.items.find((i) => i.id === id), was = sel; sel = s ? id : null; if (s && !s.part) adding = ""; if (s && sh.tab !== s.b && !(sh.tab === "" && matchMedia("(max-width: 991.98px)").matches)) sh.setTab(s.b); else if (was !== sel && ["art", "place"].includes(block(sh.tab)?.type)) sh.side(); },
       size: (i) => dimOf(cfg, i),
       can: (i) => ({ scale: !i.part, rotate: true, dup: !fixed(i) }),
       scale: (i, mm) => (i.mm = f1(clamp(mm, minMm(block(i.b)), topMm(block(i.b), i)))),
@@ -472,23 +480,13 @@
       }
       for (const [at, ...a] of jobs) { const key = JSON.stringify(a); if (!made.has(key)) { const { blob, f } = await raster(...a); made.set(key, { id: (await U.upload(blob, "text.png", "text_raster")).id, f }); } at.ras = made.get(key); }
     }
-    const sh = window.DSShell({
-      boot, doc, beforeCart: rasterAll,
-      hint: all.some((b) => b.type === "art" || b.type === "place") ? "虛線為可設計的範圍。拖曳可移動；點選後，可由四角的按鈕調整大小、旋轉、複製與刪除，手機亦可用雙指縮放。" : "依序選擇各項，畫面將同步更新。",
-      onReplace: () => (sel = null),
-      acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return views[view].blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
-      stage(el) { hand.draw(el, svg(views[view], doc, { edit: true, attrs: 'class="ds-k-svg" role="img" aria-label="設計畫面"' })); },
-      under: () => { const s = cur(); return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
-      acc: true,
-      views: () => (views.length > 1 ? views.map((v, i) => ({ id: String(i), name: vname(v), part: v.vkind === "part", on: i === view })) : []),
-      onView(i) { view = Number(i); sel = null; adding = null; sh.paint(); },
-      // 只列這個視角用得到的；顏色跟著別的視角走的，列出被跟隨的那一塊。「選項」不屬於哪一面，每一面都列
-      tabs: () => [...new Set([...views[view].blocks.filter((b) => b.type !== "layer").map((b) => leadOf(cfg, b) || b), ...all.filter((b) => b.type === "option")])].map((b) => {
+    const extras = views.filter(isAdd);
+    const addPanel = () => `<p class="ds-sub mb-2">可複選；未勾選者不製作、不計價。</p><div class="vstack gap-2">${extras.map((v) => { const on = has(doc, v); return `<button type="button" class="ds-bk-opt ds-bk-multi ${on ? "on" : ""}" role="checkbox" aria-checked="${on}" data-act="addon:${esc(v.vid)}"><span>${esc(vname(v))}</span><span class="small">${plus(v.price)}</span></button>`; }).join("")}</div>`;
+    const blockTabs = () => [...new Set([...(has(doc, views[view]) ? views[view].blocks : []).filter((b) => b.type !== "layer").map((b) => leadOf(cfg, b) || b), ...chosen(cfg, doc).flatMap((v) => v.blocks).filter((b) => b.type === "option")])].map((b) => {
         const x = isPick(b) && pickOf(cfg, b, doc), n = isPick(b) ? 0 : itemsIn(doc, b).length;
         return [b.id, b.name, x ? `${b.type === "color" ? `<span class="ds-acc-dot" style="background:${esc(x.hex)}"></span>` : ""}${esc(x.name)}` : b.type === "engrave" ? esc([doc.text[b.id]?.t, doc.text[b.id]?.t && craftOf(b, doc.text[b.id])?.name].filter(Boolean).join("・")) : n ? `已放 ${n} 項` : ""];
-      }),
-      panel(t) {
-
+      });
+    function panel(t) {
         const b = block(t);
         if (b.type === "color") return `<div class="row row-cols-2 g-2">${optsOf(cfg, b).map((c) => `<div class="col"><button type="button" class="ds-bk-opt ${doc.pick[b.id] === c.id ? "on" : ""}" data-pick="${esc(c.id)}" aria-pressed="${doc.pick[b.id] === c.id}"><span class="ds-acc-c"><span class="ds-acc-dot" style="background:${esc(c.hex)}"></span>${esc(c.name)}</span>${c.price ? `<span class="small">${plus(c.price)}</span>` : ""}</button></div>`).join("")}</div>`;
         if (b.type === "swap") return U.grid(optsOf(cfg, b).map((c) => U.cell(c.id, c.img ? `<img src="${esc(K.urlOf(c.img.id))}" alt="" style="max-width:100%;max-height:100%">` : "—", c.name, plus(c.price), doc.pick[b.id] === c.id)).join(""));
@@ -510,7 +508,21 @@
         const note = art ? (b.price ? `使用此區加 ${b.price} 元。` : "") : `已放 ${items.length}／${b.snap?.length ? Math.min(b.max, b.snap.length) : b.max} 個${b.required ? "，至少須放 1 個" : ""}。`;
         const rows = items.reverse().map((i) => ({ id: i.id, hidden: i.hide, name: i.img && !i.stk ? "圖片" : itemInfo(cfg, i)?.name || "配件", edit: i.t !== undefined || (!!i.img && !i.stk), sub: [i.img && !i.stk ? `${Math.round(i.mm)} mm` : "", i.part || (i.img && !art) ? plus(itemInfo(cfg, i)?.price) : ""].filter(Boolean).join("・"), pic: i.img ? `<img src="${esc(K.urlOf(i.img))}" alt="">` : i.t !== undefined ? "字" : partIcon(find(cfg.lib.parts, i.part)) }));
         return `${note ? `<p class="ds-sub mb-2">${note}</p>` : ""}${U.addBar(ways, on, b.photo ? "k-bk-up" : "", busy)}${box ? `<div class="ds-add-box">${box}</div>` : ""}${window.DSLayers.html([{ key: b.id, items: rows }], sel, tune(b))}`;
-      },
+      }
+    const sh = window.DSShell({
+      boot, doc, beforeCart: rasterAll,
+      hint: all.some((b) => b.type === "art" || b.type === "place") ? "虛線為可設計的範圍。拖曳可移動；點選後，可由四角的按鈕調整大小、旋轉、複製與刪除，手機亦可用雙指縮放。" : "依序選擇各項，畫面將同步更新。",
+      onReplace: () => (sel = null),
+      acts: () => { const s = cur(), fix = block(s?.b)?.snap?.length; return has(doc, views[view]) && views[view].blocks.some((b) => b.type === "art" || b.type === "place") ? U.mini("rotL", "左轉", !s) + U.mini("rotR", "右轉", !s) + (fix ? "" : U.mini("dup", "複製", !s) + U.mini("front", "移到最上", !s)) + U.mini("del", "刪除", !s, true) : ""; },
+      stage(el) { const on = has(doc, views[view]); hand.draw(el, svg(views[view], doc, { edit: on, attrs: `class="ds-k-svg" role="img" aria-label="設計畫面"${on ? "" : ' style="opacity:.45;pointer-events:none"'}` })); },
+      under: () => { const s = cur(); if (!has(doc, views[view])) return `<div class="small text-muted text-center">尚未加購「${esc(vname(views[view]))}」。加購後即可設計。</div>`; return s ? `<div class="small text-muted text-center">已選取：${esc(itemInfo(cfg, s)?.name)}</div>` : ""; },
+      acc: true,
+      views: () => (views.length > 1 ? views.map((v, i) => ({ id: String(i), name: has(doc, v) ? vname(v) : `加購${vname(v)}`, part: v.vkind === "part", on: i === view })) : []),
+      onView(i) { view = Number(i); sel = null; adding = null; if (!has(doc, views[view])) sh.setTab("@add"); sh.paint(); },
+      // 只列這個視角用得到的；顏色跟著別的視角走的，列出被跟隨的那一塊。「選項」不屬於哪一面，每一面都列
+      //「加購配件」每一面都列：看著配件時排第一，其他視角排最後
+      tabs: () => { const l = blockTabs(), got = extras.filter((v) => has(doc, v)); if (extras.length) l[views[view].vkind === "part" ? "unshift" : "push"](["@add", "加購配件", got.length ? esc(got.map(vname).join("、")) : "未加購"]); return l; },
+      panel: (t) => (t === "@add" ? addPanel() : panel(t)),
       onPick(id) {
         const b = block(sh.tab);
         if (isPick(b)) { doc.pick[b.id] = id; return sh.commit(); }
@@ -522,6 +534,13 @@
     });
     function onAct(a) {
       const s = cur(), b = block(sh.tab), v = a.slice(a.indexOf(":") + 1);
+      if (a.startsWith("addon:")) {
+        const x = extras.find((q) => q.vid === v), on = has(doc, x), rest = (doc.add || []).filter((q) => q !== v);
+        doc.add = on ? rest : [...rest, v]; if (!doc.add.length) delete doc.add;
+        sel = null; sh.commit(); sh.root.querySelector(`[data-act="${CSS.escape(a)}"]`)?.focus({ preventScroll: true });
+        if (!on && views[view] !== x && x.blocks.some((q) => q.type !== "layer")) sh.status(`已加購「${vname(x)}」；切換至「${vname(x)}」即可設計。`);
+        return;
+      }
       if (a.startsWith("cat:")) { cat = v; return sh.side(); }
       if (a.startsWith("add:")) { adding = b && sh.root.querySelector(`[data-act="${a}"]`)?.getAttribute("aria-expanded") === "true" ? "" : v; return sh.side(); }
       if (a.startsWith("ecraft:")) { doc.text[b.id] = { ...(doc.text[b.id] || { t: "" }), m: v }; return sh.commit(); }
