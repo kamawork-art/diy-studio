@@ -1,5 +1,5 @@
 /*!
- * kama-theme.css v1.12.5 — 系統開發專案共用介面主題（分工規範第十節第 14 點）
+ * kama-theme.css v1.12.6 — 系統開發專案共用介面主題（分工規範第十節第 14 點）
  * 正本：GitHub kamawork-art/kama-shared /theme/<版本>/kama-theme.css（12-14 起從 kama-workhub 搬來），由「#A1 工作臺」維護。
  * 搭配：Bootstrap 5.3.8（bootstrap.min.css），本檔一定要放在 Bootstrap 之後載入。
  * 用法：各系統用 kama-shared 的 tools/kama-shared.mjs 複製「固定版本」到自己 repo（執行時不連共用程式庫）；
@@ -22,6 +22,7 @@
  *       v1.12.0 四周留白（外層淺灰底、內容收在圓角面板，0～64px）、三欄式右欄（12-22，第 19、20 節，layout 1.10.0 用）。第 1～18 節沒改。
  *       v1.12.2 四周留白改成整個畫面（頂列＋側欄＋內容）一起收進一個圓角面板（#A2-14）；卡片牆自動補位、卡片照自己的內容高（第 9 節）。
  *       v1.12.4 卡片牆改回同一列等高（使用者 12-23 16:48「改成1」）：1.12.2 的「照自己的內容高」讓短卡片下面露出空的底色、高低不齊；補位照留。
+ *       v1.12.6 選項卡 .kama-choice（12-26 #A2-35，第 5 節）：二選一、三選一整張可點。其他沒改。
  *       各系統的外觀（顏色、字型、圓角、背景）寫在自己的樣式檔，放在本檔之後載入；不能改對齊、1200px 內容寬、手機底部分頁列、登出位置、44px 可點範圍（共用介面模式第八節）。
  */
 
@@ -149,6 +150,20 @@ textarea.form-control { min-height: 6rem; }
 .form-check-input { width: 1.125rem; height: 1.125rem; }
 .form-check-input:checked { background-color: var(--kama-primary); border-color: var(--kama-primary); }
 .form-check-input:focus { box-shadow: 0 0 0 .2rem rgba(var(--kama-primary-rgb), .2); border-color: rgba(var(--kama-primary-rgb), .6); }
+/* 選項卡（v1.12.6，#A2-35；介面UX規範第十一節）：名稱＋一行說明，整張可點；選中＝2px 主色框＋淡主色底＋右上勾。等寬並排：
+   <div class="row row-cols-2 g-2" role="radiogroup" aria-label="扣量方式">
+     <div class="col"><input class="btn-check" type="radio" name="use" id="use-1" value="1" checked>
+       <label class="kama-choice" for="use-1"><b>扣量</b><span class="form-text">每次使用自動扣庫存</span></label></div>
+     <div class="col">…</div></div>
+   可複選就用 type="checkbox"（外層改 role="group"）。系統不要自己畫一份。 */
+.kama-choice { position: relative; display: flex; flex-direction: column; justify-content: center; gap: .125rem; width: 100%; height: 100%; min-height: var(--kama-touch); padding: .625rem 2.25rem .625rem .875rem; border: 1px solid var(--kama-choice-line, #7f8797); border-radius: var(--kama-radius); background: var(--kama-surface); color: var(--kama-ink); font-size: var(--kama-fs-base); cursor: pointer; }
+.kama-choice > b { font-weight: 700; }
+.kama-choice > .form-text { margin: 0; font-size: var(--kama-fs-sm); }
+.kama-choice:hover { background: var(--kama-surface-2); }
+.btn-check:checked + .kama-choice { border-color: var(--kama-primary); box-shadow: inset 0 0 0 1px var(--kama-primary); background: var(--kama-primary-subtle); color: var(--kama-primary-text); }
+.btn-check:checked + .kama-choice::after { content: ""; position: absolute; top: .875rem; right: .875rem; width: .4375rem; height: .75rem; border: solid var(--kama-primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.btn-check:focus-visible + .kama-choice { outline: 2px solid var(--kama-primary); outline-offset: 2px; }
+.btn-check:disabled + .kama-choice { opacity: .55; cursor: not-allowed; }
 
 /* ============ 6. 卡片、表格、標籤、提示 ============ */
 .card { --bs-card-bg: var(--kama-surface); --bs-card-border-color: var(--kama-line); --bs-card-border-radius: var(--kama-radius-lg);

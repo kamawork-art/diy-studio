@@ -72,9 +72,9 @@ export function mountVendor(web: Hono<any>, app: App) {
       const items = (await app.db.query("SELECT * FROM ds_order_items WHERE order_id = $1", [o.id])).rows;
       const store = o.ship_store;
       const moves = VENDOR_MOVES.filter(([from]) => from === o.status);
-      right = `<div class="ds-panel"><div class="ds-panel-head"><h2 class="ds-h2 mb-0">訂單 ${esc(o.order_no)}</h2>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</div>
+      right = `<div class="ds-panel"><div class="ds-panel-head"><h2 class="fs-6 fw-bold mb-0">訂單 ${esc(o.order_no)}</h2>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</div>
         <div><div class="small text-muted">出貨資料</div>${esc(o.buyer_name)}・${esc(o.buyer_phone)}<br>${SHIP_LABEL[o.ship_method as ShipMethod]}：${store ? `${esc(store.name)}（店號 ${esc(store.id)}）` : esc(o.ship_address ?? "")}</div></div>
-        <div class="ds-panel mt-3"><h3 class="ds-h3">製作項目</h3>${itemFonts(items)}${items
+        <div class="ds-panel mt-3"><h3 class="fs-6 fw-bold mb-3">製作項目</h3>${itemFonts(items)}${items
           .map((i) => {
             const files = (i.print_spec?.files ?? []) as { label: string; id: string }[];
             return `<div class="ds-line align-items-start">${itemPic(o.id, i)}<div class="flex-grow-1">
@@ -87,11 +87,11 @@ export function mountVendor(web: Hono<any>, app: App) {
           .join("")}</div>
         ${
           moves.length
-            ? `<form method="post" action="/vendor/${esc(v.id)}/orders/${esc(o.id)}/status" class="ds-panel mt-3 vstack gap-2"><h3 class="ds-h3">回報進度</h3>
-          ${moves[0]![1] === "shipped" ? `<label class="form-label mb-0" for="vd-trk">物流單號</label><input class="form-control" id="vd-trk" name="tracking_no" required maxlength="40">` : ""}
+            ? `<form method="post" action="/vendor/${esc(v.id)}/orders/${esc(o.id)}/status" class="ds-panel mt-3"><h3 class="fs-6 fw-bold mb-3">回報進度</h3>
+          ${moves[0]![1] === "shipped" ? `<div class="row g-3 mb-3"><div class="col-12 col-md-6"><label class="form-label fs-6 fw-medium" for="vd-trk">物流單號</label><input class="form-control" id="vd-trk" name="tracking_no" required maxlength="40"></div></div>` : ""}
           <input type="hidden" name="to" value="${moves[0]![1]}">
           <div><button class="btn btn-primary" data-busy="送出中…" data-ask="${moves[0]![1] === "in_production" ? "確定要將此訂單回報為「製作中」嗎？買家將於訂單頁看到此狀態。" : "確定要將此訂單回報為「已出貨」嗎？買家將於訂單頁看到物流單號。"}" data-ask-ok="${moves[0]![1] === "in_production" ? "回報製作中" : "回報已出貨"}">${moves[0]![1] === "in_production" ? "回報開始製作" : "回報已出貨"}</button></div>
-          <div class="form-text mt-0">回報後如需更正，請聯絡店家由後台調整。</div></form>`
+          <div class="form-text">回報後如需更正，請聯絡店家由後台調整。</div></form>`
             : ""
         }`;
     }

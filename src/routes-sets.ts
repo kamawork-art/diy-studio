@@ -4,7 +4,7 @@ import { listProducts } from "./shop.js";
 import { cleanSets, DEFAULT_SET, listSets, SET_KINDS, setKindOf, type AssetSet, type SetKind } from "./sets.js";
 import { passwordActor } from "./vendor/kama-audit/index.js";
 import { newId } from "./vendor/kama-core/index.js";
-import { esc } from "./web.js";
+import { dangerZone, esc, saveBar } from "./web.js";
 
 const actor = passwordActor();
 const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
@@ -20,12 +20,12 @@ export function setBar(kind: SetKind, sets: AssetSet[], cur: string, items: Item
 
 export function newSetForm(kind: SetKind, items: Item[]): string {
   const k = SET_KINDS[kind], n = items.filter((x) => x.sets.includes(DEFAULT_SET)).length;
-  return `<form method="post" action="/admin/sets/${kind}/new" class="ds-panel vstack gap-2"><h2 class="ds-h2">新增素材庫</h2>
-    <div><label class="form-label" for="set-name">名稱</label><input class="form-control" id="set-name" name="name" required maxlength="20" placeholder="例如：貓咪系列"></div>
-    <div><div class="form-label">起始內容</div>
-      <label class="form-check"><input class="form-check-input" type="radio" name="from" value="" checked> 空白，之後自行${kind === "sticker" ? "上傳" : "新增"}或挑選</label>
-      <label class="form-check"><input class="form-check-input" type="radio" name="from" value="${DEFAULT_SET}"> 帶入預設素材庫的全部${k.item}（${n} ${k.unit}）</label></div>
-    <div class="ds-savebar"><button class="btn btn-primary">建立素材庫</button></div></form>`;
+  const pick = (id: string, v: string, on: boolean, title: string, note: string) => `<div class="col"><input class="btn-check" type="radio" name="from" id="${id}" value="${v}" ${on ? "checked" : ""}><label class="kama-choice" for="${id}"><b>${title}</b><span class="form-text">${note}</span></label></div>`;
+  return `<form method="post" action="/admin/sets/${kind}/new" class="vstack gap-3"><div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">新增素材庫</h2><div class="row g-3">
+    <div class="col-12 col-md-6"><label class="form-label fs-6 fw-medium" for="set-name">名稱</label><input class="form-control" id="set-name" name="name" required maxlength="20" placeholder="例如：貓咪系列"></div>
+    <div class="col-12"><div class="form-label fs-6 fw-medium" id="set-from">起始內容</div><div class="row row-cols-1 row-cols-md-2 g-2" role="radiogroup" aria-labelledby="set-from">
+      ${pick("from-0", "", true, "空白", `之後自行${kind === "sticker" ? "上傳" : "新增"}或挑選`)}${pick("from-1", DEFAULT_SET, false, "帶入預設素材庫", `全部${k.item}，共 ${n} ${k.unit}`)}</div></div></div></div>
+    ${saveBar("建立素材庫")}</form>`;
 }
 
 /** 目前素材庫的設定：挑選現有素材、套用到商品、改名與刪除 */
@@ -37,19 +37,20 @@ export async function setPanels(app: App, kind: SetKind, cur: AssetSet, items: I
   const act = `/admin/sets/${kind}/${esc(cur.id)}`;
   return `${
     rest.length
-      ? `<details class="ds-panel" ${own && empty ? "open" : ""}><summary class="fw-semibold">由其他素材庫挑選（${rest.length}）</summary><form method="post" action="${act}/add" class="mt-3"><div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2">${rest
+      ? `<details class="ds-panel" ${own && empty ? "open" : ""}><summary class="fw-semibold">由其他素材庫挑選（${rest.length}）</summary><form method="post" action="${act}/add" class="mt-3"><div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 mb-3">${rest
           .map((x) => `<div class="col"><label class="ds-line ds-pick w-100 h-100"><input class="form-check-input m-0" type="checkbox" name="items" value="${esc(x.id)}">${thumb(x)}<span class="text-truncate">${esc(x.name)}</span></label></div>`)
-          .join("")}</div><p class="form-text">同一個${k.item}可放在多個素材庫；內容只有一份，修改時會一併更新。</p><button class="btn btn-outline-primary">加入「${esc(cur.name)}」</button></form></details>`
+          .join("")}</div><p class="form-text mt-0 mb-3">同一個${k.item}可放在多個素材庫；內容只有一份，修改時會一併更新。</p><button class="btn btn-outline-primary">加入「${esc(cur.name)}」</button></form></details>`
       : ""
   }
-  <form method="post" action="${act}/products" class="ds-panel"><h2 class="ds-h2">套用到商品</h2>${
+  <form method="post" action="${act}/products" class="ds-panel"><h2 class="fs-6 fw-bold mb-3">套用到商品</h2>${
     products.length
-      ? `<div class="kama-chips">${products.map((p) => `<label class="ds-chip"><input type="checkbox" name="products" value="${esc(p.id)}" ${p.sets.includes(cur.id) ? "checked" : ""}><span>${esc(p.name)}</span></label>`).join("")}</div><p class="form-text">買家設計勾選的商品時，可使用此素材庫。新商品自動使用預設素材庫。</p><button class="btn btn-outline-primary">儲存套用商品</button>`
+      ? `<div class="kama-chips" role="group">${products.map((p) => `<label class="kama-chip fs-6"><input type="checkbox" name="products" value="${esc(p.id)}" ${p.sets.includes(cur.id) ? "checked" : ""}> <span>${esc(p.name)}</span></label>`).join("")}</div><p class="form-text mt-2 mb-3">買家設計勾選的商品時，可使用此素材庫。新商品自動使用預設素材庫。</p><button class="btn btn-outline-primary">儲存套用商品</button>`
       : `<p class="ds-sub mb-0">尚無可套用的商品，請先至<a href="/admin/products">產品</a>新增。</p>`
   }</form>
   ${
     own
-      ? `<form method="post" action="${act}" class="ds-panel"><h2 class="ds-h2">素材庫設定</h2><label class="form-label" for="set-name">名稱</label><div class="d-flex flex-wrap gap-2"><input class="form-control" style="flex:1 1 12rem;width:auto" id="set-name" name="name" value="${esc(cur.name)}" required maxlength="20"><button class="btn btn-outline-primary" name="op" value="save">儲存名稱</button><button class="btn btn-outline-danger" name="op" value="delete" formnovalidate data-ask="確定要刪除素材庫「${esc(cur.name)}」嗎？只放在此素材庫的${k.item}將移至預設素材庫並停用；已使用的設計與訂單不受影響。" data-ask-ok="刪除素材庫">刪除素材庫</button></div></form>`
+      ? `<form method="post" action="${act}" class="ds-panel"><h2 class="fs-6 fw-bold mb-3">素材庫名稱</h2><div class="row g-3"><div class="col-12 col-md-6"><label class="form-label fs-6 fw-medium" for="set-name">名稱</label><input class="form-control" id="set-name" name="name" value="${esc(cur.name)}" required maxlength="20"></div><div class="col-12"><button class="btn btn-outline-primary" name="op" value="save">儲存名稱</button></div></div></form>
+        ${dangerZone({ action: act, title: "刪除素材庫", note: `只放在此素材庫的${k.item}將移至預設素材庫並停用；已使用的設計與訂單不受影響。`, button: "刪除素材庫", ask: `確定要刪除素材庫「${cur.name}」嗎？只放在此素材庫的${k.item}將移至預設素材庫並停用。` })}`
       : ""
   }`;
 }

@@ -234,7 +234,7 @@
     const list = (pts || []).map((p) => [...p]), dlg = document.createElement("dialog"), W = src.naturalWidth, H = src.naturalHeight;
     let soft = true, drag = -1;
     dlg.className = "ds-cut"; dlg.setAttribute("aria-label", "圈選部位");
-    dlg.innerHTML = `<div class="ds-cut-head"><b class="ds-h3 mb-0">圈選部位</b><span class="ds-cut-hint small" aria-live="polite"></span><button type="button" class="btn btn-outline-secondary" data-r="cancel">取消</button><button type="button" class="btn btn-primary" data-r="done">完成圈選</button></div>
+    dlg.innerHTML = `<div class="ds-cut-head"><b class="fs-6 fw-bold mb-0">圈選部位</b><span class="ds-cut-hint small" aria-live="polite"></span><button type="button" class="btn btn-outline-secondary" data-r="cancel">取消</button><button type="button" class="btn btn-primary" data-r="done">完成圈選</button></div>
       <div class="ds-cut-stage"><svg class="ds-region" role="img" aria-label="圈選畫面"></svg></div>
       <div class="ds-cut-tools"><div class="kama-chips"><button type="button" class="ds-chip-link on" data-r="soft">平滑邊緣</button><button type="button" class="ds-chip-link" data-r="hard">直線邊緣</button></div><div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-sm btn-outline-secondary" data-r="undo">移除上一點</button><button type="button" class="btn btn-sm btn-outline-secondary" data-r="clear">重新圈選</button></div></div>`;
     document.body.append(dlg);

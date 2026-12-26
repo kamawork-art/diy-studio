@@ -711,7 +711,7 @@ window.__dsMountPrint = () => {
     dlg.className = "ds-stk";
     dlg.setAttribute("aria-label", title);
     const paint = () => {
-      dlg.innerHTML = `<div class="ds-stk-head"><h2 class="ds-h2 mb-0">${title}</h2><button type="button" class="btn btn-sm btn-outline-secondary" data-close>關閉</button></div><div class="ds-stk-body">${render()}</div>`;
+      dlg.innerHTML = `<div class="ds-stk-head"><h2 class="fs-6 fw-bold mb-0">${title}</h2><button type="button" class="btn btn-sm btn-outline-secondary" data-close>關閉</button></div><div class="ds-stk-body">${render()}</div>`;
       dlg.dispatchEvent(new Event("painted"));
     };
     dlg.addEventListener("click", (e) => {
