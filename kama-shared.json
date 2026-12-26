@@ -18,5 +18,9 @@
   "audit": {
     "version": "1.0.1",
     "dir": "src/vendor/kama-audit"
+  },
+  "appearance": {
+    "version": "1.4.14",
+    "dir": "src/vendor/kama-appearance"
   }
 }

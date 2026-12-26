@@ -1,13 +1,13 @@
 import { createHmac } from "node:crypto";
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layout/index.js";
+import { createLayout, type LayoutConfig, type NavLink, type PageOptions } from "./vendor/kama-layout/index.js";
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.20.0";
+export const VERSION = "0.21.0";
 
-export const L = createLayout({
+const LAYOUT: LayoutConfig = {
   name: "DIY 工作室",
   unit: "客製小物",
   logo: "DIY",
@@ -18,7 +18,13 @@ export const L = createLayout({
   loginHref: "/login",
   assets: { bootstrap: "/vendor/bootstrap/5.3.8/bootstrap.min.css", theme: "/kama-theme.css", css: [`/diy-studio.css?v=${VERSION}`], js: ["/kama-layout.js?v=1.10.1", `/site.js?v=${VERSION}`] },
   footLinks: [{ href: "/terms", label: "購物須知" }, { href: "/privacy", label: "隱私權政策" }],
-});
+};
+export const L = createLayout(LAYOUT);
+/** 前台頁面（購物、登入）：套用後台「外觀」選的模板；沒有套用時和 L 一樣。系統管理、管理密碼登入一律用 L（規範第十節第 49 點） */
+export const front = (c: Context): typeof L => {
+  const href = c.get("look" as never) as string | null | undefined;
+  return href ? createLayout({ ...LAYOUT, assets: { ...LAYOUT.assets, appearanceCss: href }, head: `${LAYOUT.head ?? ""}<style>:root{--ds-warm:var(--kama-bg)}</style>` }) : L;
+};
 
 // 圖示用共用圖示（i:名稱），不用彩色表情符號（風格規範第 7 節；🔒 管理員例外）
 export const SHOP_TABS: NavLink[] = [
@@ -40,6 +46,7 @@ export const ADMIN_TABS: NavLink[] = [
 export const SETTINGS_TABS: NavLink[] = [
   { href: "/admin/settings", label: "運費與付款" },
   { href: "/admin/settings/shop", label: "商店與條款" },
+  { href: "/admin/look", label: "外觀" },
   { href: "/admin/vendors", label: "廠商" },
   { href: "/admin/settings/ai", label: "AI 生圖" },
   { href: "/admin/settings/services", label: "外部服務" },
@@ -53,7 +60,7 @@ const shopFooter = [
 
 export function shopPage(c: Context, o: Omit<PageOptions, "area"> & { area?: PageOptions["area"] }, status: 200 | 400 | 403 | 404 = 200) {
   const isAdmin = Boolean(c.get("admin" as never));
-  return L.render(
+  return front(c).render(
     c,
     {
       area: "public",

@@ -203,3 +203,35 @@ test("首次使用：入口找得到、說明缺哪個設定、範例一鍵上�
   assert.ok((home.match(/class="ds-card /g) ?? []).length >= 5);
   for (const slug of (home.match(/href="\/p\/[^"]+/g) ?? []).map((x) => x.slice(6))) assert.equal((await guest(slug)).status, 200, slug);
 });
+
+test("外觀：預設不載入樣式；套用後只有前台換，後台與管理密碼頁不變；訪客不能看也不能改", { skip }, async () => {
+  const admin = client(), guest = client();
+  await admin("/admin/login", { form: { password: ENV.ADMIN_PASSWORD } });
+  assert.doesNotMatch(await (await guest("/")).text(), /appearance\.css/, "共用預設：不多載檔案");
+  const page = await admin("/admin/look");
+  const html = await page.text();
+  assert.equal(page.status, 200);
+  assert.match(html, /共用預設/);
+  const nonce = html.match(/<script nonce="([^"]+)">/)![1]!;
+  assert.ok(page.headers.get("content-security-policy")!.includes(`'nonce-${nonce}'`));
+
+  assert.equal((await guest("/admin/look")).status, 303);
+  await guest("/admin/look?op=apply", { form: { id: "default" } });
+  assert.equal((await guest("/appearance.css?p=e30")).status, 403, "訪客不能預覽");
+
+  const pick = html.match(/name="id" value="([a-z][a-z0-9-]+)"/g)!.map((x) => x.match(/value="([^"]+)"/)![1]!).find((x) => x !== "default")!;
+  const r = await admin("/admin/look?op=apply", { form: { id: pick } });
+  assert.equal(r.status, 303, await r.clone().text());
+  const home = await (await guest("/")).text();
+  assert.match(home, /\/appearance\.css\?v=/);
+  assert.match(await (await guest("/login")).text(), /appearance\.css/, "登入頁算前台");
+  for (const p of ["/admin", "/admin/look"]) assert.doesNotMatch(await (await admin(p)).text(), /<link[^>]+appearance\.css/);
+  assert.doesNotMatch(await (await guest("/admin/login")).text(), /appearance\.css/);
+  assert.equal((await guest(home.match(/\/appearance\.css\?v=[^"]+/)![0])).status, 200);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM ds_audit_entries WHERE entity_type = 'appearance'")).rows[0]!.n, 1, "有操作紀錄");
+
+  const bad = await admin("/admin/look?op=css_apply", { form: { css: "@import url(https://x.example/a.css);" } });
+  assert.equal(bad.status, 400);
+  await admin("/admin/look?op=reset", { form: { x: "1" } });
+  assert.doesNotMatch(await (await guest("/")).text(), /appearance\.css/);
+});

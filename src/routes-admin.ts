@@ -3,7 +3,7 @@ import type { Hono, Context } from "hono";
 import { addonLine, B, blocksOf, cleanCustomConfig, cleanCustomDoc, customProblems, customSvg, FONT_IDS, loadLib, saveLibItem, storedConfig, type CustomConfig, type Lib, type LibItem } from "./blocks.js";
 import sharp from "sharp";
 import type { App } from "./app.js";
-import { adminConfigured, adminMissing, adminPage, badge, clientIp, dangerZone, endAdmin, esc, fmtTime, L, money, pageHead, passwordHints, passwordOk, guestId, saveBar, section, SETTINGS_TABS, split, startAdmin, VERSION } from "./web.js";
+import { adminConfigured, adminMissing, adminPage, badge, clientIp, dangerZone, endAdmin, esc, fmtTime, front, L, money, pageHead, passwordHints, passwordOk, guestId, saveBar, section, SETTINGS_TABS, split, startAdmin, VERSION } from "./web.js";
 import { coverSvg, SAMPLE_PRODUCTS } from "./sample-products.js";
 import { kamaIcon, subTabsHtml } from "./vendor/kama-layout/index.js";
 import { newId } from "./vendor/kama-core/index.js";
@@ -71,7 +71,7 @@ export function mountAdmin(web: Hono<any>, app: App) {
   web.get("/login", (c) =>
     isAdmin(c)
       ? c.redirect("/admin", 303)
-      : L.render(c, {
+      : front(c).render(c, {
           title: "登入",
           area: "auth",
           body: `<h1 class="fs-5 fw-bold mb-0">登入</h1><p class="ds-sub">會員登入尚未開放。購物無須登入，訂單可用查詢碼查看。</p><div class="d-grid gap-2 mt-3"><a class="btn btn-primary" href="/">瀏覽商品</a><a class="btn btn-outline-secondary" href="/orders/lookup">訂單查詢</a></div>`,
