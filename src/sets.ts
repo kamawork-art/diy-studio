@@ -39,4 +39,4 @@ export function pickParts<T extends { sets: string[]; kind: string; active: bool
 
 /** 可複選的素材庫（素材屬於哪些、商品使用哪些，同一種控制項） */
 export const setChips = (sets: AssetSet[], on: string[], name = "sets") =>
-  `<div class="kama-chips">${sets.map((s) => `<label class="ds-chip"><input type="checkbox" name="${name}" value="${esc(s.id)}" ${on.includes(s.id) ? "checked" : ""}><span>${esc(s.name)}</span></label>`).join("")}</div>`;
+  `<div class="kama-chips" role="group">${sets.map((s) => `<label class="kama-chip fs-6"><input type="checkbox" name="${name}" value="${esc(s.id)}" ${on.includes(s.id) ? "checked" : ""}> <span>${esc(s.name)}</span></label>`).join("")}</div>`;

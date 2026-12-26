@@ -100,7 +100,7 @@ export function mountShop(web: Hono<any>, app: App) {
       : `<div class="col-12"><div class="ds-empty">目前沒有上架的商品。${c.get("admin" as never) ? `請至<a href="/admin/products">產品</a>新增並上架。` : `可先<a href="/prototype/">試用原型</a>。`}</div></div>`;
     return shopPage(c, {
       title: "商品",
-      body: `${fontLink(products)}<div class="ds-hero"><h1 class="ds-h1">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
+      body: `${fontLink(products)}<div class="ds-hero"><h1 class="fs-5 fw-bold mb-0">上傳圖片，製作專屬於您的客製商品</h1><p class="ds-sub">選擇商品，於線上編排圖片與文字後下單，即由合作工廠製作並寄送。無須登入即可購買。</p></div>
       <ol class="ds-steps"><li><b>選擇商品</b><span>挑選款式與尺寸</span></li><li><b>線上設計</b><span>照片、文字、版型自由編排</span></li><li><b>下單製作</b><span>工廠製作後寄送到府或門市</span></li></ol>
       <div class="${products.length ? rowCols(products.length) : "row"}">${cards}</div>`,
     });
@@ -132,17 +132,16 @@ export function mountShop(web: Hono<any>, app: App) {
               : productPic(p)
         }</div></div>
         <div class="col-lg-6">
-          <h1 class="ds-h1">${esc(p.name)}${p.active ? "" : ` ${badge("secondary", "未上架（僅管理員可見）")}`}</h1>
+          <h1 class="fs-5 fw-bold mb-0">${esc(p.name)}${p.active ? "" : ` ${badge("secondary", "未上架（僅管理員可見）")}`}</h1>
           <div class="ds-price fs-5 mb-2">${money(p.base_price)} <span class="text-muted small">起</span></div>
           <p class="text-muted">${esc(howTo)}</p>
           ${p.description ? `<div class="ds-desc mb-3">${esc(p.description).replace(/\n/g, "<br>")}</div>` : ""}
           <form method="post" action="/p/${esc(p.slug)}/design" class="vstack gap-3">
             ${
               variants.length
-                ? `<div><div class="form-label">選擇款式</div><div class="kama-chips">${variants
+                ? `<div><div class="form-label fs-6 fw-medium">選擇款式</div><div class="kama-chips" role="radiogroup" aria-label="款式">${variants
                     .map(
-                      (v, i) => `<label class="ds-chip"><input type="radio" name="variant" value="${esc(v.id)}" ${i === 0 ? "checked" : ""} ${v.stock !== null && v.stock <= 0 ? "disabled" : ""}>
-                    <span>${esc(v.name)}${v.price_delta ? `（${v.price_delta > 0 ? "+" : ""}${v.price_delta}）` : ""}${v.stock !== null && v.stock <= 0 ? "（售完）" : ""}</span></label>`,
+                      (v, i) => `<label class="kama-chip fs-6"><input type="radio" name="variant" value="${esc(v.id)}" ${i === 0 ? "checked" : ""} ${v.stock !== null && v.stock <= 0 ? "disabled" : ""}> <span>${esc(v.name)}${v.price_delta ? `（${v.price_delta > 0 ? "+" : ""}${v.price_delta}）` : ""}${v.stock !== null && v.stock <= 0 ? "（售完）" : ""}</span></label>`,
                     )
                     .join("")}</div></div>`
                 : ""
@@ -439,32 +438,32 @@ export function mountShop(web: Hono<any>, app: App) {
       error: err ? decodeURIComponent(err) : null,
       body: `${pageHead("結帳", { sub: "請填寫收件資料並選擇寄送與付款方式。" })}<form method="post" action="/checkout" class="row g-4" id="checkout">
         <div class="col-lg-8 vstack gap-3">
-          <div class="ds-panel"><h2 class="ds-h2">收件人</h2><div class="row g-2">
-            <div class="col-md-6"><label class="form-label">姓名</label><input class="form-control" name="name" required maxlength="30" autocomplete="name"></div>
-            <div class="col-md-6"><label class="form-label">手機號碼</label><input class="form-control" name="phone" required pattern="09[0-9]{8}" placeholder="例如：0912345678" inputmode="numeric" autocomplete="tel"></div>
-            <div class="col-12"><label class="form-label">Email（用於寄送訂單通知）</label><input class="form-control" type="email" name="email" required maxlength="120" autocomplete="email"></div>
+          <div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">收件人</h2><div class="row g-3">
+            <div class="col-12 col-md-6"><label class="form-label fs-6 fw-medium" for="fd-name">姓名</label><input class="form-control" id="fd-name" name="name" required maxlength="30" autocomplete="name"></div>
+            <div class="col-md-6"><label class="form-label fs-6 fw-medium" for="fd-phone">手機號碼</label><input class="form-control" id="fd-phone" name="phone" required pattern="09[0-9]{8}" placeholder="例如：0912345678" inputmode="numeric" autocomplete="tel"></div>
+            <div class="col-12"><label class="form-label fs-6 fw-medium" for="fd-email">Email</label><input class="form-control" id="fd-email" type="email" name="email" required maxlength="120" autocomplete="email"><div class="form-text">訂單通知將寄至此信箱。</div></div>
           </div></div>
-          <div class="ds-panel"><h2 class="ds-h2">寄送方式</h2>
-            <div class="kama-chips mb-2">${methods
-              .map((m, i) => `<label class="ds-chip"><input type="radio" name="ship" value="${m}" ${(picked?.method ?? methods[0]) === m || (!picked && i === 0) ? "checked" : ""}><span>${SHIP_LABEL[m]}（${fee(m) ? money(fee(m)) : "免運"}）</span></label>`)
+          <div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">寄送方式</h2>
+            <div class="row row-cols-1 row-cols-md-3 g-2 mb-3" role="radiogroup" aria-label="寄送方式">${methods
+              .map((m, i) => `<div class="col"><input class="btn-check" type="radio" name="ship" id="ship-${m}" value="${m}" ${(picked?.method ?? methods[0]) === m || (!picked && i === 0) ? "checked" : ""}><label class="kama-choice" for="ship-${m}"><b>${SHIP_LABEL[m]}</b><span class="form-text">${fee(m) ? `運費 ${money(fee(m))}` : "免運"}</span></label></div>`)
               .join("")}</div>
-            <div class="ds-ship ds-ship-cvs">
+            <div class="ds-ship ds-ship-cvs ps-3 border-start border-2">
               ${
                 ecpay
                   ? `<div class="d-flex gap-2 align-items-center flex-wrap"><button class="btn btn-outline-primary" formaction="/checkout/map" formnovalidate>選擇門市</button>
                     <span>${picked?.storeName ? `已選擇：<strong>${esc(picked.storeName)}</strong>（${esc(picked.storeId)}）` : "尚未選擇門市"}</span></div>`
-                  : `<div class="row g-2"><div class="col-md-6"><label class="form-label">門市名稱</label><input class="form-control" name="store_name" maxlength="40" placeholder="例如：台北車站門市"></div>
-                    <div class="col-md-6"><label class="form-label">門市店號</label><input class="form-control" name="store_id" maxlength="10" inputmode="numeric"></div>
-                    <div class="col-12 small text-muted">測試期間尚未串接綠界電子地圖，請自行填寫門市。</div></div>`
+                  : `<div class="row g-3"><div class="col-12 col-md-6"><label class="form-label fs-6 fw-medium" for="fd-store_name">門市名稱</label><input class="form-control" id="fd-store_name" name="store_name" maxlength="40" placeholder="例如：台北車站門市"></div>
+                    <div class="col-md-6"><label class="form-label fs-6 fw-medium" for="fd-store_id">門市店號</label><input class="form-control" id="fd-store_id" name="store_id" maxlength="10" inputmode="numeric"></div>
+                    <div class="col-12 form-text">測試期間尚未串接綠界電子地圖，請自行填寫門市。</div></div>`
               }
             </div>
-            <div class="ds-ship ds-ship-home"><label class="form-label">地址</label><input class="form-control" name="address" maxlength="120" autocomplete="street-address"></div>
+            <div class="ds-ship ds-ship-home ps-3 border-start border-2"><label class="form-label fs-6 fw-medium" for="fd-address">地址</label><input class="form-control" id="fd-address" name="address" maxlength="120" autocomplete="street-address"></div>
           </div>
-          <div class="ds-panel"><h2 class="ds-h2">付款方式</h2>
-            <div class="kama-chips">${PAY_METHODS.map((m, i) => `<label class="ds-chip"><input type="radio" name="pay" value="${m}" ${i === 0 ? "checked" : ""}><span>${PAY_LABEL[m]}</span></label>`).join("")}</div>
-            <div class="small text-muted mt-2">${ecpay ? "下單後將前往綠界付款頁面。" : "測試期間尚未串接綠界，下單後由店家確認付款。"}</div>
+          <div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">付款方式</h2>
+            <div class="vstack gap-2" role="radiogroup" aria-label="付款方式">${PAY_METHODS.map((m, i) => `<div class="form-check"><input class="form-check-input" type="radio" name="pay" id="pay-${m}" value="${m}" ${i === 0 ? "checked" : ""}><label class="form-check-label" for="pay-${m}">${PAY_LABEL[m]}</label></div>`).join("")}</div>
+            <div class="form-text">${ecpay ? "下單後將前往綠界付款頁面。" : "測試期間尚未串接綠界，下單後由店家確認付款。"}</div>
           </div>
-          <div class="ds-panel"><h2 class="ds-h2">備註（選填）</h2><textarea class="form-control" name="note" rows="2" maxlength="300"></textarea></div>
+          <div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">備註（選填）</h2><textarea class="form-control" name="note" rows="2" maxlength="300" aria-label="備註"></textarea></div>
           <div class="ds-panel vstack gap-2">
             <label class="form-check"><input class="form-check-input" type="checkbox" name="agree_custom" value="1" required> <span class="form-check-label">${esc(info.customNotice)}</span></label>
             <label class="form-check"><input class="form-check-input" type="checkbox" name="agree_content" value="1" required> <span class="form-check-label">${esc(info.contentNotice)}</span></label>
@@ -702,7 +701,7 @@ export function mountShop(web: Hono<any>, app: App) {
           : ""
       }
       <div class="row g-4"><div class="col-lg-8"><div class="ds-panel">
-        <div class="d-flex justify-content-between align-items-center mb-2"><h1 class="ds-h1 mb-0">訂單 ${esc(o.order_no)}</h1>${badge(STATUS_TONE[st], STATUS_LABEL[st])}</div>
+        <div class="d-flex justify-content-between align-items-center mb-2"><h1 class="fs-5 fw-bold mb-0">訂單 ${esc(o.order_no)}</h1>${badge(STATUS_TONE[st], STATUS_LABEL[st])}</div>
         ${
           st === "pending_payment"
             ? app.ecpay
@@ -723,7 +722,7 @@ export function mountShop(web: Hono<any>, app: App) {
         <div class="d-flex justify-content-between"><span>運費（${SHIP_LABEL[o.ship_method as ShipMethod]}）</span><span>${money(o.ship_fee)}</span></div>
         <div class="d-flex justify-content-between fw-semibold"><span>合計</span><span>${money(o.total)}</span></div>
       </div></div>
-      <div class="col-lg-4"><div class="ds-panel"><h2 class="ds-h2">訂單進度</h2><ol class="ds-timeline">${ev.rows
+      <div class="col-lg-4"><div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">訂單進度</h2><ol class="ds-timeline">${ev.rows
         .map((e) => `<li><span class="text-muted small">${fmtTime(e.at)}</span> ${e.to_status ? esc(STATUS_LABEL[e.to_status as OrderStatus] ?? e.to_status) : ""} <span class="small">${esc(e.message)}</span></li>`)
         .join("")}</ol></div></div></div>`,
     });
@@ -749,13 +748,13 @@ export function mountShop(web: Hono<any>, app: App) {
       title: "訂單查詢",
       crumbs: [{ label: "訂單查詢" }],
       error: c.req.query("e") ? "查無此訂單，請確認訂單編號、查詢碼與手機末四碼。" : null,
-      body: `${pageHead("訂單查詢")}<div class="row g-4"><div class="col-lg-5"><div class="ds-panel"><h2 class="ds-h2">以訂單編號查詢</h2>
-        <form method="post" action="/orders/lookup" class="vstack gap-2">
-          <div><label class="form-label" for="lk-no">訂單編號</label><input class="form-control" id="lk-no" name="no" placeholder="例如：DS261221ABCDEF" required maxlength="20"></div>
-          <div><label class="form-label" for="lk-code">查詢碼</label><input class="form-control" id="lk-code" name="code" required maxlength="12"></div>
-          <div><label class="form-label" for="lk-p4">手機末四碼</label><input class="form-control" id="lk-p4" name="phone4" required pattern="[0-9]{4}" inputmode="numeric"></div>
+      body: `${pageHead("訂單查詢")}<div class="row g-4"><div class="col-lg-5"><div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">以訂單編號查詢</h2>
+        <form method="post" action="/orders/lookup" class="vstack gap-3">
+          <div><label class="form-label fs-6 fw-medium" for="lk-no">訂單編號</label><input class="form-control" id="lk-no" name="no" placeholder="例如：DS261221ABCDEF" required maxlength="20"></div>
+          <div><label class="form-label fs-6 fw-medium" for="lk-code">查詢碼</label><input class="form-control" id="lk-code" name="code" required maxlength="12"></div>
+          <div><label class="form-label fs-6 fw-medium" for="lk-p4">手機末四碼</label><input class="form-control" id="lk-p4" name="phone4" required pattern="[0-9]{4}" inputmode="numeric"></div>
           <button class="btn btn-primary">查詢</button></form></div></div>
-        <div class="col-lg-7"><div class="ds-panel"><h2 class="ds-h2">本裝置的訂單</h2>${
+        <div class="col-lg-7"><div class="ds-panel"><h2 class="fs-6 fw-bold mb-3">本裝置的訂單</h2>${
           mine.rows.length
             ? `<div class="ds-list">${mine.rows
                 .map((o) => `<a class="ds-line" href="/orders/${esc(o.order_no)}"><div class="flex-grow-1">${esc(o.order_no)}<div class="small text-muted">${fmtTime(o.created_at)}・${money(o.total)}</div></div>${badge(STATUS_TONE[o.status as OrderStatus], STATUS_LABEL[o.status as OrderStatus])}</a>`)
@@ -784,19 +783,19 @@ export function mountShop(web: Hono<any>, app: App) {
     return shopPage(c, {
       title: "購物須知",
       crumbs: [{ label: "購物須知" }],
-      body: `<div class="ds-panel ds-prose"><h1 class="ds-h1">購物須知</h1>
+      body: `<div class="ds-panel ds-prose"><h1 class="fs-5 fw-bold mb-0">購物須知</h1>
       <div class="alert alert-warning small">本頁為測試版草稿，正式販售前須經律師確認（客製商品鑑賞期、退換貨、上傳內容之責任）。</div>
-      <h2 class="ds-h2">客製商品與鑑賞期</h2><p>${esc(info.customNotice)}</p>
-      <h2 class="ds-h2">上傳的圖片與文字</h2><p>${esc(info.contentNotice)}</p>
-      <h2 class="ds-h2">付款與出貨</h2><p>付款完成後開始製作，由合作工廠製作並寄出；訂單進度可於「訂單查詢」檢視。超商代碼與 ATM 轉帳須於期限內完成付款，逾期訂單將自動取消。</p>
-      <h2 class="ds-h2">聯絡客服</h2><p>${info.serviceEmail ? `Email：${esc(info.serviceEmail)}` : "（客服資訊尚未設定）"}${info.servicePhone ? `　電話：${esc(info.servicePhone)}` : ""}</p></div>`,
+      <h2 class="fs-6 fw-bold mb-3">客製商品與鑑賞期</h2><p>${esc(info.customNotice)}</p>
+      <h2 class="fs-6 fw-bold mb-3">上傳的圖片與文字</h2><p>${esc(info.contentNotice)}</p>
+      <h2 class="fs-6 fw-bold mb-3">付款與出貨</h2><p>付款完成後開始製作，由合作工廠製作並寄出；訂單進度可於「訂單查詢」檢視。超商代碼與 ATM 轉帳須於期限內完成付款，逾期訂單將自動取消。</p>
+      <h2 class="fs-6 fw-bold mb-3">聯絡客服</h2><p>${info.serviceEmail ? `Email：${esc(info.serviceEmail)}` : "（客服資訊尚未設定）"}${info.servicePhone ? `　電話：${esc(info.servicePhone)}` : ""}</p></div>`,
     });
   });
   web.get("/privacy", (c) =>
     shopPage(c, {
       title: "隱私權政策",
       crumbs: [{ label: "隱私權政策" }],
-      body: `<div class="ds-panel ds-prose"><h1 class="ds-h1">隱私權政策</h1>
+      body: `<div class="ds-panel ds-prose"><h1 class="fs-5 fw-bold mb-0">隱私權政策</h1>
       <div class="alert alert-warning small">本頁為測試版草稿，正式販售前須經律師確認。</div>
       <p>本站僅蒐集寄送與聯絡所需之資料：收件人姓名、手機號碼、Email、取貨門市或地址。無須註冊帳號，亦不儲存密碼。</p>
       <p>您上傳的圖片僅用於製作您的訂單；收件資料僅提供出貨所需之部分予負責製作與出貨的工廠。付款由綠界處理，本站不會取得您的信用卡號。</p>

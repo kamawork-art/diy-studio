@@ -5,7 +5,7 @@ import { createLayout, type NavLink, type PageOptions } from "./vendor/kama-layo
 import { escapeHtml, newId, sameOrigin, timingSafeEqual } from "./vendor/kama-core/index.js";
 
 export const esc = escapeHtml;
-export const VERSION = "0.19.1";
+export const VERSION = "0.20.0";
 
 export const L = createLayout({
   name: "DIY 工作室",
@@ -95,9 +95,18 @@ export function adminPage(c: Context, o: Omit<PageOptions, "area" | "tabs">, sta
 /** 左清單、右內容。手機沒有左右之分：有選取或新增時（open），右側改成彈出視窗；沒有時（idle）只顯示清單。
     新增與編輯一律走這裡，不要讓內容排在長長的清單下面 */
 export function split(left: string, right: string, o: { open?: { title: string; close: string }; idle?: boolean } = {}): string {
-  const head = o.open ? `<div class="ds-sheet-h"><div class="ds-sheet-t">${esc(o.open.title)}</div><a class="ds-sheet-x" href="${esc(o.open.close)}" aria-label="關閉，回到清單">×</a></div>` : "";
+  const head = o.open ? `<div class="ds-sheet-h"><h2 class="ds-sheet-t fs-5 fw-bold mb-0" tabindex="-1">${esc(o.open.title)}</h2><a class="btn btn-outline-secondary ds-sheet-x" href="${esc(o.open.close)}" aria-label="關閉，回到清單">關閉</a></div>` : "";
   return `<div class="ds-split ${o.open ? "ds-split-open" : o.idle ? "ds-split-idle" : ""}"><aside class="ds-split-list">${left}</aside><section class="ds-split-main">${head}${right}</section></div>`;
 }
+
+/** 表單的動作列：固定在下緣，左邊提示未儲存，右邊取消（手機彈窗才有）與主要動作（介面UX規範第十一節 4） */
+export const saveBar = (label: string, o: { busy?: string; close?: string; name?: string; value?: string } = {}) =>
+  `<div class="ds-savebar"><span class="ds-dirty form-text mt-0 me-auto" role="status" hidden>有尚未儲存的變更</span>${o.close ? `<a class="btn btn-outline-secondary d-lg-none" href="${esc(o.close)}">取消</a>` : ""}<button class="btn btn-primary"${o.name ? ` name="${esc(o.name)}" value="${esc(o.value ?? "")}"` : ""}${o.busy ? ` data-busy="${esc(o.busy)}"` : ""}>${esc(label)}</button></div>`;
+/** 表單分區：標題＋欄位（.row.g-3）；區與區由外層 .vstack.gap-4 分開 */
+export const section = (title: string, body: string, note = "") => `<section><h3 class="fs-6 fw-bold mb-3">${esc(title)}</h3>${note ? `<p class="form-text mt-0 mb-3">${note}</p>` : ""}<div class="row g-3">${body}</div></section>`;
+/** 刪除等危險動作：自成一區、放在最後，不和儲存放在一起；按下後先詢問（data-ask） */
+export const dangerZone = (o: { action: string; title: string; note: string; button: string; ask: string; hidden?: Record<string, string> }) =>
+  `<form method="post" action="${o.action}" class="ds-panel">${Object.entries({ op: "delete", ...o.hidden }).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join("")}<h3 class="fs-6 fw-bold mb-2">${esc(o.title)}</h3><p class="form-text mt-0 mb-3">${esc(o.note)}</p><button class="btn btn-outline-danger" data-ask="${esc(o.ask)}" data-ask-ok="${esc(o.button)}">${esc(o.button)}</button></form>`;
 
 /** 一組卡片在電腦上一排放幾個（風格規範一之二之二）：5 個以內一排放完；更多就挑最後一排空格最少的欄數 */
 export function rowCols(n: number): string {
@@ -185,7 +194,7 @@ export const ext = (href: string, text: string) => `<a href="${esc(href)}" targe
 
 /** 頁面標題列：左邊標題（可加一行說明），右邊放這一頁的動作（介面UX規範：頁面動作固定在標題列右邊） */
 export const pageHead = (title: string, o: { sub?: string; actions?: string; badge?: string } = {}) =>
-  `<div class="ds-head"><div class="ds-head-main"><h1 class="ds-h1">${esc(title)}${o.badge ? ` ${o.badge}` : ""}</h1>${o.sub ? `<p class="ds-sub">${esc(o.sub)}</p>` : ""}</div>${o.actions ? `<div class="ds-head-actions">${o.actions}</div>` : ""}</div>`;
+  `<div class="ds-head"><div class="ds-head-main"><h1 class="fs-5 fw-bold mb-0">${esc(title)}${o.badge ? ` ${o.badge}` : ""}</h1>${o.sub ? `<p class="ds-sub">${esc(o.sub)}</p>` : ""}</div>${o.actions ? `<div class="ds-head-actions">${o.actions}</div>` : ""}</div>`;
 
 /** 狀態標籤：圖示＋文字，不只靠顏色（風格規範 5-1） */
 const TONE_ICON: Record<string, string> = { success: "✓", warning: "!", danger: "×", info: "i", primary: "•", secondary: "–" };

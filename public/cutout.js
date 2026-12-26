@@ -64,7 +64,7 @@
     dlg.setAttribute("aria-label", "去背");
     dlg.innerHTML = `
       <div class="ds-cut-head">
-        <b class="ds-h3 mb-0">去背</b>
+        <b class="fs-6 fw-bold mb-0">去背</b>
         <span class="ds-cut-hint small" aria-live="polite"></span>
         <button type="button" class="btn btn-outline-secondary" data-c="cancel">取消</button>
         <button type="button" class="btn btn-primary" data-c="done">完成去背</button>
