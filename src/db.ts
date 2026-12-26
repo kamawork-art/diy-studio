@@ -1,3 +1,4 @@
+import { APPEARANCE_VERSION, appearanceSchemaSql } from "./vendor/kama-appearance/index.js";
 import pg from "pg";
 import { saveLibItem, type LibKind } from "./blocks.js";
 import { DEFAULT_LIB } from "./lib-default.js";
@@ -290,6 +291,11 @@ export async function migrate(db: Db): Promise<void> {
       await q("INSERT INTO ds_meta (key, value) VALUES ('lib_seeded', 'true')");
     }
     await q(auditSchemaSql({ prefix: "ds_" }));
+    // 外觀模組：ds_appearance（目前外觀，一列）、ds_appearance_templates（自己另存的模板）；已建好就不再執行，平常不鎖表
+    if ((await q("SELECT 1 FROM ds_meta WHERE key = 'appearance_schema' AND value = $1::jsonb", [JSON.stringify(APPEARANCE_VERSION)])).rowCount === 0) {
+      await q(appearanceSchemaSql({ prefix: "ds_" }));
+      await q("INSERT INTO ds_meta (key, value) VALUES ('appearance_schema', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify(APPEARANCE_VERSION)]);
+    }
     await q("INSERT INTO ds_meta (key, value) VALUES ('schema', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify(SCHEMA_VERSION)]);
   });
 }

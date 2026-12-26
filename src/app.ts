@@ -11,6 +11,7 @@ import { cleanBeadDesign, cleanPrintDesign } from "../shared/diy-customizer/src/
 import type { Product } from "./shop.js";
 import { createAiImage, type AiImage } from "./ai-image.js";
 import type { PrintConfig } from "./product.js";
+import { createLookWeb, lookStore, mountLook, type LookWeb } from "./look.js";
 import { createAudit, sqlAuditStore, type Audit } from "./vendor/kama-audit/index.js";
 
 export interface App {
@@ -38,9 +39,11 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db, f
       sticker: { label: "貼圖" },
       order: { label: "訂單", mask: ["buyer_phone", "buyer_email"], keep: [] },
       setting: { label: "設定" },
+      appearance: { label: "外觀" },
     },
     retentionDays: 1095,
   });
+  const looks = lookStore(db, audit);
   const app: App = {
     db,
     storage,
@@ -68,6 +71,7 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db, f
     },
   };
 
+  const lookWeb: LookWeb = createLookWeb(looks);
   let migrated: Promise<void> | null = null;
   const web = new Hono();
 
@@ -97,13 +101,17 @@ export function createApp(env: Record<string, string | undefined>, dbArg?: Db, f
     if (m !== "GET" && m !== "HEAD" && !c.req.path.startsWith("/ecpay/") && !sameSite(c)) {
       return shopPage(c, { title: "請重新操作", body: `<div class="ds-empty">這個動作要從本網站的頁面送出，請回上一頁重新操作。</div>` }, 403);
     }
+    // 前台頁面才套外觀；系統管理一律基準外觀
+    if (m === "GET" && !/^\/(admin|vendor|files|api|cron|fonts)(\/|$)/.test(c.req.path)) c.set("look" as never, (await lookWeb.href(c)) as never);
     await next();
   });
 
   L.mount(web);
+  lookWeb.mount(web);
   mountShop(web, app);
   mountAdmin(web, app);
   mountVendor(web, app);
+  mountLook(web, looks);
 
   web.notFound((c) => shopPage(c, { title: "找不到頁面", body: `<div class="ds-empty">找不到這個頁面。<a href="/">回首頁</a></div>` }, 404));
   web.onError((err, c) => {
